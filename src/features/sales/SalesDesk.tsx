@@ -1,12 +1,12 @@
 import {saleMatch} from './search'
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Banknote,Smartphone,CreditCard,ArrowRight,CheckCircle,Search,Receipt,Printer} from 'lucide-react'
+import {Banknote,CreditCard,ArrowRight,CheckCircle,Search,Receipt,Printer} from 'lucide-react'
 import type {Customer,Order,Service} from '../../lib/models'
 import {localDay,money} from '../../lib/supabase'
 import './sales.css'
 
-const methods=[{id:'cash',label:'Efectivo',hint:'Pago en físico',Icon:Banknote},{id:'wallet',label:'Yape / Plin',hint:'Billetera digital',Icon:Smartphone},{id:'debit',label:'Tarjeta de débito',hint:'Débito bancario',Icon:CreditCard},{id:'credit',label:'Tarjeta de crédito',hint:'Crédito bancario',Icon:CreditCard},{id:'transfer',label:'Transferencia',hint:'Transferencia bancaria',Icon:ArrowRight}]
+const methods=[{id:'cash',label:'Efectivo',hint:'Pago en físico',Icon:Banknote},{id:'debit',label:'Tarjeta de débito',hint:'Débito bancario',Icon:CreditCard},{id:'credit',label:'Tarjeta de crédito',hint:'Crédito bancario',Icon:CreditCard},{id:'transfer',label:'Transferencia',hint:'Transferencia bancaria',Icon:ArrowRight}]
 const statuses={ready:'Listo',received:'Recibido',completed:'Entregado',washing:'En proceso',cancelled:'Cancelado'}
 const number=(o:Order)=>o.id.startsWith('ORD-')?o.id:'#'+o.id.slice(0,8)
 function lines(o:Order,services:Service[]){
@@ -47,7 +47,7 @@ export function SalesDesk({orders,customers,services,currency,brand,pay}:Data){
   function detail(o:Order){return <section className="sale-detail"><small>Detalle de la orden</small>{lines(o,services).map((line,i)=><div key={i}>
     <span>{line.article&&line.article+' · '}{line.service_name} × {line.quantity} {line.unit}</span><span>{money(Math.round(line.quantity*Math.round(line.unit_price*100))/100,currency)}</span></div>)}
     <div className="sale-total"><b>Total</b><b>{money(o.total,currency)}</b></div></section>}
-  function invoice(o:Order){return <article className="sale-invoice"><b>{brand}</b><h2>Factura de la orden {number(o)}</h2><p>{customer(o)}</p><p>{new Date(o.paid_at!).toLocaleString('es')} · {methods.find(m=>m.id===o.payment_method)?.label??(o.payment_method==='card'?'Tarjeta':'Método sin registrar')}</p>{detail(o)}</article>}
+  function invoice(o:Order){return <article className="sale-invoice"><b>{brand}</b><h2>Factura de la orden {number(o)}</h2><p>{customer(o)}</p><p>{new Date(o.paid_at!).toLocaleString('es')} · {methods.find(m=>m.id===o.payment_method)?.label??(o.payment_method==='card'?'Tarjeta':o.payment_method==='wallet'?'Yape / Plin':'Método sin registrar')}</p>{detail(o)}</article>}
   return <div className="sales-desk stack"><div className="sale-stats">{[[sum(today),'Ingresos del día',today.length+' pagos registrados'],[pending.length,'Pendientes de cobro','Órdenes por cobrar'],[sum(pending),'Total pendiente','Monto por cobrar']].map(([value,label,sub])=><div key={label} className="panel"><strong>{value}</strong><p>{label}</p><small>{sub}</small></div>)}</div>
     <div className="flex flex-wrap items-center gap-3"><label className="directory-search"><Search size={16}/><input type="search" aria-label="Buscar orden o cliente" placeholder="Buscar orden o cliente…" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
       <select aria-label="Filtrar ventas" value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}}>

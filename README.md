@@ -10,6 +10,12 @@ Las migraciones hasta `20261204003340_sales_methods.sql` están aplicadas al pro
 
 ## Flujo inicial
 
+### Sucursales en desarrollo
+
+La fase 1 crea una sucursal principal por lavandería. Las órdenes, los retiros y entregas, y los gastos existentes se asignan a esa sede. El catálogo y los clientes siguen perteneciendo a la empresa. Durante la transición, las altas de operaciones sin sucursal usan la principal. Las entregas heredan la sucursal de la orden.
+
+La fase 1 mantiene las reglas de acceso anteriores. La activación de sucursales adicionales requiere los permisos de la fase 2. Para revertir el modelo en desarrollo, ejecutar `supabase/rollback/branch_model.sql` en una transacción antes de agregar sucursales adicionales. La reversión restaura la moneda guardada por la migración. El cambio a DOP no convierte los importes históricos.
+
 1. Crea una cuenta, confirma el correo según la configuración de Supabase y registra una lavandería con su moneda ISO 4217.
 2. Registra clientes y servicios. Crea pedidos, actualiza su estado y registra cobros.
 3. Programa retiros y entregas. Para asignar un repartidor, el propietario debe haberle dado el rol de reparto desde Usuarios. Después de aplicar la nueva migración, genera el código al coordinar la entrega y comunícalo al cliente. El repartidor inicia el recorrido y confirma con el código que le facilita el cliente.
