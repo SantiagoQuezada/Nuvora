@@ -18,9 +18,10 @@ begin
     raise exception 'Alcance de alta incorrecto';
   end if;
   intake:=public.stage_staff(shop,owner_id,'ana@example.invalid',details||jsonb_build_object('branches',array[other_branch]),'cashier',true);
-  insert into auth.users(id,email,encrypted_password,raw_app_meta_data)
-    values(new_id,'ana@example.invalid',extensions.crypt('Temporal-Prueba-012',extensions.gen_salt('bf')),
-      jsonb_build_object('nuvora_intake',intake,'nuvora_password_change',true));
+  insert into auth.users(id,email,encrypted_password)
+    values(new_id,'ana@example.invalid',extensions.crypt('Temporal-Prueba-012',extensions.gen_salt('bf')));
+  update auth.users set raw_app_meta_data=jsonb_build_object('nuvora_intake',intake,'nuvora_password_change',true)
+    where id=new_id;
   if (select array_agg(branch_id) from public.membership_branches where laundry_id=shop and user_id=new_id) is distinct from array[other_branch] then
     raise exception 'Se asignó una sede inesperada';
   end if;
