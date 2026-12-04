@@ -29,6 +29,7 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
         else localStorage.removeItem('nuvora.rememberedEmail')
         const {error}=await auth.signInWithPassword({email:address,password})
         if(error?.code==='email_not_confirmed'){setMode('resend');setNotice('Confirma tu correo para entrar. Puedes solicitar otro enlace.');return}
+        if(error?.status===429){setNotice('Demasiados intentos. Espera unos minutos antes de volver a iniciar sesión.');return}
         if(error)throw error
       }else if(mode==='reset'){
         const {error}=await auth.updateUser({password})

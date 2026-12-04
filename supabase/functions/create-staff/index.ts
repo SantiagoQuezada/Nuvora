@@ -26,6 +26,23 @@ Deno.serve(async request=>{
   }
   const claims=JSON.parse(atob(token.split('.')[1].replaceAll('-','+').replaceAll('_','/')))
   if(user.app_metadata.nuvora_password_change===true||claims.app_metadata?.nuvora_password_change===true)return reply(403,{error:'Cambia primero tu contraseña inicial.'})
+  if(body.action==='send-recovery'){
+    const uuid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
+    if(typeof body.shop!=='string'||!uuid.test(body.shop)||typeof body.member!=='string'||!uuid.test(body.member))return reply(400,{error:'Solicitud inválida.'})
+    const caller=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{
+      auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:'Bearer '+token}}
+    })
+    const {data:allowed,error}=await caller.rpc('may_recover_staff',{shop:body.shop,member:body.member})
+    if(error||allowed!==true)return reply(403,{error:'No puedes restablecer esta cuenta.'})
+    const {data:{user:employee},error:lookupError}=await admin.auth.admin.getUserById(body.member)
+    if(lookupError||!employee?.email)return reply(404,{error:'La cuenta no tiene un correo de acceso disponible.'})
+    const sender=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}})
+    const redirectTo=Deno.env.get('NUVORA_RECOVERY_URL')
+    const {error:mailError}=await sender.auth.resetPasswordForEmail(employee.email,redirectTo?{redirectTo}:undefined)
+    if(mailError?.status===429)return reply(429,{error:'Se alcanzó el límite de envíos. Espera antes de volver a solicitar el enlace.'})
+    if(mailError)return reply(502,{error:'No se pudo enviar el enlace. Comprueba la configuración de correo.'})
+    return reply(200,{sent:true})
+  }
   const clean=(key:string)=>typeof body[key]==='string'?body[key].trim():''
   const shop=clean('shop'),first=clean('first'),last=clean('last'),email=clean('email').toLowerCase(),kind=clean('kind'),document=clean('document').toUpperCase(),birth=clean('birth'),role=clean('role')
   const birthTime=new Date(birth+'T00:00:00Z')

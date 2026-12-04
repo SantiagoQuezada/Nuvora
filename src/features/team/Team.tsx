@@ -36,5 +36,12 @@ export function Team({laundry,dark=false,refreshProfile}:{laundry:Laundry;dark?:
    }
    await load()
  }
- return <>{status && <p role="status">{status}</p>}<Users users={users} save={save} darkMode={dark}/></>
+ async function recover(user:AppUser){
+   const {data,error}=await client().functions.invoke('create-staff',{body:{action:'send-recovery',shop:laundry.id,member:user.id}})
+   if(error||!data?.sent){
+     const response=error?.context instanceof Response?await error.context.json().catch(()=>null):null
+     throw Error(response?.error??'No se pudo confirmar el envío del enlace.')
+   }
+ }
+ return <>{status && <p role="status">{status}</p>}<Users users={users} save={save} darkMode={dark} recover={recover}/></>
 }

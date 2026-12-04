@@ -1,13 +1,24 @@
 import {StaffEditor} from './StaffEditor'
+import {useConfirmation} from '../../components/useConfirmation'
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, X, Edit2, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
+import { Plus, X, Edit2, KeyRound, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
 
 export type UserRole = 'Administrador' | 'Cajero / Recepción' | 'Empleado' | 'Repartidor'
 export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;initials:string;owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string}
 export type UserInput = Pick<AppUser,'name'|'email'|'role'|'status'> & {first:string;last:string;kind:'cedula'|'passport';document:string;birth:string}
 
-export function Users({users,save,darkMode,demo=false}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;demo?:boolean}) {
+export function Users({users,save,darkMode,demo=false,recover}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;demo?:boolean;recover?:(user:AppUser)=>Promise<void>}) {
+  const {ask,confirmation}=useConfirmation()
+  const [sending,setSending]=useState(false)
+  const [recoveryStatus,setRecoveryStatus]=useState('')
+  async function sendRecovery(user:AppUser){
+    if(sending||!recover||!await ask({title:'Recuperar acceso',message:'¿Enviar el enlace de recuperación a '+user.name+'?',action:'Enviar enlace'}))return
+    setSending(true);setRecoveryStatus('')
+    try{await recover(user);setRecoveryStatus('Se solicitó el envío del enlace de recuperación.')}
+    catch(error){setRecoveryStatus(error instanceof Error?error.message:'No se pudo enviar el enlace.')}
+    finally{setSending(false)}
+  }
 
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<AppUser | null>(null);
@@ -123,6 +134,8 @@ export function Users({users,save,darkMode,demo=false}:{users:AppUser[];save:(fo
                   </div>
                   <div className="text-xs mt-2" style={{ color: textMuted }}>Último acceso: {user.lastLogin}</div>
                 </div>
+                {recover&&!user.owner&&user.status==='Activo'&&<button type="button" className="row-action" disabled={sending}
+                  aria-label={'Recuperar acceso de '+user.name} title="Enviar enlace de recuperación" onClick={()=>void sendRecovery(user)}><KeyRound size={14}/></button>}
                 <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
                   aria-label={"Editar a "+user.name} onClick={() => openEdit(user)}
                   className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150 flex-shrink-0"
@@ -138,6 +151,8 @@ export function Users({users,save,darkMode,demo=false}:{users:AppUser[];save:(fo
       </motion.div>
 
       {showModal&&<StaffEditor editing={editing} close={()=>setShowModal(false)} save={handleSave}/>}
+      {recoveryStatus&&<p className="panel" role="status">{recoveryStatus}</p>}
+      {confirmation}
     </div>
   );
 }

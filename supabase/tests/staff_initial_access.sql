@@ -38,9 +38,16 @@ begin
   if public.my_role(shop) is distinct from 'cashier' or exists(select 1 from nuvora_private.initial_credentials where user_id=new_id) then
     raise exception 'Cuenta actualizada incorrectamente';
   end if;
+  if public.may_recover_staff(shop,new_id) then raise exception 'Recuperación propia autorizada como administrador'; end if;
+  perform set_config('request.jwt.claim.sub',manager_id::text,true);
+  if public.may_recover_staff(shop,new_id) or public.may_recover_staff(shop,owner_id) then
+    raise exception 'Recuperación fuera de alcance';
+  end if;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  if not public.may_recover_staff(shop,new_id) then raise exception 'El propietario no puede recuperar acceso del empleado'; end if;
   perform public.assign_staff_branches(shop,new_id,array[home_branch,other_branch]);
   perform public.set_staff_active(shop,new_id,false);
+  if public.may_recover_staff(shop,new_id) then raise exception 'Recuperación disponible para empleado inactivo'; end if;
   perform set_config('request.jwt.claim.sub',new_id::text,true);
   if public.my_role(shop) is not null then raise exception 'Empleado inactivo habilitado'; end if;
 end $$;

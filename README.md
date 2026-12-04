@@ -4,6 +4,8 @@ Sistema web para lavanderías con espacios separados por negocio. La primera ver
 
 ## Desarrollo
 
+Para probar la recuperación de cuentas en Supabase Auth, configura la URL del sitio y permite la ruta `/recuperar` del entorno. La Edge Function usa la URL del sitio por defecto. Puedes definir el secreto `NUVORA_RECOVERY_URL` con la URL completa de recuperación de ese entorno. Para entregar correos fuera del equipo de Supabase, configura un proveedor SMTP para el proyecto. Los límites de envío e intentos se mantienen en Supabase Auth.
+
 Requiere Node.js 24. Instala las dependencias con `npm ci`. Si no existe `.env.local`, copia `.env.example` a `.env.local` y completa la clave publicable de Supabase. Ejecuta `npm run dev` para desarrollo y `npm run build` para verificar y compilar.
 
 Las migraciones hasta `20261204003340_sales_methods.sql` están aplicadas al proyecto Nuvora. Los accesos de Windows comparten el servidor local. «Abrir Nuvora» abre la sesión real y «Ver diseño» abre la demostración. Configura las URL permitidas y el correo de Supabase Auth para cada ambiente.
