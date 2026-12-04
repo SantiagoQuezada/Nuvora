@@ -4,16 +4,24 @@ import {useConfirmation} from '../../components/useConfirmation'
 import {localDay} from '../../lib/supabase'
 import type {AppUser,UserInput,UserRole} from './Users'
 import {StaffWorkFields} from './StaffWorkFields'
+import {cropStaffPhoto,StaffPhotoEditor,type PhotoDraft} from './StaffPhotoEditor'
+import {useStaffPhoto} from './staffPhotos'
+import {StaffPayFields,type PayTerms} from './StaffPayFields'
 
-export function StaffEditor({editing,close,save,manager=false}:{manager?:boolean;editing:AppUser|null;close:()=>void;save:(form:UserInput)=>Promise<string|void>}){
+export function StaffEditor({editing,close,save,shop,payCurrency,manager=false}:{manager?:boolean;shop?:string;payCurrency?:string;editing:AppUser|null;close:()=>void;save:(form:UserInput)=>Promise<string|void>}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[password,setPassword]=useState(''),[email,setEmail]=useState(editing?.email??''),[copied,setCopied]=useState(false)
   const [role,setRole]=useState<UserRole>(editing?.role??'Empleado'),[status,setStatus]=useState<AppUser['status']>(editing?.status??'Activo')
   const [kind,setKind]=useState(editing?.kind??'cedula')
+  const [photoDraft,setPhotoDraft]=useState<PhotoDraft>()
+  const [removePhoto,setRemovePhoto]=useState(false)
+  const [pay,setPay]=useState<PayTerms|null>()
+  const [payLoading,setPayLoading]=useState(false)
+  const existingPhoto=useStaffPhoto(shop,editing?.id)
   const {ask,confirmation}=useConfirmation()
   useEffect(()=>{dialog.current?.showModal()},[])
   async function submit(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();if(busy)return
+    event.preventDefault();if(busy||payLoading)return
     const data=new FormData(event.currentTarget),get=(key:string)=>String(data.get(key)??'').trim()
     const first=get('first'),last=get('last'),name=first+' '+last,document=get('document').replace(/[ -]/g,'').toUpperCase(),birth=get('birth')
     if(!first||!last||name.length>80||!birth||birth<'1900-01-01'||birth>localDay(new Date())){setError('Comprueba el nombre, el apellido y la fecha de nacimiento.');return}
@@ -31,7 +39,8 @@ export function StaffEditor({editing,close,save,manager=false}:{manager?:boolean
     if(editing&&!await ask({title:'Editar usuario',message:'¿Guardar los cambios de '+name+'?',action:'Guardar cambios'}))return
     setBusy(true);setError('')
     try{
-      const credential=await save({first,last,name,email:email.trim(),kind,document,birth,role,status,work})
+      const photo=photoDraft?await cropStaffPhoto(photoDraft):removePhoto?null:undefined
+      const credential=await save({first,last,name,email:email.trim(),kind,document,birth,role,status,work,photo,pay})
       if(credential)setPassword(credential);else close()
     }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar el usuario.')}
     finally{setBusy(false)}
@@ -50,14 +59,17 @@ export function StaffEditor({editing,close,save,manager=false}:{manager?:boolean
       <label>{kind==='cedula'?'Número de cédula':'Número de pasaporte'}<input required name="document" maxLength={32} defaultValue={editing?.document}/></label>
       <label>Fecha de nacimiento<input required type="date" name="birth" min="1900-01-01" max={localDay(new Date())} defaultValue={editing?.birth}/></label>
       <label>Correo electrónico<input required type="email" autoComplete="off" maxLength={254} readOnly={!!editing} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      {shop&&<StaffPhotoEditor draft={photoDraft} change={setPhotoDraft} existing={existingPhoto} removed={removePhoto}
+        remove={()=>{setPhotoDraft(undefined);setRemovePhoto(!!existingPhoto)}}/>}
       <StaffWorkFields work={editing?.work} nationality={kind==='passport'}/>
+      {shop&&payCurrency&&<StaffPayFields shop={shop} member={editing?.id} currency={payCurrency} change={setPay} pending={setPayLoading}/>}
       <h3 className="font-semibold sm:col-span-2">Acceso</h3>
       <label>Rol<select disabled={editing?.owner} value={role} onChange={e=>setRole(e.target.value as UserRole)}>{(['Administrador','Cajero / Recepción','Empleado','Repartidor'] as const).filter(r=>!manager||r!=='Administrador').map(r=><option key={r}>{r}</option>)}</select></label>
       <label>Estado<select disabled={editing?.owner} value={status} onChange={e=>setStatus(e.target.value as AppUser['status'])}><option>Activo</option><option>Inactivo</option></select></label>
     </fieldset>
     {!editing&&<p className="staff-key"><KeyRound size={16}/> Al crear la cuenta recibirás su contraseña inicial.</p>}
     {error&&<p role="alert" className="error">{error}</p>}
-    <div className="grid grid-cols-2 gap-2"><button className="secondary" type="button" onClick={close} disabled={busy}>Cancelar</button><button className="primary" disabled={busy}>{busy?'Guardando…':editing?'Guardar cambios':'Crear usuario'}</button></div></form>}
+    <div className="grid grid-cols-2 gap-2"><button className="secondary" type="button" onClick={close} disabled={busy}>Cancelar</button><button className="primary" disabled={busy||payLoading}>{busy?'Guardando…':editing?'Guardar cambios':'Crear usuario'}</button></div></form>}
     {confirmation}
   </dialog>
 }

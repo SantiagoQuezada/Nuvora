@@ -1,3 +1,4 @@
+import {useStaffPhoto} from '../features/team/staffPhotos'
 import {StaffActivity} from '../features/team/StaffActivity'
 import {UserRound} from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -53,7 +54,8 @@ function Account({ session }: { session: Session }) {
   const metadata=session.user.user_metadata
   const previousName=typeof metadata.display_name==='string'?metadata.display_name.trim():''
   const displayName=current?.staff_name||[metadata.first_name,metadata.last_name].filter(v=>typeof v==='string'&&v.trim()).join(' ')||previousName||'Mi cuenta'
-  const profile = <section className="account-card"><div className="account-identity"><span>{displayName.trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join('').toUpperCase()}</span><div><strong>{displayName}</strong><small>{current?roles[current.role]:'Mi perfil'}</small></div></div>
+  const photo=useStaffPhoto(current?.laundries?.id,session.user.id,attempt)
+  const profile = <section className="account-card"><div className="account-identity"><span>{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:displayName.trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join('').toUpperCase()}</span><div><strong>{displayName}</strong><small>{current?roles[current.role]:'Mi perfil'}</small></div></div>
           <p className="account-email">{session.user.email}</p>
           {current?.laundries&&<><p>{current.laundries.name}</p><StaffActivity shop={current.laundries.id} member={session.user.id} compact/></>}
         </section>
@@ -66,7 +68,7 @@ function Account({ session }: { session: Session }) {
   return <div className="shell">
     <header className="topbar">
       <div className="brand"><span className="mark">N</span> Nuvora</div>
-      <div className="account-tools">{(!current?.laundries || current.role === 'courier') && <details><summary aria-label="Mi perfil"><UserRound size={18}/></summary>{profile}</details>}
+      <div className="account-tools">{(!current?.laundries || current.role === 'courier') && <details><summary aria-label="Mi perfil">{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-8 rounded-xl object-cover"/>:<UserRound size={18}/>}</summary>{profile}</details>}
         {(!current?.laundries||current.role==='courier')&&<button className="secondary" onClick={()=>{void signOut().catch(()=>setError('No se pudo cerrar la sesión.'))}}>Cerrar sesión</button>}
         {laundryControls}
 
@@ -84,7 +86,7 @@ function Account({ session }: { session: Session }) {
           <label>Moneda ISO 4217<input name="currency" placeholder="BOB" pattern="[A-Za-z]{3}" maxLength={3} required /></label>
         </ActionForm>
       </section>}
-      {current?.laundries && <Workspace displayName={displayName} key={current.laundries.id + current.role} laundry={current.laundries} role={current.role} profile={profile} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)} />}
+      {current?.laundries && <Workspace displayName={displayName} key={current.laundries.id + current.role} laundry={current.laundries} role={current.role} profile={profile} photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)} />}
     </>}
   </div>
 }

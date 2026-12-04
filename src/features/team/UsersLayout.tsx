@@ -21,8 +21,8 @@ const pageTitles: Record<string, string> = {
   '/app/settings': 'Configuración',
 };
 
-export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,laundryControls,roleLabel="Administrador"}:{
-path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:string)=>void;darkMode:boolean;toggleDarkMode:()=>void;logout:()=>void;inProcessCount:number;activeDeliveriesCount:number;readyOrdersCount:number;displayName:string;initials:string;brand:string;laundryControls?:React.ReactNode;roleLabel?:string;profile?:React.ReactNode
+export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,photo,laundryControls,roleLabel="Administrador"}:{
+path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:string)=>void;darkMode:boolean;toggleDarkMode:()=>void;logout:()=>void;inProcessCount:number;activeDeliveriesCount:number;readyOrdersCount:number;displayName:string;initials:string;brand:string;laundryControls?:React.ReactNode;roleLabel?:string;photo?:string;profile?:React.ReactNode
 }) {
  const location={pathname:path};
  const [showProfile,setShowProfile]=useState(false);
@@ -155,7 +155,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           <div role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")setShowProfile(!showProfile)}} onClick={()=>setShowProfile(!showProfile)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
               style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)' }}>
-              <UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>
+              {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-white text-xs font-semibold truncate">{displayName}</div>
@@ -290,7 +290,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
             {/* Avatar */}
             <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>setShowProfile(!showProfile)} className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold text-white cursor-pointer"
               style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)', boxShadow: '0 3px 10px rgba(37,99,235,0.3)' }}>
-              <UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>
+              {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
             </button>
           </div>
         </header>

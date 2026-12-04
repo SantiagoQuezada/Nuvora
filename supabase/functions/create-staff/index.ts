@@ -65,9 +65,9 @@ Deno.serve(async request=>{
   const bytes=crypto.getRandomValues(new Uint8Array(20))
   const password='Nv!7'+btoa(String.fromCharCode(...bytes)).replaceAll('/','_').replaceAll('+','-').replaceAll('=','')
   try{
-    const {error:creationError}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{nuvora_intake:id,nuvora_password_change:true},user_metadata:{first_name:first,last_name:last,display_name:first+' '+last}})
+    const {data:created,error:creationError}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{nuvora_intake:id,nuvora_password_change:true},user_metadata:{first_name:first,last_name:last,display_name:first+' '+last}})
     if(creationError)return reply(409,{error:'No se pudo crear la cuenta. Comprueba si el correo o el documento ya está registrado.'})
-    return reply(201,{password})
+    return reply(201,{password,userId:created.user.id})
   }finally{await admin.rpc('discard_staff_intake',{p_id:id})}
 })
 

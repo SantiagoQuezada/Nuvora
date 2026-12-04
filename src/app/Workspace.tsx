@@ -17,7 +17,7 @@ import type { Customer, Delivery, Laundry, Order, Role, Service } from '../lib/m
 import { client, result } from '../lib/supabase'
 import { allowedPaths, initialModule, moduleRoutes, type Module } from './moduleRoutes'
 
-export function Workspace({ laundry, role, profile, displayName,refreshProfile,laundryControls }: { laundry: Laundry; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode }) {
+export function Workspace({ laundry, role, profile, displayName,refreshProfile,laundryControls,photo }: { laundry: Laundry; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode;photo?:string }) {
   const scope=useBranches(laundry.id,role)
   const {branchId,consolidated}=scope
   const courier = role === 'courier'
@@ -95,7 +95,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     {!data && !error && <p role="status">Cargando entregas…</p>}
     {data && <CourierWorkspace laundry={laundry} deliveries={data.deliveries} refresh={refresh} />}
   </main>
-  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple?(role==='owner'?'Admin general':role==='manager'?'Admin de sucursal':roles[role]):manager?'Administrador':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target)setTab(moduleRoutes[target])}} logout={()=>signOut(false,currentPath)} profile={profile} laundryControls={laundryControls}
+  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple?(role==='owner'?'Admin general':role==='manager'?'Admin de sucursal':roles[role]):manager?'Administrador':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target)setTab(moduleRoutes[target])}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
       <BranchControls shop={laundry.id} role={role} scope={scope}/>
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}

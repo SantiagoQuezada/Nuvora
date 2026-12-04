@@ -1,15 +1,25 @@
 import {StaffEditor} from './StaffEditor'
+import {StaffAvatar} from './StaffAvatar'
 import type {StaffWorkProfile} from './StaffWorkFields'
+import type {PayTerms} from './StaffPayFields'
 import {useConfirmation} from '../../components/useConfirmation'
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Activity, Plus, X, Building2, Edit2, KeyRound, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
+import { Activity, Plus, X, Building2, Edit2, KeyRound, Power, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
 
 export type UserRole = 'Administrador' | 'Cajero / Recepción' | 'Empleado' | 'Repartidor'
-export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;initials:string;branches?:string[];branchIds?:string[];owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string;work?:StaffWorkProfile}
-export type UserInput = Pick<AppUser,'name'|'email'|'role'|'status'> & {first:string;last:string;kind:'cedula'|'passport';document:string;birth:string;work:StaffWorkProfile}
+export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;lastLoginAt?:string|null;initials:string;branches?:string[];branchIds?:string[];owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string;work?:StaffWorkProfile}
+export type UserInput = Pick<AppUser,'name'|'email'|'role'|'status'> & {first:string;last:string;kind:'cedula'|'passport';document:string;birth:string;work:StaffWorkProfile;photo?:Blob|null;pay?:PayTerms|null}
 
-export function Users({users,save,darkMode,demo=false,recover,assign,activity,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void;activity?:(user:AppUser)=>void}) {
+function relativeLogin(timestamp:string){
+  const minutes=Math.max(0,Math.floor((Date.now()-new Date(timestamp).getTime())/60000))
+  const format=new Intl.RelativeTimeFormat('es',{numeric:'auto'})
+  if(minutes>=1440)return format.format(-Math.floor(minutes/1440),'day')
+  if(minutes>=60)return format.format(-Math.floor(minutes/60),'hour')
+  return format.format(-minutes,'minute')
+}
+
+export function Users({users,save,darkMode,demo=false,recover,assign,activity,toggleActive,shop,photoVersion,payCurrency,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;shop?:string;photoVersion?:number;payCurrency?:string;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void;activity?:(user:AppUser)=>void;toggleActive?:(user:AppUser,enabled:boolean)=>Promise<void>}) {
   const {ask,confirmation}=useConfirmation()
   const [sending,setSending]=useState(false)
   const [recoveryStatus,setRecoveryStatus]=useState('')
@@ -18,6 +28,15 @@ export function Users({users,save,darkMode,demo=false,recover,assign,activity,ma
     setSending(true);setRecoveryStatus('')
     try{await recover(user);setRecoveryStatus('Se solicitó el envío del enlace de recuperación.')}
     catch(error){setRecoveryStatus(error instanceof Error?error.message:'No se pudo enviar el enlace.')}
+    finally{setSending(false)}
+  }
+  async function changeActive(user:AppUser){
+    if(sending||!toggleActive)return
+    const enabled=user.status!=='Activo',action=enabled?'Activar usuario':'Desactivar usuario'
+    if(!await ask({title:action,message:enabled?'¿Activar a '+user.name+'?':'¿Desactivar a '+user.name+'? Se conservará su historial.',action,danger:!enabled}))return
+    setSending(true);setRecoveryStatus('')
+    try{await toggleActive(user,enabled);setRecoveryStatus(enabled?'Usuario activado.':'Usuario desactivado.')}
+    catch{setRecoveryStatus('No se pudo cambiar el estado. Comprueba el alcance de la cuenta.')}
     finally{setSending(false)}
   }
 
@@ -108,7 +127,7 @@ export function Users({users,save,darkMode,demo=false,recover,assign,activity,ma
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
                   style={{ background: user.role === 'Administrador' ? 'linear-gradient(135deg, #7C3AED, #2563EB)' : 'linear-gradient(135deg, #2563EB, #0EA5E9)' }}>
-                  {user.initials}
+                  <StaffAvatar shop={shop} member={user.id} version={photoVersion} fallback={user.initials}/>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
@@ -135,9 +154,11 @@ export function Users({users,save,darkMode,demo=false,recover,assign,activity,ma
                       {user.status}
                     </span>
                   </div>
-                  <div className="text-xs mt-2" style={{ color: textMuted }}>Último acceso: {user.lastLogin}</div>
+                  <div className="text-xs mt-2" style={{ color: textMuted }}>Último acceso: {user.lastLoginAt?relativeLogin(user.lastLoginAt)+' · ':''}{user.lastLogin}</div>
                 </div>
                 {activity&&<button type="button" className="row-action" aria-label={'Ver actividad de '+user.name} onClick={()=>activity(user)}><Activity size={14}/></button>}
+                {toggleActive&&!user.owner&&<button type="button" className="row-action" disabled={sending}
+                  aria-label={(user.status==='Activo'?'Desactivar a ':'Activar a ')+user.name} onClick={()=>void changeActive(user)}><Power size={14}/></button>}
                 {assign&&!user.owner&&<button type="button" className="row-action" aria-label={'Asignar sucursales a '+user.name} onClick={()=>assign(user)}><Building2 size={14}/></button>}
                 {recover&&!user.owner&&user.status==='Activo'&&<button type="button" className="row-action" disabled={sending}
                   aria-label={'Recuperar acceso de '+user.name} title="Enviar enlace de recuperación" onClick={()=>void sendRecovery(user)}><KeyRound size={14}/></button>}
@@ -155,7 +176,7 @@ export function Users({users,save,darkMode,demo=false,recover,assign,activity,ma
         </div>
       </motion.div>
 
-      {showModal&&<StaffEditor editing={editing} manager={manager} close={()=>setShowModal(false)} save={handleSave}/>}
+      {showModal&&<StaffEditor editing={editing} shop={shop} payCurrency={payCurrency} manager={manager} close={()=>setShowModal(false)} save={handleSave}/>}
       {recoveryStatus&&<p className="panel" role="status">{recoveryStatus}</p>}
       {confirmation}
     </div>
