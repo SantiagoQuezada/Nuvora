@@ -1,0 +1,28 @@
+# Nuvora
+
+Sistema web para lavanderías con espacios separados por negocio. La primera versión incluye clientes, catálogo, pedidos, cobros registrados, retiros y entregas, ventas por fecha de cobro y cuatro roles.
+
+## Desarrollo
+
+Requiere Node.js 24. Instala las dependencias con `npm ci`. Si no existe `.env.local`, copia `.env.example` a `.env.local` y completa la clave publicable de Supabase. Ejecuta `npm run dev` para desarrollo y `npm run build` para verificar y compilar.
+
+Las migraciones hasta `20261204003340_sales_methods.sql` están aplicadas al proyecto Nuvora. Los accesos de Windows comparten el servidor local. «Abrir Nuvora» abre la sesión real y «Ver diseño» abre la demostración. Configura las URL permitidas y el correo de Supabase Auth para cada ambiente.
+
+## Flujo inicial
+
+1. Crea una cuenta, confirma el correo según la configuración de Supabase y registra una lavandería con su moneda ISO 4217.
+2. Registra clientes y servicios. Crea pedidos, actualiza su estado y registra cobros.
+3. Programa retiros y entregas. Para asignar un repartidor, el propietario debe haberle dado el rol de reparto desde Usuarios. Después de aplicar la nueva migración, genera el código al coordinar la entrega y comunícalo al cliente. El repartidor inicia el recorrido y confirma con el código que le facilita el cliente.
+4. Abre Ventas para registrar cobros y Reportes como propietario o gerente para consultar el total cobrado y su evolución.
+
+Los pagos se registran de forma manual. Cada pedido admite un servicio y un cobro completo. El historial visible muestra los 100 pedidos más recientes y la agenda hasta 200 movimientos. Los datos del equipo y los permisos están controlados por las políticas de cada lavandería en PostgreSQL.
+
+## Validación y publicación
+
+- `npm run build` comprueba TypeScript y compila la aplicación.
+- Ejecuta `supabase/tests/reference_workflows.sql` en una base aislada con las migraciones aplicadas y sin datos de clientes. La prueba crea datos sintéticos, comprueba aislamiento, confirmación, reuso y bloqueo tras cinco intentos, y revierte los datos al terminar.
+- Antes de habilitar los módulos nuevos en un ambiente compartido, revisa los cambios de permisos, conserva un respaldo comprobado y aplica las migraciones por orden. Para una prueba desde el teléfono fuera de la red local, sirve la aplicación por HTTPS y registra esa URL en Supabase Auth.
+- Si la migración falla dentro de una transacción, revierte la transacción y conserva la versión previa. Si falla la aplicación tras activar los módulos, mantén las tablas y el historial, restaura la aplicación compatible con el esquema y prepara una migración correctiva. Conserva el bloqueo de confirmación directa mientras el código de entrega sea obligatorio.
+- El control de longitud de contraseña del formulario debe complementarse con la configuración en Supabase Auth. La exigencia de MFA, las sesiones de producción, la retención de datos, la entrega automática de códigos, el análisis de seguridad en CI y la trazabilidad ASVS siguen pendientes.
+
+Las siguientes etapas incluyen pedidos con varios servicios, sucursales, inventario, devoluciones, invitaciones y administración de personal, portal del cliente, notificaciones, rutas y facturación según el país.
