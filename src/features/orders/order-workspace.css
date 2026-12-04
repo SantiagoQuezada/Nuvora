@@ -1,0 +1,57 @@
+.reference-users .directory-search { display:flex;position:relative;align-items:center;width:min(100%,36rem);color:#64748b }
+.directory-search svg { position:absolute;left:15px;pointer-events:none }
+.directory-search input { width:100%;height:44px;border:1px solid #dce5f0;border-radius:14px;padding:0 16px 0 42px;background:white;box-shadow:0 2px 5px #17255408;font-weight:400 }
+.row-actions,.row-action,.row-end,.history-contact,.payment-dialog header,.order-editor h2,.history-directory h2,.paid-note { display:flex;align-items:center;gap:8px }
+.row-actions { flex-wrap:wrap;gap:6px }
+.row-action { min-height:32px;border:1px solid #dae3f0;border-radius:10px;padding:5px 10px;background:white;color:#435571;font-weight:550;font-size:12px;white-space:nowrap }
+.row-action:hover { border-color:#91acf1;color:#1845af }
+.row-action.advance,.order-counter { background:#edf4ff;color:#2456d1;border-color:#d3e2ff }
+.row-end { color:#427467;font-size:12px;padding:4px }
+.history-directory h2 small { color:#697c96;font-size:12px;font-weight:400 }
+.history-directory .history-contact>span { display:grid;place-items:center;width:33px;height:33px;border-radius:50%;background:#e2eaff;color:#3d53ad;font-weight:650 }
+.history-directory tr:nth-child(3n+2) .history-contact>span {background:#d9f5ec;color:#17715b}
+.history-directory tr:nth-child(3n) .history-contact>span {background:#eee7ff;color:#7143ac}
+.history-directory tbody tr:hover {background:#f8faff}
+.order-counter { display:inline-block;border-radius:9px;padding:2px 9px }
+.reference-users .orders-panel h2,.reference-users .order-editor h2 {font-size:14px;font-weight:600}
+.reference-users .orders-panel td {vertical-align:middle}
+.reference-users .order-editor {width:min(42rem,calc(100vw - 24px));border-color:#dce4f0}
+.order-editor header,.payment-dialog header {padding:18px 24px;border-bottom:1px solid #e2e8f0;justify-content:space-between}
+.order-editor h2 svg,.history-directory h2 svg {color:#2864e9}
+.order-editor header button {color:#64748b;border-radius:8px;padding:4px}
+.order-editor header button:hover {background:#edf3fb}
+.reference-users .order-editor label {display:grid;gap:6px;color:#586c87;font-weight:550;font-size:12px}
+.order-editor input:not([type=radio]),.order-editor select,.order-editor textarea {width:100%;min-height:42px;background:#f8fafd;border:1px solid #dce5f1;border-radius:12px;padding:10px 12px;font-weight:400;color:#23344d;font-size:14px}
+.order-editor input.customer-search {padding-left:36px}
+.order-editor textarea {min-height:65px;resize:vertical}
+.order-editor .order-service {min-height:58px}
+.order-editor .order-service strong {font-size:13px;font-weight:550}
+.order-editor .order-service small {font-size:11px;color:#677a98;margin-top:3px}
+.order-editor .order-service>svg {color:#4672cf}
+.order-editor footer {background:#f8faff}
+.order-editor footer strong {color:#245ad3}
+.order-editor .primary,.order-editor .secondary {min-height:42px;border-radius:12px;font-weight:600}
+.order-editor .secondary {background:#edf2f8;border:0;color:#536581}
+.order-editor .primary:disabled {background:#dce5f2;color:#63738b;opacity:1;cursor:default}
+.reference-users .payment-dialog {width:min(28rem,calc(100vw - 24px))}
+.payment-body {display:grid;gap:18px;padding:22px}
+.payment-summary {display:flex;align-items:center;justify-content:space-between;gap:16px;border-radius:14px;padding:16px;background:#eff5ff;color:#153879}
+.payment-summary div:last-child {text-align:right}
+.payment-summary strong {display:block;font-size:21px;color:#2154c5}
+.payment-body small,.payment-body legend {font-size:12px;font-weight:550}
+.payment-body legend {margin-bottom:8px}
+.payment-methods {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.reference-users .payment-methods label {position:relative;justify-items:center;align-items:center;cursor:pointer;border:1px solid #dce5f0;border-radius:12px;background:#f8fafd;padding:12px 4px}
+.payment-methods input {position:absolute;opacity:0;width:1px;height:1px}
+.reference-users .payment-methods label:has(:checked) {background:#edf4ff;color:#2258cf;border-color:#5184ed}
+.payment-methods label:focus-within {outline:2px solid #245ad3;outline-offset:2px}
+.cancel-order {color:#b53d43;font-size:12px;justify-self:start}
+.paid-note {color:#157355}
+[data-theme="dark"] :is(.history-directory,.history-directory tbody tr:hover,.payment-dialog,.order-editor footer,.directory-search input,.row-action) {background:#1e293b;color:#e2e8f0;border-color:#3b4e65}
+[data-theme="dark"] .order-editor :is(input:not([type=radio]),select,textarea),[data-theme="dark"] .payment-methods label {background:#243247;color:#e2e8f0;border-color:#415471}
+[data-theme="dark"] .order-editor label {color:#b7c8df}
+@media(max-width:600px){.directory-search{flex-basis:100%}.reference-users .orders-panel table{min-width:800px}.reference-users .history-directory table{min-width:610px}.order-editor header,.payment-body{padding:16px}.order-editor .order-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.state-confirm.nuvora-confirm{width:min(320px,calc(100vw - 24px));text-align:center}.state-confirm.nuvora-confirm h2{display:grid;justify-items:center;gap:12px}.state-confirm h2 svg{width:42px;height:42px;padding:11px;border-radius:50%;background:#fff4c4;color:#da9200}.state-confirm.nuvora-confirm p{margin:5px 0;color:#697f9e;font-size:12px}.state-confirm p b{background:#e0ebff;color:#2958be;border-radius:6px;padding:2px 6px}.state-confirm>div{margin-top:18px}
+
+.order-editor .cancel-order{justify-self:stretch;border:1px solid #f3acae;background:#fff0f1;color:#a52235;padding:11px 16px;border-radius:12px;font-size:14px;font-weight:600}.order-editor .cancel-order:hover{background:#ffdde0}

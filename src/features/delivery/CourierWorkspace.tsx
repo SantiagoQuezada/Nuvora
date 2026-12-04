@@ -1,0 +1,57 @@
+import { useState } from 'react'
+import { ActionForm, Empty, field } from '../../components/Actions'
+import type { Delivery, Laundry } from '../../lib/models'
+import { client, result } from '../../lib/supabase'
+
+export function CourierWorkspace({ laundry, deliveries, refresh }: {
+  laundry: Laundry; deliveries: Delivery[]; refresh: () => Promise<void>
+}) {
+  const [history, setHistory] = useState(false)
+  const active = deliveries.filter(item => item.status === 'scheduled' || item.status === 'in_transit')
+  const rows = history ? deliveries.filter(item => item.status === 'delivered' || item.status === 'failed') : active
+  return <div className="stack">
+    <div className="heading-row"><div><h1>Mis entregas</h1><p className="muted">{laundry.name}</p></div>
+      <button className="secondary" onClick={refresh}>Actualizar</button>
+    </div>
+    <div className="quick-tabs" aria-label="Estado de la agenda">
+      <button aria-pressed={!history} onClick={() => setHistory(false)}>Activas ({active.length})</button>
+      <button aria-pressed={history} onClick={() => setHistory(true)}>Historial</button>
+    </div>
+    {rows.length === 0 && <Empty>{history ? 'No hay movimientos finalizados.' : 'No tienes movimientos asignados.'}</Empty>}
+    {rows.map(item => {
+      const phone = item.phone?.replace(/[^+0-9]/g,'')
+      return <section className="panel courier-card" key={item.id}>
+        <div className="heading-row"><span className="status-pill">{item.direction === 'pickup' ? 'Retiro' : 'Entrega'}</span>
+          <span className="muted">{new Date(item.scheduled_at).toLocaleString('es')}</span>
+        </div>
+        {history ? <p>{item.status === 'delivered' ? 'Realizada' : 'No realizada'}</p> : <>
+          <h2>{item.contact_name}</h2>
+          <p>{item.address}</p>
+          {phone && /^\+?\d{5,20}$/.test(phone) && <a className="secondary contact" href={'tel:' + phone}>Llamar al contacto</a>}
+          {item.status === 'scheduled' ? <ActionForm label="Iniciar recorrido" onSubmit={async () => {
+            await result(client().from('deliveries').update({ status: 'in_transit' })
+              .eq('laundry_id',laundry.id).eq('id',item.id).eq('status','scheduled').select('id').single())
+            await refresh()
+          }}>{null}</ActionForm> : <>
+            <ActionForm label="Confirmar con código" onSubmit={async data => {
+              const ok = await result(client().rpc('complete_delivery',{
+                p_laundry: laundry.id, p_delivery: item.id, p_code: field(data,'code'),
+              }))
+              if (!ok) throw new Error('El código es incorrecto, expiró o alcanzó el límite de intentos.')
+              await refresh()
+            }}>
+              <label>Código del cliente<input name="code" inputMode="numeric" autoComplete="off" pattern="[0-9]{8}" maxLength={8} required /></label>
+            </ActionForm>
+            <details><summary>No pude completar el movimiento</summary>
+              <ActionForm label="Registrar intento fallido" onSubmit={async () => {
+                await result(client().from('deliveries').update({ status: 'failed' })
+                  .eq('laundry_id',laundry.id).eq('id',item.id).eq('status','in_transit').select('id').single())
+                await refresh()
+              }}>{null}</ActionForm>
+            </details>
+          </>}
+        </>}
+      </section>
+    })}
+  </div>
+}

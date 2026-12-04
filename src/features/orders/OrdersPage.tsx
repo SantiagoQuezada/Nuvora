@@ -1,0 +1,82 @@
+import {useConfirmation} from '../../components/useConfirmation'
+import {OrderActions} from './OrderActions'
+import {useState} from 'react'
+import {Check, ChevronRight, Ellipsis, ClipboardList, Package, Plus, Search} from 'lucide-react'
+
+import {money} from '../../lib/supabase'
+import type {Customer,Order,OrderStatus,Service} from '../../lib/models'
+import {OrderEditor,type OrderDraft} from './OrderEditor'
+
+const titles:Record<OrderStatus,string> = {received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
+const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washing:'ready',ready:'completed'}
+const date=(value:string|null)=>value?new Date(value).toLocaleDateString('es'):'—'
+
+export function OrdersPage({currency,customers,services,orders,save,advance}:{
+  currency:string;customers:Customer[];services:Service[];orders:Order[]
+  save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>
+}){
+  const {ask,confirmation}=useConfirmation()
+  const [detail,setDetail]=useState<Order|null>(null)
+  const [editing,setEditing]=useState<Order>()
+  const [modal,setModal]=useState(false)
+  const [query,setQuery]=useState('')
+  const [filter,setFilter]=useState<OrderStatus|'all'>('all')
+  const [status,setStatus]=useState('')
+  const [busy,setBusy]=useState(false)
+  const count=(value:OrderStatus)=>orders.filter(order=>order.status===value).length
+  const customerById=new Map(customers.map(customer=>[customer.id,customer]))
+  const serviceById=new Map(services.map(service=>[service.id,service]))
+  const filtered=orders.filter(order=>{
+    const customer=customerById.get(order.customer_id)
+    return (filter==='all'||filter===order.status) && [order.id,customer?.name,customer?.phone,customer?.document_no]
+      .some(value=>value?.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
+  })
+  async function change(order:Order,state:OrderStatus){
+    const cancelling=state==='cancelled'
+    if(!await ask({title:cancelling?'Cancelar orden':'Cambiar estado',message:(order.id.startsWith('ORD-')?order.id:order.id.slice(0,8))+' — '+(customerById.get(order.customer_id)?.name??'Cliente'),stateLabel:titles[state],action:cancelling?'Sí, cancelar orden':'Confirmar',danger:cancelling}))return
+    setBusy(true);setStatus('')
+    try{await advance(order,state);setStatus('Estado actualizado.')}
+    catch{setStatus('No se pudo actualizar la orden. Actualiza la lista y vuelve a intentarlo.')}
+    finally{setBusy(false)}
+  }
+  return <div className="stack">
+    <div className="order-banner"><Package size={22}/><div><strong>{count('received')+count('washing')} órdenes activas en proceso</strong>
+      <p>{count('washing')} en lavado · {count('received')} recibidas · {count('ready')} listas para entrega</p></div></div>
+    <div className="flex flex-wrap gap-2" aria-label="Filtrar órdenes">
+      <button className="order-pill" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Todos ({orders.length})</button>
+      {(Object.keys(titles) as OrderStatus[]).map(state=><button className="order-pill" aria-pressed={filter===state} key={state} onClick={()=>setFilter(state)}>{titles[state]} ({count(state)})</button>)}
+    </div>
+    <div className="flex flex-wrap justify-between gap-3">
+      <label className="directory-search"><Search size={17}/>
+        <input type="search" className="pl-9" aria-label="Buscar órdenes" placeholder="Buscar por número de orden, cliente, documento o teléfono…" value={query} onChange={e=>setQuery(e.target.value)}/>
+      </label>
+      <button className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>
+    </div>
+    {status && <p role="status">{status}</p>}
+    <section className="panel orders-panel">
+      <h2 className="flex items-center gap-2"><ClipboardList size={17}/> Órdenes <small className="muted">({filtered.length} resultados)</small></h2>
+      <div className="overflow-x-auto"><table><thead><tr>{['Orden','Cliente','Servicios','Estado','Fecha est.','Total','Pago','Acción'].map(label=><th key={label}>{label}</th>)}</tr></thead>
+        <tbody>{filtered.map(order=>{
+          const customer=customerById.get(order.customer_id),following=next[order.status]
+          const items=order.order_items?.length?order.order_items:[{service_name:serviceById.get(order.service_id)?.name??'Servicio',quantity:order.quantity,unit:serviceById.get(order.service_id)?.unit??'',article:null,position:1}]
+          return <tr key={order.id}>
+            <td><strong className="text-blue-600">{order.id.startsWith('ORD-')?order.id:'#'+order.id.slice(0,8)}</strong><small>{date(order.created_at)}</small></td>
+            <td><strong>{customer?.name??'Cliente'}</strong><small>{customer?.phone}</small></td>
+            <td>{[...items].sort((a,b)=>a.position-b.position).map(item=><div key={item.position}>{item.article?item.article+' · ':''}{item.service_name} × {item.quantity} {item.unit}</div>)}</td>
+            <td><span className={'order-status '+order.status}>{titles[order.status]}</span>{order.priority==='urgent'&&<small>Urgente</small>}</td>
+            <td>{date(order.due_at)}</td><td><strong>{money(order.total,currency)}</strong></td>
+            <td><span className={'order-status '+(order.paid_at?'ready':'washing')}>{order.paid_at?'Pagado':'Pendiente'}</span></td>
+            <td><div className="row-actions">{following?<button className="row-action advance" disabled={busy} onClick={()=>change(order,following)}>Avanzar <ChevronRight size={14}/></button>
+              :<span className="row-end"><Check size={14}/>{titles[order.status]}</span>}
+              <button className="row-action" onClick={()=>setDetail(order)}><Ellipsis size={14}/> Más acciones</button>
+            </div></td>
+          </tr>
+        })}</tbody>
+      </table></div>
+      {filtered.length===0 && <p className="p-5">No hay órdenes para mostrar.</p>}
+    </section>
+    {detail&&<OrderActions order={detail} currency={currency} onClose={()=>setDetail(null)} edit={!detail.paid_at&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={!detail.paid_at&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
+    {confirmation}
+    {modal&&<OrderEditor order={editing} customers={customers} services={services} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus(editing?'Orden actualizada.':'Orden creada.')}}/>}
+  </div>
+}

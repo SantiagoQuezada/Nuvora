@@ -1,0 +1,109 @@
+import {roles} from '../lib/models'
+import { useCallback, useEffect, useState } from 'react'
+import { Customers } from '../features/customers/Customers'
+import { Services } from '../features/services/Services'
+import { Orders } from '../features/orders/Orders'
+import {signOut} from '../features/auth/signOut'
+import { Deliveries } from '../features/delivery/Deliveries'
+import { SalesPanel } from '../features/sales/SalesPanel'
+import { PaymentRegister } from '../features/sales/PaymentRegister'
+import { CourierWorkspace } from '../features/delivery/CourierWorkspace'
+import { Expenses } from '../features/expenses/Expenses'
+import { StoreSettings } from '../features/settings/StoreSettings'
+import { UsersLayout } from '../features/team/UsersLayout'
+import { Team } from '../features/team/Team'
+import type { Customer, Delivery, Laundry, Order, Role, Service } from '../lib/models'
+import { client, result } from '../lib/supabase'
+import { allowedPaths, initialModule, moduleRoutes, type Module } from './moduleRoutes'
+
+export function Workspace({ laundry, role, profile, displayName,refreshProfile,laundryControls }: { laundry: Laundry; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode }) {
+  const courier = role === 'courier'
+  const manager = role === 'owner' || role === 'manager'
+  const [tab, setTab] = useState<Module>(()=>initialModule(role))
+  const visiblePaths=allowedPaths(role)
+  const currentPath=visiblePaths.find(path=>moduleRoutes[path]===tab)??visiblePaths[0]
+  useEffect(()=>{
+    window.history.replaceState(null,'',currentPath)
+  },[currentPath])
+  const [dark, setDark] = useState(false)
+  const [historyCustomer,setHistoryCustomer] = useState<string>()
+  const [data, setData] = useState<{ customers: Customer[]; services: Service[]; orders: Order[]; deliveries: Delivery[] }>()
+  const [error, setError] = useState('')
+  const refresh = useCallback(async () => {
+    const supabase = client()
+    async function loadCustomers() {
+      const rows: Customer[] = []
+      for (let start=0;;start+=250) {
+        const batch = await result(supabase.from('customers').select('*').eq('laundry_id',laundry.id)
+          .order('id').range(start,start+249).returns<Customer[]>())
+        rows.push(...(batch??[]))
+        if ((batch?.length??0)<250) return rows.sort((left,right)=>left.name.localeCompare(right.name,'es'))
+      }
+    }
+    async function loadOrders(){
+      const rows:Order[]=[]
+      let legacy=false
+      for(let start=0;;start+=250){
+        const page=(columns:string)=>supabase.from('orders').select(columns).eq('laundry_id',laundry.id)
+          .order('created_at',{ascending:false}).order('id').range(start,start+249).returns<(Order & {items_total?:number|null})[]>()
+        let response=await page(legacy?'*':'*,order_items(*)')
+        if(!legacy&&response.error?.code==='PGRST200'){
+          legacy=true
+          response=await page('*')
+        }
+        if(response.error)throw response.error
+        if(legacy&&response.data.some(o=>o.items_total!=null))throw Error('No se pudo cargar el detalle de la orden.')
+        rows.push(...response.data)
+        if(response.data.length<250)return rows
+      }
+    }
+    const delivery = () => result(supabase.from('deliveries')
+      .select('id,order_id,courier_id,direction,contact_name,phone,address,scheduled_at,status')
+      .eq('laundry_id',laundry.id).order('scheduled_at',{ ascending: false }).limit(200).returns<Delivery[]>())
+    try {
+      const [deliveries, customers, services, orders] = await Promise.all([
+        delivery(),
+        courier ? [] : loadCustomers(),
+        courier ? [] : result(supabase.from('services').select('*').eq('laundry_id',laundry.id).order('name').limit(250).returns<Service[]>()),
+        courier ? [] : loadOrders(),
+      ])
+      setData({ customers: customers ?? [], services: services ?? [], orders: orders ?? [], deliveries: deliveries ?? [] })
+      setError('')
+    } catch {
+      setError('No se pudieron cargar los datos.')
+    }
+  },[courier,laundry.id])
+  useEffect(() => { void refresh() },[refresh])
+  if (courier) return <main className="courier-workspace">
+    {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
+    {!data && !error && <p role="status">Cargando entregas…</p>}
+    {data && <CourierWorkspace laundry={laundry} deliveries={data.deliveries} refresh={refresh} />}
+  </main>
+  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target)setTab(moduleRoutes[target])}} logout={()=>signOut(false,currentPath)} profile={profile} laundryControls={laundryControls}
+      inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
+      {tab==='Clientes'&&<Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
+      {tab==='Historial' && <Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory customerId={historyCustomer}/>}
+      {role==='owner' && tab==='Usuarios' && <Team laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
+      <div hidden={tab==='Usuarios'||tab==='Clientes'||tab==='Historial'}>
+      {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
+      {!data && !error && <p role="status">Cargando datos…</p>}
+      {data && <>
+        {tab === 'Dashboard' && <div className="stack"><section className="panel"><h2>Actividad de los pedidos recientes</h2><div className="stats dashboard-stats">
+          <div><span>En operación</span><strong>{data.orders.filter(item => item.status === 'received' || item.status === 'washing').length}</strong></div>
+          <div><span>Listos</span><strong>{data.orders.filter(item => item.status === 'ready').length}</strong></div>
+          <div><span>Delivery en camino</span><strong>{data.deliveries.filter(item => item.status === 'in_transit').length}</strong></div>
+          <div><span>Cobros registrados</span><strong>{data.orders.filter(item => item.paid_at).length}</strong></div>
+        </div></section>{manager && <SalesPanel laundry={laundry} />}</div>}
+        {tab === 'Órdenes' && <Orders laundry={laundry} {...data} refresh={refresh} />}
+
+        {tab === 'Delivery' && <Deliveries laundry={laundry} {...data} refresh={refresh} />}
+        {tab === 'Ventas' && <PaymentRegister laundry={laundry} {...data} refresh={refresh} />}
+        {tab === 'Reportes' && <SalesPanel laundry={laundry} />}
+        {tab === 'Gastos' && <Expenses laundry={laundry} darkMode={dark} />}
+
+        {tab === 'Configuración' && <StoreSettings laundry={laundry} />}
+        {tab === 'Configuración' && <Services laundry={laundry} services={data.services} manage={manager} refresh={refresh} />}
+      </>}
+      </div>
+    </UsersLayout>
+}
