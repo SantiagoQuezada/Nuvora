@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, X, Edit2, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
 
-export type UserRole = 'Administrador' | 'Empleado' | 'Repartidor'
+export type UserRole = 'Administrador' | 'Cajero / Recepción' | 'Empleado' | 'Repartidor'
 export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;initials:string;owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string}
 export type UserInput = Pick<AppUser,'name'|'email'|'role'|'status'> & {first:string;last:string;kind:'cedula'|'passport';document:string;birth:string}
 

@@ -11,14 +11,14 @@ export function Team({laundry,dark=false,refreshProfile}:{laundry:Laundry;dark?:
    const [rows,details]:[Row[],Identity[]]=await Promise.all([result(client().rpc('team_directory',{p_shop:laundry.id})),result(client().rpc('staff_profiles',{p_shop:laundry.id}))])
    const profiles=new Map(details.map(item=>[item.id,item]))
    setUsers(rows.map(row=>({id:row.id,name:row.name,email:row.email,owner:row.role==='owner',first:profiles.get(row.id)?.first_name,last:profiles.get(row.id)?.last_name,kind:profiles.get(row.id)?.document_type,document:profiles.get(row.id)?.document_no,birth:profiles.get(row.id)?.birth_date,
-     role:row.role==='courier'?'Repartidor':row.role==='operator'?'Empleado':'Administrador',
+     role:row.role==='courier'?'Repartidor':row.role==='operator'?'Empleado':row.role==='cashier'?'Cajero / Recepción':'Administrador',
      status:row.active?'Activo':'Inactivo',initials:row.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(),
      lastLogin:row.last_login?new Date(row.last_login).toLocaleString('es'):'Sin registro'})))
    setStatus('')
  }
  useEffect(()=>{load().catch(()=>setStatus('No se pudo cargar el directorio de usuarios.'))},[laundry.id])
  async function save(form:UserInput,editing:AppUser|null){
-   const role=editing?.owner?'owner':form.role==='Administrador'?'manager':form.role==='Repartidor'?'courier':'operator'
+   const role=editing?.owner?'owner':form.role==='Administrador'?'manager':form.role==='Repartidor'?'courier':form.role==='Cajero / Recepción'?'cashier':'operator'
    const active=form.status==='Activo'
    const {first,last,kind,document,birth}=form
    const details={first,last,kind,document,birth}

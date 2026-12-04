@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ActionForm, field } from '../components/Actions'
 import { Auth } from '../features/auth/Auth'
+import {InitialPassword} from '../features/auth/InitialPassword'
 import {signOut} from '../features/auth/signOut'
 import { db, client, result } from '../lib/supabase'
 import { roles, type Membership } from '../lib/models'
@@ -25,6 +26,7 @@ export function App() {
   if (authError) return <main className="gate"><p role="alert">{authError}</p></main>
   if (session === undefined) return <main className="gate">Abriendo Nuvora…</main>
   if (!session) return <Auth />
+  if(session.user.app_metadata.nuvora_password_change===true)return <InitialPassword/>
   if(recovery) return <Auth recovery onRecovered={()=>{window.history.replaceState(null,'','/');setRecovery(false)}}/>
   return <Account key={session.user.id} session={session} />
 }

@@ -1,4 +1,4 @@
-export type Role = 'owner' | 'manager' | 'operator' | 'courier'
+export type Role = 'owner' | 'manager' | 'cashier' | 'operator' | 'courier'
 export type Laundry = { id: string; name: string; currency: string }
 export type Membership = { staff_name?:string|null; role: Role; laundries: Laundry | null }
 export type Customer = { archived?:boolean; document_no?:string|null; document_type?: "cedula"|"passport"; id: string; name: string; phone: string | null; email?: string | null; address?: string | null; created_at?: string | null }
@@ -11,5 +11,5 @@ export type Delivery = { id: string; order_id: string; courier_id: string | null
 export type Sales = { day: string; sales: number; payments: number }
 
 export const roles: Record<Role, string> = {
-  owner: 'Propietario', manager: 'Gerencia', operator: 'Operaciones', courier: 'Reparto',
+  owner: 'Propietario', manager: 'Gerencia', cashier: 'Caja / Recepción', operator: 'Operaciones', courier: 'Reparto',
 }

@@ -37,7 +37,7 @@ export function StaffEditor({editing,close,save}:{editing:AppUser|null;close:()=
       <label>{kind==='cedula'?'Número de cédula':'Número de pasaporte'}<input required name="document" maxLength={32} defaultValue={editing?.document}/></label>
       <label>Fecha de nacimiento<input required type="date" name="birth" min="1900-01-01" max={localDay(new Date())} defaultValue={editing?.birth}/></label>
       <label>Correo electrónico<input required type="email" autoComplete="off" maxLength={254} readOnly={!!editing} value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Rol<select disabled={editing?.owner} value={role} onChange={e=>setRole(e.target.value as UserRole)}>{(['Administrador','Empleado','Repartidor'] as const).map(r=><option key={r}>{r}</option>)}</select></label>
+      <label>Rol<select disabled={editing?.owner} value={role} onChange={e=>setRole(e.target.value as UserRole)}>{(['Administrador','Cajero / Recepción','Empleado','Repartidor'] as const).map(r=><option key={r}>{r}</option>)}</select></label>
       <label>Estado<select disabled={editing?.owner} value={status} onChange={e=>setStatus(e.target.value as AppUser['status'])}><option>Activo</option><option>Inactivo</option></select></label>
     </fieldset>
     {!editing&&<p className="staff-key"><KeyRound size={16}/> Al crear la cuenta recibirás su contraseña inicial.</p>}

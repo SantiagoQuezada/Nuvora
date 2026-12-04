@@ -11,6 +11,8 @@ export type Module=typeof moduleRoutes[Path]
 export function allowedPaths(role:Role){
   return (Object.keys(moduleRoutes) as Path[]).filter(path=>{
     if(role==='courier')return path==='/app/delivery'
+    if(role==='cashier'&&path==='/app/delivery')return false
+    if(role==='operator')return path==='/app/orders'||path==='/app/customers'||path==='/app/history'
     if(path==='/app/users'||path==='/app/settings')return role==='owner'
     if(path==='/app/reports'||path==='/app/expenses')return role==='owner'||role==='manager'
     return true
