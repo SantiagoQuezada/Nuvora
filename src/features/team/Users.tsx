@@ -2,13 +2,13 @@ import {StaffEditor} from './StaffEditor'
 import {useConfirmation} from '../../components/useConfirmation'
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, X, Edit2, KeyRound, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
+import { Plus, X, Building2, Edit2, KeyRound, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
 
 export type UserRole = 'Administrador' | 'Cajero / Recepción' | 'Empleado' | 'Repartidor'
-export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;initials:string;owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string}
+export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;initials:string;branches?:string[];branchIds?:string[];owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string}
 export type UserInput = Pick<AppUser,'name'|'email'|'role'|'status'> & {first:string;last:string;kind:'cedula'|'passport';document:string;birth:string}
 
-export function Users({users,save,darkMode,demo=false,recover}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;demo?:boolean;recover?:(user:AppUser)=>Promise<void>}) {
+export function Users({users,save,darkMode,demo=false,recover,assign,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void}) {
   const {ask,confirmation}=useConfirmation()
   const [sending,setSending]=useState(false)
   const [recoveryStatus,setRecoveryStatus]=useState('')
@@ -73,7 +73,7 @@ export function Users({users,save,darkMode,demo=false,recover}:{users:AppUser[];
       {/* Toolbar */}
       <div className="flex justify-end">
         <motion.button whileHover={{ scale: 1.02, boxShadow: '0 8px 20px rgba(37,99,235,0.35)' }} whileTap={{ scale: 0.97 }}
-          onClick={openAdd}
+          disabled={!canCreate} onClick={openAdd}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white"
           style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)', boxShadow: '0 4px 12px rgba(37,99,235,0.3)' }}>
           <Plus size={16} /> Nuevo usuario
@@ -114,6 +114,7 @@ export function Users({users,save,darkMode,demo=false,recover}:{users:AppUser[];
                     <span className="text-sm font-semibold truncate" style={{ color: textPrimary }}>{user.name}</span>
                     <span className={`w-2 h-2 rounded-full flex-shrink-0`} style={{ background: user.status === 'Activo' ? '#10B981' : '#EF4444' }} />
                   </div>
+                  {!!user.branches?.length&&<div className="text-xs text-blue-600 mb-1">{user.branches.join(' · ')}</div>}
                   <div className="text-xs truncate mb-2" style={{ color: textMuted }}>{user.email}</div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-2 py-0.5 rounded-md text-xs font-medium flex items-center gap-1"
@@ -134,6 +135,7 @@ export function Users({users,save,darkMode,demo=false,recover}:{users:AppUser[];
                   </div>
                   <div className="text-xs mt-2" style={{ color: textMuted }}>Último acceso: {user.lastLogin}</div>
                 </div>
+                {assign&&!user.owner&&<button type="button" className="row-action" aria-label={'Asignar sucursales a '+user.name} onClick={()=>assign(user)}><Building2 size={14}/></button>}
                 {recover&&!user.owner&&user.status==='Activo'&&<button type="button" className="row-action" disabled={sending}
                   aria-label={'Recuperar acceso de '+user.name} title="Enviar enlace de recuperación" onClick={()=>void sendRecovery(user)}><KeyRound size={14}/></button>}
                 <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
@@ -150,7 +152,7 @@ export function Users({users,save,darkMode,demo=false,recover}:{users:AppUser[];
         </div>
       </motion.div>
 
-      {showModal&&<StaffEditor editing={editing} close={()=>setShowModal(false)} save={handleSave}/>}
+      {showModal&&<StaffEditor editing={editing} manager={manager} close={()=>setShowModal(false)} save={handleSave}/>}
       {recoveryStatus&&<p className="panel" role="status">{recoveryStatus}</p>}
       {confirmation}
     </div>

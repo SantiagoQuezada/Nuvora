@@ -3,7 +3,7 @@ import { Empty } from '../../components/Actions'
 import type { Laundry, Sales } from '../../lib/models'
 import { client, localDay, money, result } from '../../lib/supabase'
 
-export function SalesPanel({ laundry }: { laundry: Laundry }) {
+export function SalesPanel({laundry,branchId}:{laundry:Laundry;branchId?:string}) {
   const [days, setDays] = useState(7)
   const [sales, setSales] = useState<Sales[]>([])
   const [error, setError] = useState('')
@@ -14,7 +14,7 @@ export function SalesPanel({ laundry }: { laundry: Laundry }) {
     const start = new Date(end)
     start.setDate(end.getDate() - days + 1)
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    result(client().rpc('daily_sales',{ p_laundry: laundry.id, p_from: localDay(start), p_to: localDay(end), p_timezone: timezone }))
+    result(client().rpc(branchId?'branch_daily_sales':'daily_sales',{...(branchId?{p_branch:branchId}:{}), p_laundry: laundry.id, p_from: localDay(start), p_to: localDay(end), p_timezone: timezone }))
       .then((data: Sales[] | null) => {
         if (!active) return
         const indexed = new Map((data ?? []).map(row => [row.day,row]))

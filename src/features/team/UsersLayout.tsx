@@ -297,7 +297,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
         {/* Page content */}
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          {children}
+          <div className="space-y-4">{children}</div>
         </main>
       </div>
     </div>

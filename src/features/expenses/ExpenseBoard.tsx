@@ -4,7 +4,7 @@ import { Plus, X, Trash2, Receipt, TrendingUp, TrendingDown, DollarSign, Tag, Fi
 import {useConfirmation} from '../../components/useConfirmation'
 import {ExpenseFilters,ExpenseCharts,inPeriod,type Period} from './ExpenseAnalysis'
 import {localDay,money} from '../../lib/supabase'
-export type Expense={id:string;category:string;description:string;amount:number;date:string;notes?:string|null}
+export type Expense={id:string;category:string;description:string;amount:number;date:string;notes?:string|null;branchName?:string}
 export type ExpenseInput=Omit<Expense,'id'>
 
 const categories = ['Servicios', 'Suministros', 'Mantenimiento', 'Personal', 'Transporte', 'Otros'];
@@ -136,7 +136,7 @@ function AddExpenseModal({ open, onClose, onAdd, darkMode,currency }: {
   );
 }
 
-export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,currency}:{expenses:Expense[];revenue:number;addExpense:(data:ExpenseInput)=>Promise<void>;remove:(id:string)=>Promise<void>;darkMode:boolean;currency:string}) {
+export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,currency,canCreate=true}:{canCreate?:boolean;expenses:Expense[];revenue:number;addExpense:(data:ExpenseInput)=>Promise<void>;remove:(id:string)=>Promise<void>;darkMode:boolean;currency:string}) {
   const {ask,confirmation}=useConfirmation();
   const [status,setStatus]=useState('');
   const [period,setPeriod]=useState<Period>({mode:'all',day:localDay(new Date()),month:localDay(new Date()).slice(0,7),year:localDay(new Date()).slice(0,4),from:localDay(new Date()),to:localDay(new Date())});
@@ -207,7 +207,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
               ))}
             </div>
             <motion.button whileHover={{ scale: 1.02, boxShadow: '0 8px 20px rgba(37,99,235,0.35)' }} whileTap={{ scale: 0.97 }}
-              onClick={() => setShowModal(true)}
+              disabled={!canCreate} onClick={() => setShowModal(true)}
               className="sm:ml-auto flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white"
               style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)', boxShadow: '0 4px 12px rgba(37,99,235,0.3)' }}>
               <Plus size={16} /> Registrar gasto
@@ -252,6 +252,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                         </td>
                         <td className="px-5 py-3.5">
                           <div className="text-xs font-medium" style={{ color: textPrimary }}>{expense.description}</div>
+                          {expense.branchName&&<div className="text-xs text-blue-600">{expense.branchName}</div>}
                           {expense.notes && <div className="text-xs" style={{ color: textMuted }}>{expense.notes}</div>}
                         </td>
                         <td className="px-5 py-3.5 text-xs" style={{ color: textMuted }}>{expense.date}</td>

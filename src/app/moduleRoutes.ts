@@ -13,7 +13,8 @@ export function allowedPaths(role:Role){
     if(role==='courier')return path==='/app/delivery'
     if(role==='cashier'&&path==='/app/delivery')return false
     if(role==='operator')return path==='/app/orders'||path==='/app/customers'||path==='/app/history'
-    if(path==='/app/users'||path==='/app/settings')return role==='owner'
+    if(path==='/app/settings')return role==='owner'
+    if(path==='/app/users')return role==='owner'||role==='manager'
     if(path==='/app/reports'||path==='/app/expenses')return role==='owner'||role==='manager'
     return true
   })

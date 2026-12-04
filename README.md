@@ -12,6 +12,8 @@ Las migraciones hasta `20261204003340_sales_methods.sql` están aplicadas al pro
 
 ## Flujo inicial
 
+En una lavandería con un local, Nuvora asigna la sede automáticamente. El propietario puede abrir **Agregar sucursal**, indicar dirección, teléfono y horario y elegir de forma opcional un administrador activo. Al haber varias sedes, puede elegir una o consultar el consolidado. Para registrar una orden, un gasto o un usuario desde el consolidado, selecciona primero una sede. Desde Usuarios, **Asignar sucursales** permite cambiar el acceso de una cuenta existente. Las órdenes y entregas previas conservan su historial.
+
 ### Sucursales en desarrollo
 
 La fase 1 crea una sucursal principal por lavandería. Las órdenes, los retiros y entregas, y los gastos existentes se asignan a esa sede. El catálogo y los clientes siguen perteneciendo a la empresa. Durante la transición, las altas de operaciones sin sucursal usan la principal. Las entregas heredan la sucursal de la orden.

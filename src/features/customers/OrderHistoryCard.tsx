@@ -11,7 +11,7 @@ function dateTime(value: string | null) {
 
 export function OrderHistoryCard({ visit, currency }: { visit: Visit; currency: string }) {
   return <article className="panel history-order text-sm">
-    <div className="receipt-heading"><div><ReceiptText size={21}/><div><small>Comprobante de servicio</small><h3>Orden #{visit.id.slice(0, 8)}</h3></div></div>
+    <div className="receipt-heading"><div><ReceiptText size={21}/><div><small>Comprobante de servicio{visit.branchName&&' · '+visit.branchName}</small><h3>Orden #{visit.id.slice(0, 8)}</h3></div></div>
       <span>{visit.status}</span></div>
     <dl className="mt-2 grid gap-2 sm:grid-cols-2">
       <div><dt>Pedido registrado</dt><dd>{dateTime(visit.date)}</dd></div>

@@ -1,3 +1,4 @@
+import {BranchControls,useBranches} from '../features/branches/BranchScope'
 import {roles} from '../lib/models'
 import { useCallback, useEffect, useState } from 'react'
 import { Customers } from '../features/customers/Customers'
@@ -17,6 +18,8 @@ import { client, result } from '../lib/supabase'
 import { allowedPaths, initialModule, moduleRoutes, type Module } from './moduleRoutes'
 
 export function Workspace({ laundry, role, profile, displayName,refreshProfile,laundryControls }: { laundry: Laundry; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode }) {
+  const scope=useBranches(laundry.id,role)
+  const {branchId,consolidated}=scope
   const courier = role === 'courier'
   const manager = role === 'owner' || role === 'manager'
   const [tab, setTab] = useState<Module>(()=>initialModule(role))
@@ -27,7 +30,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   },[currentPath])
   const [dark, setDark] = useState(false)
   const [historyCustomer,setHistoryCustomer] = useState<string>()
-  const [data, setData] = useState<{ customers: Customer[]; services: Service[]; orders: Order[]; deliveries: Delivery[] }>()
+  const [loaded, setData] = useState<{ customers: Customer[]; services: Service[]; orders: Order[]; deliveries: Delivery[] }>()
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
     const supabase = client()
@@ -57,9 +60,15 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
         if(response.data.length<250)return rows
       }
     }
-    const delivery = () => result(supabase.from('deliveries')
-      .select('id,order_id,courier_id,direction,contact_name,phone,address,scheduled_at,status')
-      .eq('laundry_id',laundry.id).order('scheduled_at',{ ascending: false }).limit(200).returns<Delivery[]>())
+    async function delivery(){
+      const rows:Delivery[]=[]
+      for(let offset=0;;offset+=250){
+        const page=await result(supabase.from('deliveries').select('*').eq('laundry_id',laundry.id)
+          .order('scheduled_at',{ascending:false}).order('id').range(offset,offset+249).returns<Delivery[]>())
+        rows.push(...(page??[]))
+        if((page?.length??0)<250)return rows
+      }
+    }
     try {
       const [deliveries, customers, services, orders] = await Promise.all([
         delivery(),
@@ -74,16 +83,25 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     }
   },[courier,laundry.id])
   useEffect(() => { void refresh() },[refresh])
+  const showBranch=(item:{branch_id?:string})=>scope.multiple?scope.branches?.find(b=>b.id===item.branch_id)?.name:undefined
+  const visibleInBranch=(item:{branch_id?:string})=>!branchId||item.branch_id===branchId
+  const data=loaded&&{...loaded,
+    orders:loaded.orders.filter(visibleInBranch).map(order=>({...order,branchName:showBranch(order)})),
+    deliveries:loaded.deliveries.filter(visibleInBranch).map(delivery=>({...delivery,branchName:showBranch(delivery)})),
+  }
   if (courier) return <main className="courier-workspace">
+    <BranchControls shop={laundry.id} role={role} scope={scope}/>
     {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
     {!data && !error && <p role="status">Cargando entregas…</p>}
     {data && <CourierWorkspace laundry={laundry} deliveries={data.deliveries} refresh={refresh} />}
   </main>
-  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target)setTab(moduleRoutes[target])}} logout={()=>signOut(false,currentPath)} profile={profile} laundryControls={laundryControls}
+  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple?(role==='owner'?'Admin general':role==='manager'?'Admin de sucursal':roles[role]):manager?'Administrador':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target)setTab(moduleRoutes[target])}} logout={()=>signOut(false,currentPath)} profile={profile} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
+      <BranchControls shop={laundry.id} role={role} scope={scope}/>
+      {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
       {tab==='Clientes'&&<Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
-      {tab==='Historial' && <Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory customerId={historyCustomer}/>}
-      {role==='owner' && tab==='Usuarios' && <Team laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
+      {tab==='Historial' && <Customers key={branchId??'todas'} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}/>}
+      {manager && scope.branches && tab==='Usuarios' && <Team key={branchId??'todas'} branchId={branchId} branches={scope.branches} canCreate={scope.canWrite} manager={role==='manager'} laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
       <div hidden={tab==='Usuarios'||tab==='Clientes'||tab==='Historial'}>
       {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
       {!data && !error && <p role="status">Cargando datos…</p>}
@@ -93,13 +111,13 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
           <div><span>Listos</span><strong>{data.orders.filter(item => item.status === 'ready').length}</strong></div>
           <div><span>Delivery en camino</span><strong>{data.deliveries.filter(item => item.status === 'in_transit').length}</strong></div>
           <div><span>Cobros registrados</span><strong>{data.orders.filter(item => item.paid_at).length}</strong></div>
-        </div></section>{manager && <SalesPanel laundry={laundry} />}</div>}
-        {tab === 'Órdenes' && <Orders laundry={laundry} {...data} refresh={refresh} />}
+        </div></section>{manager && <SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry} />}</div>}
+        {tab === 'Órdenes' && <Orders key={branchId??'todas'} canCreate={scope.canWrite&&role!=='operator'} branchId={branchId} laundry={laundry} {...data} refresh={refresh} />}
 
         {tab === 'Delivery' && <Deliveries laundry={laundry} {...data} refresh={refresh} />}
         {tab === 'Ventas' && <PaymentRegister laundry={laundry} {...data} refresh={refresh} />}
-        {tab === 'Reportes' && <SalesPanel laundry={laundry} />}
-        {tab === 'Gastos' && <Expenses laundry={laundry} darkMode={dark} />}
+        {tab === 'Reportes' && <SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry} />}
+        {tab === 'Gastos' && <Expenses branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}
 
         {tab === 'Configuración' && <StoreSettings laundry={laundry} />}
         {tab === 'Configuración' && <Services laundry={laundry} services={data.services} manage={manager} refresh={refresh} />}

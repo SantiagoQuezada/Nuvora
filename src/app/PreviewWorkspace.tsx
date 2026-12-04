@@ -7,6 +7,7 @@ import { Directory, type Customer } from '../features/customers/Directory'
 import { OrderHistoryCard } from '../features/customers/OrderHistoryCard'
 import { sampleContacts } from '../features/customers/sampleContacts'
 import { exampleOrders } from '../features/customers/sampleOrders'
+import {Users} from '../features/team/Users'
 import {BranchPreview} from '../features/team/BranchPreview'
 import { UsersLayout } from '../features/team/UsersLayout'
 import { CustomerHistory } from '../features/customers/CustomerHistory'
@@ -51,6 +52,7 @@ export function PreviewWorkspace() {
     window.history.replaceState(null,'',previewPaths[next])
     setPath(next)
   }
+  const DemoUsers=import.meta.env.DEV?BranchPreview:Users
   const fullName=users[0].name
   const initials=users[0].initials
   const profile=<section className="account-card"><div className="account-identity"><span>{initials}</span><div><strong>{fullName}</strong><small>Administrador</small></div></div>
@@ -67,10 +69,10 @@ export function PreviewWorkspace() {
           : [...rows,{...form,id:crypto.randomUUID(),createdAt:new Date().toISOString().slice(0,10),totalOrders:0,totalSpent:0,lastOrder:null}])}/>
     </div>
     <div hidden={path!=='/app/users'}>
-      <BranchPreview users={users} darkMode={dark} save={async(form,editing,id)=>{
+      <DemoUsers users={users} darkMode={dark} save={async(form,editing,id?:string)=>{
         const initials=form.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()
         if(users.some(u=>u.id!==editing?.id&&(u.email.toLowerCase()===form.email.toLowerCase()||(u.kind===form.kind&&u.document===form.document))))throw Error('Ya existe un usuario con ese correo o documento.')
-        const user={...form,id,name:form.name,email:form.email,role:form.role,status:form.status,lastLogin:editing?.lastLogin??'Sin registro',initials}
+        const user={...form,id:id??editing?.id??crypto.randomUUID(),name:form.name,email:form.email,role:form.role,status:form.status,lastLogin:editing?.lastLogin??'Sin registro',initials}
         setUsers(rows=>editing?rows.map(row=>row.id===editing.id?user:row):[...rows,user])
         if(!editing)return 'Nv!7'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
       }}/>

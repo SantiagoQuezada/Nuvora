@@ -11,8 +11,8 @@ const titles:Record<OrderStatus,string> = {received:'Recibido',washing:'En proce
 const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washing:'ready',ready:'completed'}
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString('es'):'—'
 
-export function OrdersPage({currency,customers,services,orders,save,advance}:{
-  currency:string;customers:Customer[];services:Service[];orders:Order[]
+export function OrdersPage({currency,customers,services,orders,save,advance,canCreate=true}:{
+  canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
   save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>
 }){
   const {ask,confirmation}=useConfirmation()
@@ -50,7 +50,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance}:{
       <label className="directory-search"><Search size={17}/>
         <input type="search" className="pl-9" aria-label="Buscar órdenes" placeholder="Buscar por número de orden, cliente, documento o teléfono…" value={query} onChange={e=>setQuery(e.target.value)}/>
       </label>
-      <button className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>
+      {canCreate&&<button className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>}
     </div>
     {status && <p role="status">{status}</p>}
     <section className="panel orders-panel">
@@ -60,7 +60,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance}:{
           const customer=customerById.get(order.customer_id),following=next[order.status]
           const items=order.order_items?.length?order.order_items:[{service_name:serviceById.get(order.service_id)?.name??'Servicio',quantity:order.quantity,unit:serviceById.get(order.service_id)?.unit??'',article:null,position:1}]
           return <tr key={order.id}>
-            <td><strong className="text-blue-600">{order.id.startsWith('ORD-')?order.id:'#'+order.id.slice(0,8)}</strong><small>{date(order.created_at)}</small></td>
+            <td><strong className="text-blue-600">{order.id.startsWith('ORD-')?order.id:'#'+order.id.slice(0,8)}</strong><small>{date(order.created_at)}</small>{order.branchName&&<small>{order.branchName}</small>}</td>
             <td><strong>{customer?.name??'Cliente'}</strong><small>{customer?.phone}</small></td>
             <td>{[...items].sort((a,b)=>a.position-b.position).map(item=><div key={item.position}>{item.article?item.article+' · ':''}{item.service_name} × {item.quantity} {item.unit}</div>)}</td>
             <td><span className={'order-status '+order.status}>{titles[order.status]}</span>{order.priority==='urgent'&&<small>Urgente</small>}</td>
