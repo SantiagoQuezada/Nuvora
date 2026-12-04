@@ -1,14 +1,15 @@
 import {StaffEditor} from './StaffEditor'
+import type {StaffWorkProfile} from './StaffWorkFields'
 import {useConfirmation} from '../../components/useConfirmation'
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, X, Building2, Edit2, KeyRound, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
+import { Activity, Plus, X, Building2, Edit2, KeyRound, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
 
 export type UserRole = 'Administrador' | 'Cajero / Recepción' | 'Empleado' | 'Repartidor'
-export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;initials:string;branches?:string[];branchIds?:string[];owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string}
-export type UserInput = Pick<AppUser,'name'|'email'|'role'|'status'> & {first:string;last:string;kind:'cedula'|'passport';document:string;birth:string}
+export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;initials:string;branches?:string[];branchIds?:string[];owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string;work?:StaffWorkProfile}
+export type UserInput = Pick<AppUser,'name'|'email'|'role'|'status'> & {first:string;last:string;kind:'cedula'|'passport';document:string;birth:string;work:StaffWorkProfile}
 
-export function Users({users,save,darkMode,demo=false,recover,assign,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void}) {
+export function Users({users,save,darkMode,demo=false,recover,assign,activity,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void;activity?:(user:AppUser)=>void}) {
   const {ask,confirmation}=useConfirmation()
   const [sending,setSending]=useState(false)
   const [recoveryStatus,setRecoveryStatus]=useState('')
@@ -116,6 +117,7 @@ export function Users({users,save,darkMode,demo=false,recover,assign,manager=fal
                   </div>
                   {!!user.branches?.length&&<div className="text-xs text-blue-600 mb-1">{user.branches.join(' · ')}</div>}
                   <div className="text-xs truncate mb-2" style={{ color: textMuted }}>{user.email}</div>
+                  {user.work?.phone&&<div className="text-xs mb-2" style={{color:textMuted}}>{user.work.phone}</div>}
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-2 py-0.5 rounded-md text-xs font-medium flex items-center gap-1"
                       style={{
@@ -135,6 +137,7 @@ export function Users({users,save,darkMode,demo=false,recover,assign,manager=fal
                   </div>
                   <div className="text-xs mt-2" style={{ color: textMuted }}>Último acceso: {user.lastLogin}</div>
                 </div>
+                {activity&&<button type="button" className="row-action" aria-label={'Ver actividad de '+user.name} onClick={()=>activity(user)}><Activity size={14}/></button>}
                 {assign&&!user.owner&&<button type="button" className="row-action" aria-label={'Asignar sucursales a '+user.name} onClick={()=>assign(user)}><Building2 size={14}/></button>}
                 {recover&&!user.owner&&user.status==='Activo'&&<button type="button" className="row-action" disabled={sending}
                   aria-label={'Recuperar acceso de '+user.name} title="Enviar enlace de recuperación" onClick={()=>void sendRecovery(user)}><KeyRound size={14}/></button>}

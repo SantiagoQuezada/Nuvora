@@ -3,6 +3,7 @@ import {Check,Copy,KeyRound,X} from 'lucide-react'
 import {useConfirmation} from '../../components/useConfirmation'
 import {localDay} from '../../lib/supabase'
 import type {AppUser,UserInput,UserRole} from './Users'
+import {StaffWorkFields} from './StaffWorkFields'
 
 export function StaffEditor({editing,close,save,manager=false}:{manager?:boolean;editing:AppUser|null;close:()=>void;save:(form:UserInput)=>Promise<string|void>}){
   const dialog=useRef<HTMLDialogElement>(null)
@@ -15,11 +16,22 @@ export function StaffEditor({editing,close,save,manager=false}:{manager?:boolean
     event.preventDefault();if(busy)return
     const data=new FormData(event.currentTarget),get=(key:string)=>String(data.get(key)??'').trim()
     const first=get('first'),last=get('last'),name=first+' '+last,document=get('document').replace(/[ -]/g,'').toUpperCase(),birth=get('birth')
-    if(!first||!last||name.length>80||!/^[A-Z0-9]{5,24}$/.test(document)||!birth||birth<'1900-01-01'||birth>localDay(new Date())){setError('Comprueba el nombre, el apellido, el documento y la fecha de nacimiento.');return}
+    if(!first||!last||name.length>80||!birth||birth<'1900-01-01'||birth>localDay(new Date())){setError('Comprueba el nombre, el apellido y la fecha de nacimiento.');return}
+    if(kind==='cedula'?!/^\d{11}$/.test(document):!/^[A-Z0-9]{5,24}$/.test(document)){
+      setError(kind==='cedula'?'Escribe los 11 dígitos de la cédula dominicana.':'Escribe un pasaporte de 5 a 24 letras o números.')
+      return
+    }
+    const normalizePhone=(key:string)=>get(key).replace(/[ ()-]/g,'').replace(/^\+1/,'')
+    const work={nationality:get('nationality'),phone:normalizePhone('phone'),started_on:get('started_on'),address:get('address'),
+      emergency_name:get('emergency_name'),emergency_phone:normalizePhone('emergency_phone'),shift:get('shift'),notes:get('notes')}
+    if(![work.phone,work.emergency_phone].every(phone=>!phone||/^(809|829|849)\d{7}$/.test(phone))){
+      setError('Los teléfonos deben tener 10 dígitos y empezar con 809, 829 o 849.')
+      return
+    }
     if(editing&&!await ask({title:'Editar usuario',message:'¿Guardar los cambios de '+name+'?',action:'Guardar cambios'}))return
     setBusy(true);setError('')
     try{
-      const credential=await save({first,last,name,email:email.trim(),kind,document,birth,role,status})
+      const credential=await save({first,last,name,email:email.trim(),kind,document,birth,role,status,work})
       if(credential)setPassword(credential);else close()
     }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar el usuario.')}
     finally{setBusy(false)}
@@ -31,12 +43,15 @@ export function StaffEditor({editing,close,save,manager=false}:{manager?:boolean
       <button className="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(password);setCopied(true)}catch{setError('Selecciona la contraseña y cópiala manualmente.')}}}>{copied?<Check size={15}/>:<Copy size={15}/>} {copied?'Copiada':'Copiar contraseña'}</button>
       {error&&<p role="status">{error}</p>}<button className="primary" onClick={close}>Listo</button></section>
     :<form className="staff-form" onSubmit={submit}><fieldset disabled={busy} className="staff-grid">
+      <h3 className="font-semibold sm:col-span-2">Datos personales y documento</h3>
       <label>Nombre<input required name="first" autoComplete="given-name" maxLength={60} defaultValue={editing?.first??editing?.name.split(' ')[0]}/></label>
       <label>Apellido<input required name="last" autoComplete="family-name" maxLength={60} defaultValue={editing?.last??editing?.name.split(' ').slice(1).join(' ')}/></label>
       <label>Tipo de documento<select value={kind} onChange={e=>setKind(e.target.value as UserInput['kind'])}><option value="cedula">Cédula</option><option value="passport">Pasaporte</option></select></label>
       <label>{kind==='cedula'?'Número de cédula':'Número de pasaporte'}<input required name="document" maxLength={32} defaultValue={editing?.document}/></label>
       <label>Fecha de nacimiento<input required type="date" name="birth" min="1900-01-01" max={localDay(new Date())} defaultValue={editing?.birth}/></label>
       <label>Correo electrónico<input required type="email" autoComplete="off" maxLength={254} readOnly={!!editing} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      <StaffWorkFields work={editing?.work} nationality={kind==='passport'}/>
+      <h3 className="font-semibold sm:col-span-2">Acceso</h3>
       <label>Rol<select disabled={editing?.owner} value={role} onChange={e=>setRole(e.target.value as UserRole)}>{(['Administrador','Cajero / Recepción','Empleado','Repartidor'] as const).filter(r=>!manager||r!=='Administrador').map(r=><option key={r}>{r}</option>)}</select></label>
       <label>Estado<select disabled={editing?.owner} value={status} onChange={e=>setStatus(e.target.value as AppUser['status'])}><option>Activo</option><option>Inactivo</option></select></label>
     </fieldset>

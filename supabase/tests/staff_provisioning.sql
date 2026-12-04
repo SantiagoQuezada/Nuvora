@@ -5,7 +5,7 @@ begin
  insert into auth.users(id) values(owner_id);
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  shop:=public.create_laundry('Prueba de personal','BOB');
- identity_data:='{"first":"Ana","last":"Soto","kind":"passport","document":"TEST12345","birth":"1993-06-02"}';
+ identity_data:='{"first":"Ana","last":"Soto","kind":"passport","document":"TEST12345","birth":"1993-06-02","work":{"nationality":"Colombiana"}}';
  if has_function_privilege('authenticated','public.stage_staff(uuid,uuid,text,jsonb,public.staff_role,boolean)','execute') then raise exception 'alta administrativa expuesta'; end if;
  begin
    perform public.stage_staff(shop,member,'nadie@example.invalid',identity_data,'manager',true);

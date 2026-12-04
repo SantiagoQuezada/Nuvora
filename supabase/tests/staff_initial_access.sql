@@ -3,7 +3,7 @@ do $$
 declare
   owner_id uuid:=gen_random_uuid(); manager_id uuid:=gen_random_uuid(); new_id uuid:=gen_random_uuid();
   shop uuid; home_branch uuid; other_branch uuid; intake uuid;
-  details jsonb:='{"first":"Ana","last":"Prueba","kind":"cedula","document":"TEST67543","birth":"1992-01-10"}';
+  details jsonb:='{"first":"Ana","last":"Prueba","kind":"cedula","document":"00123456789","birth":"1992-01-10"}';
 begin
   insert into auth.users(id) values(owner_id),(manager_id);
   perform set_config('request.jwt.claim.sub',owner_id::text,true);

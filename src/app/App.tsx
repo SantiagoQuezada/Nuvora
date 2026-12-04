@@ -1,3 +1,4 @@
+import {StaffActivity} from '../features/team/StaffActivity'
 import {UserRound} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -54,7 +55,7 @@ function Account({ session }: { session: Session }) {
   const displayName=current?.staff_name||[metadata.first_name,metadata.last_name].filter(v=>typeof v==='string'&&v.trim()).join(' ')||previousName||'Mi cuenta'
   const profile = <section className="account-card"><div className="account-identity"><span>{displayName.trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join('').toUpperCase()}</span><div><strong>{displayName}</strong><small>{current?roles[current.role]:'Mi perfil'}</small></div></div>
           <p className="account-email">{session.user.email}</p>
-          {current?.laundries&&<p>{current.laundries.name}</p>}
+          {current?.laundries&&<><p>{current.laundries.name}</p><StaffActivity shop={current.laundries.id} member={session.user.id} compact/></>}
         </section>
   const laundryControls=<>
         {memberships.length > 0 && <label>Lavandería<select value={current?.laundries?.id ?? ''} onChange={event => setSelected(event.target.value)}>

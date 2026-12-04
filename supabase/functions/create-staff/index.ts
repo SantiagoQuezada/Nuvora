@@ -32,7 +32,7 @@ Deno.serve(async request=>{
     const caller=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{
       auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:'Bearer '+token}}
     })
-    const {data:allowed,error}=await caller.rpc('may_recover_staff',{shop:body.shop,member:body.member})
+    const {data:allowed,error}=await caller.rpc('begin_staff_recovery',{shop:body.shop,member:body.member})
     if(error||allowed!==true)return reply(403,{error:'No puedes restablecer esta cuenta.'})
     const {data:{user:employee},error:lookupError}=await admin.auth.admin.getUserById(body.member)
     if(lookupError||!employee?.email)return reply(404,{error:'La cuenta no tiene un correo de acceso disponible.'})
@@ -53,7 +53,14 @@ Deno.serve(async request=>{
   const branches=body.branches
   if(branches!==undefined&&(!Array.isArray(branches)||!branches.length||branches.length>50||
     branches.some(id=>typeof id!=='string'||!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id))))return reply(400,{error:'Selecciona sucursales válidas.'})
-  const {data:id,error}=await admin.rpc('stage_staff',{p_shop:shop,p_actor:user.id,p_email:email,p_details:{first,last,kind,document,birth,branches},p_role:role,p_active:body.active})
+  const work=body.work
+  if(!work||typeof work!=='object'||Array.isArray(work))return reply(400,{error:'Completa el expediente del usuario.'})
+  if(kind==='cedula'&&!/^\d{11}$/.test(document))return reply(400,{error:'La cédula dominicana debe tener 11 dígitos.'})
+  if(kind==='passport'&&(typeof work.nationality!=='string'||work.nationality.trim().length<2))
+    return reply(400,{error:'Indica la nacionalidad del titular del pasaporte.'})
+  if([work.phone,work.emergency_phone].some(phone=>phone&&!(typeof phone==='string'&&/^(809|829|849)\d{7}$/.test(phone))))
+    return reply(400,{error:'Comprueba el formato de los teléfonos dominicanos.'})
+  const {data:id,error}=await admin.rpc('stage_staff',{p_shop:shop,p_actor:user.id,p_email:email,p_details:{first,last,kind,document,birth,branches,work},p_role:role,p_active:body.active})
   if(error||!id)return reply(403,{error:'Tu rol no permite crear este usuario en las sucursales seleccionadas.'})
   const bytes=crypto.getRandomValues(new Uint8Array(20))
   const password='Nv!7'+btoa(String.fromCharCode(...bytes)).replaceAll('/','_').replaceAll('+','-').replaceAll('=','')
