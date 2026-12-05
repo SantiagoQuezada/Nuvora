@@ -79,5 +79,24 @@ begin
  if (test_invoice.total,test_invoice.tax_total,test_invoice.discount_total) is distinct from (1881::numeric,171::numeric,290::numeric)
  then raise exception 'Cálculo añadido incorrecto'; end if;
  end;
+ declare b uuid;listed jsonb; receipt jsonb; res jsonb; fresh uuid;key uuid:=gen_random_uuid(); body jsonb;
+ begin
+ select branch_id into strict b from public.orders where id=ord;
+ insert into nuvora_private.billing_enabled values(shop);
+ fresh:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+ listed:=public.internal_billing(shop,b,'orders','{}');
+ if not exists(select from jsonb_array_elements(listed) x where x->>'id'=fresh::text) then raise exception 'Listado vacío'; end if;
+ body:=jsonb_build_object('order',fresh,'balance',2000,'key',key,'methods','[{"method":"cash","amount":"125"}]'::jsonb);
+ receipt:=public.internal_billing(shop,b,'collect',body);
+ if public.internal_billing(shop,b,'collect',body) is distinct from receipt then raise exception 'Reintento RPC duplicado'; end if;
+ res:=public.internal_billing(shop,b,'receipt',jsonb_build_object('payment',receipt->>'id'));
+ if (res->>'balance_after')::numeric<>1875 then raise exception 'Saldo RPC incorrecto'; end if;
+ perform public.internal_billing(shop,b,'history','{}');
+ perform public.internal_billing(shop,b,'receivables','{}');
+ begin
+ perform public.record_reviewed_payment(shop,fresh,'cash',0);
+ raise exception 'Cobro antiguo aceptado';
+ exception when raise_exception then if sqlerrm not in ('Utiliza Facturación para registrar el cobro','La orden tiene movimientos financieros') then raise; end if; end;
+ end;
 end $$;
 rollback;

@@ -1,0 +1,8 @@
+.bill-page nav,.bill-actions,.bill-page footer,.bill-dialog footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.bill-page nav{margin:12px 0}.bill-page>label{display:grid;gap:6px;max-width:32rem}
+.bill-page li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 0;border-bottom:1px solid #cbd5e1}
+.bill-page li p,.bill-dialog p{font-size:13px;margin:6px 0}.bill-page footer,.bill-dialog footer{margin-top:14px;justify-content:flex-end}
+dialog.bill-dialog{width:min(37rem,calc(100vw - 24px));padding:22px;overflow-wrap:anywhere;max-height:92dvh}
+.bill-dialog label{display:grid;gap:4px;font-size:13px}.bill-fields,.bill-method{display:grid;gap:10px}.bill-method{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;border:1px solid #cbd5e1;border-radius:12px}.bill-total{padding:12px;border-left:3px solid #3978ef}
+.billing-print{display:none}
+@media print{body:has(>.billing-print)>:not(.billing-print){display:none!important}body>.billing-print{display:block;color:#111;background:white;overflow-wrap:anywhere}.billing-print.thermal{width:72mm;font-size:10pt}.billing-print.a4{max-width:190mm}.billing-print table{width:100%;table-layout:fixed}.billing-print tr{break-inside:avoid}.billing-print thead{display:table-header-group}}

@@ -2,7 +2,7 @@ import type {Role} from '../lib/models'
 
 export const moduleRoutes={
   '/app/dashboard':'Dashboard','/app/customers':'Clientes','/app/history':'Historial',
-  '/app/orders':'Órdenes','/app/delivery':'Delivery','/app/sales':'Ventas',
+  '/app/orders':'Órdenes','/app/delivery':'Delivery','/app/sales':'Ventas','/app/billing':'Facturación',
   '/app/reports':'Reportes','/app/expenses':'Gastos','/app/users':'Usuarios','/app/settings':'Configuración',
   '/app/laundries':'Lavanderías','/app/profile':'Datos de cuenta',
 } as const

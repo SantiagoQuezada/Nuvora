@@ -1,3 +1,4 @@
+import {BillingPage} from '../features/billing/BillingPage'
 import {BranchControls,useBranches} from '../features/branches/BranchScope'
 import {roles} from '../lib/models'
 import { useCallback, useEffect, useState } from 'react'
@@ -116,6 +117,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
         {tab === 'Órdenes' && <Orders key={branchId??'todas'} canCreate={scope.canWrite&&role!=='operator'} branchId={branchId} laundry={laundry} {...data} refresh={refresh} />}
 
         {tab === 'Delivery' && <Deliveries laundry={laundry} {...data} refresh={refresh} />}
+        {tab === 'Facturación' && (branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
         {tab === 'Ventas' && <PaymentRegister laundry={laundry} {...data} refresh={refresh} />}
         {tab === 'Reportes' && <SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry} />}
         {tab === 'Gastos' && <Expenses branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}
