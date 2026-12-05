@@ -48,5 +48,17 @@ begin
      raise exception 'Anulación indebida';
    exception when raise_exception then if sqlerrm<>'Cobro no anulable' then raise; end if; end;
  end;
+ declare legacy uuid; summary record; zone_day date:=(now() at time zone 'America/Santo_Domingo')::date;
+ begin
+ legacy:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+ perform public.record_reviewed_payment(shop,legacy,'cash',0);
+ if nuvora_private.import_legacy_payments(shop,'DOP')<>1 or nuvora_private.import_legacy_payments(shop,'DOP')<>0 then raise exception 'Migración duplicada'; end if;
+ if exists(select from public.invoices where order_id=legacy) or exists(select from public.payments where legacy_order_id=legacy and recorded_by is not null) then raise exception 'Se inventó historial'; end if;
+ select * into strict summary from nuvora_private.billing_daily(shop,(select branch_id from public.orders where id=ord),zone_day,zone_day);
+ if (summary.billed,summary.credited,summary.net_billed,summary.received,summary.voided,summary.refunded,summary.net_received,summary.payment_count)
+ is distinct from (2000::numeric,700::numeric,1300::numeric,5000::numeric,1500::numeric,200::numeric,3300::numeric,4::bigint)
+ then raise exception 'Reporte incorrecto: %',summary; end if;
+ if (select balance from nuvora_private.receivable_balances where id=inv)<>0 then raise exception 'Cartera incorrecta'; end if;
+ end;
 end $$;
 rollback;
