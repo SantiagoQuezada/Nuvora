@@ -60,5 +60,24 @@ begin
  then raise exception 'Reporte incorrecto: %',summary; end if;
  if (select balance from nuvora_private.receivable_balances where id=inv)<>0 then raise exception 'Cartera incorrecta'; end if;
  end;
+ declare test_order uuid;draft uuid;tax uuid; first_line uuid;test_invoice public.invoices;
+ begin
+ insert into public.taxes(laundry_id,code,name,rate,effective_from) values(shop,'TEST','Impuesto sintético',10,current_date-1) returning id into tax;
+ insert into public.service_tax_rules values(shop,service,tax,'taxable',true);
+ test_order:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+ draft:=nuvora_private.prepare_invoice(shop,test_order,0,'cash',null);
+ select id into strict first_line from public.invoice_items where invoice_id=draft;
+ insert into public.invoice_discounts(invoice_id,invoice_item_id,kind,value,applied_amount,reason,authorized_by)
+ values(draft,first_line,'fixed',100,0,'Descuento sintético',actor),(draft,null,'percent',10,0,'Descuento general',actor);
+ perform nuvora_private.reprice_draft(draft);
+ select * into strict test_invoice from public.invoices where id=draft;
+ if (test_invoice.total,test_invoice.tax_total,test_invoice.discount_total) is distinct from (1710::numeric,155.45::numeric,290::numeric)
+ then raise exception 'Cálculo incluido incorrecto'; end if;
+ update public.service_tax_rules set included=false where laundry_id=shop and service_id=service;
+ perform nuvora_private.issue_invoice(shop,test_order,draft);
+ select * into strict test_invoice from public.invoices where id=draft;
+ if (test_invoice.total,test_invoice.tax_total,test_invoice.discount_total) is distinct from (1881::numeric,171::numeric,290::numeric)
+ then raise exception 'Cálculo añadido incorrecto'; end if;
+ end;
 end $$;
 rollback;
