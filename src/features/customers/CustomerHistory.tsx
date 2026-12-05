@@ -18,18 +18,41 @@ export function CustomerHistory({customers,initialId,currency,loadOrders}:{
   const [query,setQuery]=useState('')
   const filtered=customers.filter(item=>matchesCustomer(item,query))
   const [page,setPage]=useState(0)
-  const [rows,setRows]=useState<Visit[]>([])
+  const [orders,setOrders]=useState<Visit[]>([])
+  const [filters,setFilters]=useState({from:'',to:'',order:''})
+  function filter(next:typeof filters){
+    setFilters(next)
+    setPage(0)
+    setReceipts([])
+  }
+  const invalid=!!filters.from&&!!filters.to&&filters.from>filters.to
+  const number=filters.order.trim().replace(/^#/,'').toLowerCase()
+  const matches=orders.filter(visit=>{
+    const date=new Date(visit.date)
+    const day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+    return !invalid&&(!filters.from||day>=filters.from)&&(!filters.to||day<=filters.to)&&visit.id.toLowerCase().includes(number)
+  })
+  const rows=matches.slice(page*20,page*20+21)
   const [message,setMessage]=useState('')
   const customer=customers.find(item=>item.id===selected)
   useEffect(()=>{
     if(!customer)return
     let active=true
     setMessage('Cargando órdenes…')
-    setRows([])
-    loadOrders(customer,page).then(data=>{if(active){setRows(data);setMessage('')}})
+    setOrders([])
+    async function collect(target:Customer){
+      const all:Visit[]=[]
+      for(let batch=0;active;batch++){
+        const data=await loadOrders(target,batch)
+        all.push(...data.slice(0,20))
+        if(data.length<=20)break
+      }
+      if(active){setOrders(all);setMessage('')}
+    }
+    collect(customer)
       .catch(()=>{if(active)setMessage('No se pudo cargar el historial.')})
     return ()=>{active=false}
-  },[customer,page,loadOrders])
+  },[customer,loadOrders])
   return <div className="stack" aria-label="Historial de clientes">
     {!customer ? <>
       <label className="directory-search"><Search size={17}/><input type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre, documento o teléfono…" value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -55,8 +78,15 @@ export function CustomerHistory({customers,initialId,currency,loadOrders}:{
         <div className="panel"><CalendarDays size={18}/><strong>{customer.createdAt}</strong><span>Cliente desde</span></div>
       </div>
       <section aria-label="Órdenes del cliente" className="stack">
+        <div className="panel flex flex-wrap items-end gap-3">
+          <label>Pedido desde<input type="date" value={filters.from} onChange={e=>filter({...filters,from:e.target.value})}/></label>
+          <label>Pedido hasta<input type="date" value={filters.to} onChange={e=>filter({...filters,to:e.target.value})}/></label>
+          <label>Número de orden<input type="search" placeholder="Número completo o parcial" value={filters.order} onChange={e=>filter({...filters,order:e.target.value})}/></label>
+          <button className="secondary" onClick={()=>filter({from:'',to:'',order:''})}>Limpiar filtros</button>
+          {invalid&&<p className="management-alert w-full" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
+        </div>
         {message && <p role="status">{message}</p>}
-        {!message && !rows.length && <p className="panel">Este cliente aún no tiene órdenes registradas.</p>}
+        {!message && !invalid && !rows.length && <p className="panel">{orders.length?'No hay comprobantes que coincidan con los filtros.':'Este cliente aún no tiene órdenes registradas.'}</p>}
         {!!(rows.length||receipts.length)&&<div className="receipt-toolbar"><h3>Comprobantes de servicio</h3><button className="primary" disabled={!receipts.length} onClick={()=>window.print()}><Printer size={16}/> Imprimir seleccionados ({receipts.length})</button></div>}
         {rows.slice(0,20).map(visit=><div className="select-receipt" key={visit.id}><label><input type="checkbox" checked={receipts.some(item=>item.id===visit.id)} onChange={()=>toggleReceipt(visit)}/> Seleccionar comprobante #{visit.id.slice(0,8)}</label>
           <OrderHistoryCard visit={visit} currency={currency}/></div>)}
