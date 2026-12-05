@@ -10,6 +10,9 @@ export function SalesPanel({laundry,branchId}:{laundry:Laundry;branchId?:string}
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     let active = true
+    setSales([])
+    setLoading(true)
+    setError('')
     const end = new Date()
     const start = new Date(end)
     start.setDate(end.getDate() - days + 1)
@@ -28,7 +31,7 @@ export function SalesPanel({laundry,branchId}:{laundry:Laundry;branchId?:string}
       .catch((failure: Error) => { if (active) setError(failure.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [laundry.id,days])
+  }, [laundry.id,branchId,days])
   const max = Math.max(1,...sales.map(row => Number(row.sales)))
   const total = sales.reduce((value,row) => value + Number(row.sales),0)
   return <section className="panel">
