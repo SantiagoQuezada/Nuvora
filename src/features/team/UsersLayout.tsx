@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   UserRound, LayoutDashboard, Users, ClipboardList, CreditCard, BarChart2,
   Receipt, UserCog, Settings, LogOut, Bell, Moon, Sun,
-  WashingMachine, ChevronRight, Menu, X, Truck
+  WashingMachine, ChevronRight, Menu, X, Truck, Building2
 } from 'lucide-react';
 
 
@@ -19,6 +19,8 @@ const pageTitles: Record<string, string> = {
   '/app/expenses': 'Gestión de Gastos',
   '/app/users': 'Usuarios del Sistema',
   '/app/settings': 'Configuración',
+  '/app/laundries': 'Lavanderías',
+  '/app/profile': 'Datos de cuenta',
 };
 
 export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,photo,laundryControls,roleLabel="Administrador"}:{
@@ -39,7 +41,9 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
     { path: '/app/reports', label: 'Reportes', icon: BarChart2, badge: null },
     { path: '/app/expenses', label: 'Gastos', icon: Receipt, badge: null },
     { path: '/app/users', label: 'Usuarios', icon: UserCog, badge: null },
+    { path: '/app/laundries', label: 'Lavanderías', icon: Building2, badge: null },
     { path: '/app/settings', label: 'Configuración', icon: Settings, badge: null },
+    { path: '/app/profile', label: 'Datos de cuenta', icon: UserRound, badge: null },
   ];
 
   const [closing,setClosing]=useState(false)
@@ -116,7 +120,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-3 overflow-y-auto space-y-0.5">
-          {navItems.filter(item=>!allowedPaths||allowedPaths.includes(item.path)).map(({ path, label, icon: Icon, badge, badgeColor }) => {
+          {navItems.filter(item=>allowedPaths?allowedPaths.includes(item.path):item.path!=='/app/laundries'&&item.path!=='/app/profile').map(({ path, label, icon: Icon, badge, badgeColor }) => {
             const isActive = location.pathname === path;
             return (
               <motion.button
@@ -149,7 +153,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           })}
         </nav>
 
-        {laundryControls&&<details className="laundry-switch"><summary>Lavanderías</summary><div>{laundryControls}</div></details>}
+        {laundryControls&&<details className="laundry-switch"><summary>Cambiar lavandería</summary><div>{laundryControls}</div></details>}
         {/* User footer */}
         <div className="px-3 pb-4 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
           <div role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")setShowProfile(!showProfile)}} onClick={()=>setShowProfile(!showProfile)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
@@ -288,9 +292,11 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
             {showProfile && <div className="account-popover absolute right-4 top-16 z-50 rounded-xl bg-white shadow-lg">{profile ?? <div className="account-card"><strong>{displayName}</strong><small>{roleLabel}</small></div>}</div>}
             {/* Avatar */}
-            <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>setShowProfile(!showProfile)} className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold text-white cursor-pointer"
-              style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)', boxShadow: '0 3px 10px rgba(37,99,235,0.3)' }}>
+            <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>setShowProfile(!showProfile)} className="header-person">
+              <span className="header-person-name">{displayName}</span>
+              <span className="header-person-icon">
               {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
+              </span>
             </button>
           </div>
         </header>

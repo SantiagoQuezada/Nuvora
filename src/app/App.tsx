@@ -3,13 +3,15 @@ import {StaffActivity} from '../features/team/StaffActivity'
 import {UserRound} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ActionForm, field } from '../components/Actions'
+import {ManagementSelect} from '../components/ManagementForm'
 import { Auth } from '../features/auth/Auth'
 import {InitialPassword} from '../features/auth/InitialPassword'
 import {signOut} from '../features/auth/signOut'
 import { db, client, result } from '../lib/supabase'
 import { roles, type Membership } from '../lib/models'
 import { Workspace } from './Workspace'
+import {LaundryManagement} from '../features/settings/LaundryManagement'
+import {AccountName} from '../features/settings/AccountName'
 
 export function App() {
   const [session, setSession] = useState<Session | null>()
@@ -38,55 +40,62 @@ function Account({ session }: { session: Session }) {
   const [selected, setSelected] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [adding, setAdding] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
     result(client().from('memberships').select('role,staff_name, laundries(id,name,currency)').eq('user_id', session.user.id).returns<Membership[]>())
-      .then(data => { if (active) setMemberships(data ?? []) })
-      .catch(failure => { if (active) setError(failure.message) })
+      .then(data => { if (active) {setMemberships(data ?? []);setError('')} })
+      .catch(() => { if (active) setError('No se pudieron actualizar tus lavanderías.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [session.user.id,attempt])
-  const current = memberships.find(item => item.laundries?.id === selected) ?? memberships[0]
+  const current = memberships.find(item => item.laundries?.id === selected && item.laundries) ?? memberships.find(item=>item.laundries)
   function reload() { setLoading(true); setError(''); setAttempt(value => value + 1) }
   const metadata=session.user.user_metadata
-  const previousName=typeof metadata.display_name==='string'?metadata.display_name.trim():''
-  const displayName=current?.staff_name||[metadata.first_name,metadata.last_name].filter(v=>typeof v==='string'&&v.trim()).join(' ')||previousName||'Mi cuenta'
+  const nameText=(value:unknown)=>typeof value==='string'?value.trim():''
+  const parts=[nameText(metadata.first_name),nameText(metadata.last_name)]
+  const emailAlias=session.user.email?.split('@')[0]??''
+  const staffName=nameText(current?.staff_name)
+  const previousName=nameText(metadata.display_name)
+  const accountName=nameText(metadata.personal_display_name)||
+    [staffName,parts.filter(Boolean).join(' '),nameText(metadata.full_name),previousName].find(name=>name&&name.toLowerCase()!==emailAlias.toLowerCase())||''
+  const displayName=accountName||emailAlias.split(/[._-]+/).filter(Boolean).map(word=>word[0].toLocaleUpperCase('es')+word.slice(1)).join(' ')||'Usuario'
+  const [legacyFirst='',...legacyLast]=accountName.split(/\s+/)
   const photo=useStaffPhoto(current?.laundries?.id,session.user.id,attempt)
   const profile = <section className="account-card"><div className="account-identity"><span>{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:displayName.trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join('').toUpperCase()}</span><div><strong>{displayName}</strong><small>{current?roles[current.role]:'Mi perfil'}</small></div></div>
           <p className="account-email">{session.user.email}</p>
           {current?.laundries&&<><p>{current.laundries.name}</p><StaffActivity shop={current.laundries.id} member={session.user.id} compact/></>}
         </section>
-  const laundryControls=<>
-        {memberships.length > 0 && <label>Lavandería<select value={current?.laundries?.id ?? ''} onChange={event => setSelected(event.target.value)}>
-          {memberships.map(item => item.laundries && <option key={item.laundries.id} value={item.laundries.id}>{item.laundries.name}</option>)}
-        </select></label>}
-        {current?.role !== 'courier' && <button className="secondary" onClick={() => setAdding(!adding)}>{adding ? 'Ocultar formulario' : 'Crear lavandería'}</button>}
-    </>
+  const laundryControls=memberships.filter(item=>item.laundries).length>1?<ManagementSelect aria-label="Cambiar lavandería" value={current?.laundries?.id??''} onChange={event=>setSelected(event.target.value)}>
+    {memberships.map(item=>item.laundries&&<option key={item.laundries.id} value={item.laundries.id}>{item.laundries.name}</option>)}
+  </ManagementSelect>:null
+  const laundriesPage=<LaundryManagement memberships={memberships} activeId={current?.laundries?.id} select={setSelected} create={async(name,currency)=>{
+    const {data,error}=await client().rpc('create_laundry',{p_name:name,p_currency:currency})
+    if(error?.code==='23505')throw Error('Ya hay una lavandería con ese nombre.')
+    if(error?.code==='42501')throw Error('Tu cuenta no tiene permiso para crear una lavandería.')
+    if(error||typeof data!=='string')throw Error('No se pudo registrar la lavandería. Vuelve a intentarlo.')
+    if(!current)setSelected(data)
+    setAttempt(value=>value+1)
+  }}/>
+  const accountPage=<AccountName firstName={parts[0]||legacyFirst} lastName={parts[1]||legacyLast.join(' ')}/>
+  if(loading||(!current&&error))return <main className="gate">{loading?<p role="status">Cargando lavanderías…</p>:<section className="panel"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></section>}</main>
+  if(current?.laundries&&current.role!=='courier')return <Workspace displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role}
+    profile={profile} photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)}
+    laundriesPage={<>{error&&<p role="alert" className="management-alert">{error} <button className="secondary" onClick={()=>setAttempt(value=>value+1)}>Reintentar</button></p>}{laundriesPage}</>} accountPage={accountPage}/>
   return <div className="shell">
     <header className="topbar">
       <div className="brand"><span className="mark">N</span> Nuvora</div>
-      <div className="account-tools">{(!current?.laundries || current.role === 'courier') && <details><summary aria-label="Mi perfil">{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-8 rounded-xl object-cover"/>:<UserRound size={18}/>}</summary>{profile}</details>}
-        {(!current?.laundries||current.role==='courier')&&<button className="secondary" onClick={()=>{void signOut().catch(()=>setError('No se pudo cerrar la sesión.'))}}>Cerrar sesión</button>}
+      <div className="account-tools"><details><summary aria-label="Mi perfil">{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-8 rounded-xl object-cover"/>:<UserRound size={18}/>} <span>{displayName}</span></summary>{profile}</details>
+        <button className="secondary" onClick={()=>{void signOut().catch(()=>setError('No se pudo cerrar la sesión.'))}}>Cerrar sesión</button>
         {laundryControls}
 
       </div>
     </header>
-    {loading ? <main className="gate">Cargando lavanderías…</main> : error ? <main className="gate"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></main> : <>
-      {((adding && current?.role !== 'courier') || !current?.laundries) && <section className="panel onboarding">
-        <h1>{adding ? 'Nueva lavandería' : 'Configura tu lavandería'}</h1>
-        <p className="muted">Si perteneces a un equipo, comparte tu ID de usuario con el propietario de la lavandería.</p>
-        <ActionForm label="Crear lavandería" onSubmit={async data => {
-          const id = await result(client().rpc('create_laundry',{ p_name: field(data,'name'), p_currency: field(data,'currency') }))
-          setSelected(id); setAdding(false); reload()
-        }}>
-          <label>Nombre<input name="name" minLength={2} maxLength={100} required /></label>
-          <label>Moneda ISO 4217<input name="currency" placeholder="BOB" pattern="[A-Za-z]{3}" maxLength={3} required /></label>
-        </ActionForm>
-      </section>}
-      {current?.laundries && <Workspace displayName={displayName} key={current.laundries.id + current.role} laundry={current.laundries} role={current.role} profile={profile} photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)} />}
-    </>}
+    {current?.laundries?<>
+      {error&&<p role="alert" className="management-alert">{error}</p>}
+      <Workspace displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role} profile={profile}
+        photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)}/>
+    </>:<main className="management-onboarding">{laundriesPage}</main>}
   </div>
 }

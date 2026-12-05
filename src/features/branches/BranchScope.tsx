@@ -1,8 +1,9 @@
 import {useCallback,useEffect,useState} from 'react'
-import {Building2,Plus} from 'lucide-react'
-import {ActionForm,field} from '../../components/Actions'
+import {Building2,Plus,Layers3} from 'lucide-react'
+import {ManagementSelect} from '../../components/ManagementForm'
 import {client,result} from '../../lib/supabase'
 import type {Role} from '../../lib/models'
+import {BranchEditor} from './BranchEditor'
 
 type Branch={id:string;name:string;active:boolean;is_main:boolean}
 export function useBranches(shop:string,role:Role){
@@ -28,45 +29,41 @@ export function useBranches(shop:string,role:Role){
 
 export function BranchControls({shop,role,scope}:{shop:string;role:Role;scope:ReturnType<typeof useBranches>}){
   const [adding,setAdding]=useState(false)
+  const [opening,setOpening]=useState(false)
   const [people,setPeople]=useState<{id:string;name:string}[]>([])
   const [failure,setFailure]=useState('')
+  const [notice,setNotice]=useState('')
   const showAdd=role==='owner'&&!!scope.branches?.length
   const selected=scope.available.find(branch=>branch.id===scope.branchId)
   async function start(){
-    setFailure('')
-    if(adding){setAdding(false);return}
+    setFailure('');setNotice('');setOpening(true)
     try{
       const rows:{id:string;name:string;role:Role;active:boolean}[]=await result(client().rpc('team_directory',{p_shop:shop}))
       setPeople(rows.filter(person=>person.role==='manager'&&person.active))
       setAdding(true)
     }catch{setFailure('No se pudo cargar la lista de administradores.')}
+    finally{setOpening(false)}
   }
+  if(!scope.error&&!showAdd&&!scope.multiple)return null
   return <div className="stack">
-    {scope.error&&<p role="alert" className="error">{scope.error}</p>}
-    {(scope.available.length>1||showAdd)&&<div className="flex flex-wrap items-end gap-3">
-      {scope.available.length>1&&<label>Sucursal<select aria-label="Sucursal" value={scope.branchId??''} onChange={e=>scope.setChosen(e.target.value)}>
+    {scope.error&&<p role="alert" className="management-alert">{scope.error}</p>}
+    {(scope.multiple||showAdd)&&<section className="branch-toolbar" aria-label="Sucursal activa">
+      <div className="branch-context"><span className="management-icon">{scope.consolidated?<Layers3 size={20}/>:<Building2 size={20}/>}</span>
+        <div><small>{scope.multiple?'Sucursal de trabajo':'Lavandería'}</small><strong>{scope.multiple?(selected?.name??'Todas las sucursales'):(selected?.name??'Sucursal principal')}</strong></div>
+      </div>
+      <div className="branch-actions">
+      {scope.available.length>1&&<ManagementSelect aria-label="Sucursal" value={scope.branchId??''} onChange={e=>scope.setChosen(e.target.value)}>
         {role==='owner'&&<option value="">Todas las sucursales</option>}
         {scope.available.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{!branch.active&&' · Inactiva'}</option>)}
-      </select></label>}
-      {showAdd&&<button className="row-action" onClick={()=>void start()}><Plus size={15}/> {adding?'Cerrar formulario':'Agregar sucursal'}</button>}
-    </div>}
-    {scope.multiple&&<p className="muted flex items-center gap-2"><Building2 size={16}/>{selected?.name??'Todas las sucursales'}</p>}
-    {failure&&<p role="alert" className="error">{failure}</p>}
-    {adding&&<section className="panel"><h2>Nueva sucursal</h2>
-      <ActionForm label="Crear sucursal" onSubmit={async form=>{
-        const id=await result(client().rpc('open_branch',{p_shop:shop,p_name:field(form,'name'),p_address:field(form,'address'),
-          p_phone:field(form,'phone'),p_hours:field(form,'hours'),p_manager:field(form,'manager')||null}))
-        await scope.load()
-        scope.setChosen(id)
-        setAdding(false)
-      }}>
-        <label>Nombre<input name="name" minLength={2} maxLength={100} required/></label>
-        <label>Dirección<input name="address" maxLength={300}/></label>
-        <label>Teléfono<input name="phone" type="tel" maxLength={40}/></label>
-        <label>Horario<input name="hours" maxLength={160}/></label>
-        <label>Administrador inicial<select name="manager"><option value="">Propietario de la lavandería</option>
-          {people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-        </select></label>
-      </ActionForm></section>}
+      </ManagementSelect>}
+      {showAdd&&<button className="secondary branch-add" disabled={opening} onClick={()=>void start()}><Plus size={16}/> {opening?'Cargando…':'Agregar sucursal'}</button>}
+      </div>
+    </section>}
+    {failure&&<p role="alert" className="management-alert">{failure}</p>}
+    {notice&&<p role="status" className="management-success">{notice}</p>}
+    {adding&&<BranchEditor shop={shop} names={scope.branches?.map(branch=>branch.name)??[]} people={people} close={()=>setAdding(false)} created={id=>{
+      setAdding(false);setNotice('Sucursal registrada correctamente.')
+      void scope.load().then(()=>scope.setChosen(id)).catch(()=>setFailure('La sucursal se registró. Actualiza la página para ver el selector.'))
+    }}/>}
   </div>
 }
