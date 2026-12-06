@@ -8,6 +8,7 @@ const demoCustomer={id:'customer-demo',name:'María Pérez · Ejemplo'}
 const names:Record<CollectionMethod['method'],string>={cash:'Efectivo',debit:'Débito',credit:'Crédito',transfer:'Transferencia'}
 const dayFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'})
 const localDay=(iso:string)=>dayFormatter.format(new Date(iso))
+const searchKey=(value:string)=>value.toLocaleLowerCase('es-DO').normalize('NFD').replace(/\p{M}/gu,'')
 
 function example(index:number,name:string,total:number,issued:boolean){
   const id='ORD-DEMO-0'+index
@@ -28,7 +29,8 @@ function example(index:number,name:string,total:number,issued:boolean){
     order.status=invoice.status='issued'
     invoice.issued_at=new Date().toISOString()
   }
-  return {order,invoice,number:index,review:crypto.randomUUID(),discounts:new Map<string,{kind:'fixed'|'percent';value:number}>()}
+  const operation=index===1?'received':index===2?'ready':'washing'
+  return {order,invoice,number:index,operation,review:crypto.randomUUID(),discounts:new Map<string,{kind:'fixed'|'percent';value:number}>()}
 }
 
 export function createDemoBilling():BillingApi{
@@ -37,8 +39,8 @@ export function createDemoBilling():BillingApi{
   const attempts=new Map<unknown,Receipt>()
 
   return async <T,>(command:string,payload:Record<string,unknown>):Promise<T>=>{
-    const search=String(payload.search??'').trim().toLocaleLowerCase('es-DO')
-    const matches=(...values:string[])=>values.some(value=>value.toLocaleLowerCase('es-DO').includes(search))
+    const search=searchKey(String(payload.search??'').trim())
+    const matches=(...values:string[])=>values.some(value=>searchKey(value).includes(search))
     const selected=examples.find(({order,invoice})=>order.id===payload.order||invoice.id===payload.invoice)??examples[0]
     const {order,invoice,number}=selected
     const containsDate=(date:string)=>(!payload.from||date>=String(payload.from))&&(!payload.to||date<=String(payload.to))
@@ -98,7 +100,7 @@ export function createDemoBilling():BillingApi{
       case 'sales_due':
       case 'sales_advance':
       case 'orders':
-        result=payload.page?[]:examples.map(e=>e.order).filter(o=>matches(o.id,o.customer,o.invoice_number??'')
+        result=payload.page?[]:examples.filter(e=>!payload.operation||e.operation===payload.operation).map(e=>e.order).filter(o=>matches(o.id,o.customer,o.invoice_number??'')
           &&(command==='orders'||(o.balance>0&&pendingState(o)&&containsDate(invoiceBusinessDay())&&(o.status==='issued')===(command==='sales_due')))).map(o=>({...o}))
         break
       case 'sales_history':

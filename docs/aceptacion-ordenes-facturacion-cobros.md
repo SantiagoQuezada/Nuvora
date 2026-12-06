@@ -17,7 +17,7 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | 36–37 | PASS | Rechazo de exceder fondos y reversión de aplicaciones con recibo de origen. |
 | 38 | PASS | Repetición de anulación del mismo lote, una sola anulación y rechazo con una devolución incompatible. |
 | 39, 41–42 | PASS | Lote real con tres destinos, rechazo atómico por saldo y restauración de saldos al anular. |
-| 40 | NO EJECUTADA | Se probó cliente distinto. Falta automatizar los casos de moneda, sucursal y lavandería distintas dentro del mismo lote. |
+| 40 | PASS | PostgreSQL rechazó lotes con destinos de otro cliente, moneda, sucursal o lavandería. No hubo cobros ni aplicaciones parciales. |
 | 43–44 | PASS | PostgreSQL bloqueó la emisión con el anticipo excedente. Tras devolverlo, emitió una factura de cero sin crear un cobro. |
 | 45–47 | PASS | Pruebas de cálculo, descuentos y revisión tributaria del registro existente. |
 | 48–50 | NO EJECUTADA | Matriz operativa completa y bloqueo de operaciones incompatibles. |
@@ -31,7 +31,7 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | 69 | PASS | Brave generó A4 y térmico con una factura de 64 filas y controles excluidos. |
 | 70–72 | NO EJECUTADA | Ventas se comprobó de 320 a 1440 px. Hay cobertura parcial del teclado, modo oscuro y otras pantallas. |
 | 75 | NO EJECUTADA | Demo aislada con emisión, abonos, cobro múltiple y correcciones. Aún faltan los recorridos con el historial de clientes y recuperación tras cerrar la demo. |
-| 73–74 | PASS | PostgreSQL verificó fecha, método, estado y el límite de paginación con conjuntos de 25 y 50 órdenes. |
+| 73–74 | PASS | PostgreSQL verificó fecha, método, estado operativo, búsqueda sin tildes y paginación con conjuntos de 25 y 50 órdenes. |
 | 76–77 | PASS | Proyección de auditoría sin duplicados y regresión de retiros, entregas y códigos. |
 | 78 | NO EJECUTADA | Regresión integral de usuarios, servicios, clientes, gastos y sucursales en un entorno Supabase aislado. |
 | 79 | PASS | Reconstrucción con PostgreSQL 17 y actualización de la copia restaurada. |

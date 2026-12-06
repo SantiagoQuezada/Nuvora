@@ -2,11 +2,16 @@ import {useEffect,useState} from 'react'
 import {ArrowDownRight,ArrowUpRight,Wallet} from 'lucide-react'
 import {money} from '../../lib/supabase'
 import type {BillingApi} from './billingApi'
+import {invoiceBusinessDay} from './InvoiceTerms'
 
 type Metric={currency:string;net:number;gross:number;voided:number;refunded:number;pending:number;partial:number;invoiced:number;provisional:number}
 type Overview={date:string;currencies:Metric[]}
-export type SalesFilter={from:string;to:string;state:string;method:string}
-export const emptySalesFilter:SalesFilter={from:'',to:'',state:'',method:''}
+export type SalesFilter={from:string;to:string;state:string;method:string;operation:string}
+export const emptySalesFilter:SalesFilter={from:'',to:'',state:'',method:'',operation:''}
+export function salesHistoryToday():SalesFilter{
+  const today=invoiceBusinessDay()
+  return {...emptySalesFilter,from:today,to:today}
+}
 
 export function SalesMetrics({api,version}:{api:BillingApi;version:number}){
   const [overview,setOverview]=useState<Overview>()
@@ -40,6 +45,8 @@ export function SalesMetrics({api,version}:{api:BillingApi;version:number}){
 
 export function SalesFilters({history,filters,change}:{history:boolean;filters:SalesFilter;change:(filters:SalesFilter)=>void}){
   const invalid=!!filters.from&&!!filters.to&&filters.to<filters.from
+  const defaults=history?salesHistoryToday():emptySalesFilter
+  const modified=Object.entries(defaults).some(([key,value])=>filters[key as keyof SalesFilter]!==value)
   return <fieldset className="billing-sales-filters">
     <legend>{history?'Filtrar por fecha de cobro':'Filtrar por fecha de recepción de la orden'}</legend>
     <label>Desde<input type="date" max={filters.to||undefined} value={filters.from} onChange={e=>change({...filters,from:e.target.value})}/></label>
@@ -54,7 +61,11 @@ export function SalesFilters({history,filters,change}:{history:boolean;filters:S
       <option value="credit">Crédito</option><option value="transfer">Transferencia</option>
       <option value="card">Tarjeta histórica</option><option value="wallet">Billetera histórica</option>
     </select></label>}
-    {Object.values(filters).some(Boolean)&&<button className="secondary" onClick={()=>change(emptySalesFilter)}>Limpiar filtros</button>}
+    {!history&&<label>Estado de la orden<select value={filters.operation} onChange={e=>change({...filters,operation:e.target.value})}>
+      <option value="">Todos</option><option value="received">Recibido</option><option value="washing">En proceso</option>
+      <option value="ready">Listo</option><option value="completed">Entregado</option>
+    </select></label>}
+    {modified&&<button className="secondary" onClick={()=>change(defaults)}>{history?'Volver a hoy':'Limpiar filtros'}</button>}
     {invalid&&<p className="billing-field-error" role="alert">La fecha final no puede ser anterior a la inicial.</p>}
   </fieldset>
 }

@@ -9,7 +9,7 @@ import {DraftReview} from './DraftReview'
 import {CreateDraftDialog} from './InvoiceTerms'
 import {AllocationDialog,type AllocationContext,type AvailableFund,type BatchSelection} from './AllocationDialog'
 import {useCollectionRecovery} from './useCollectionRecovery'
-import {SalesFilters,SalesMetrics,emptySalesFilter,type SalesFilter} from './SalesCollections'
+import {SalesFilters,SalesMetrics,emptySalesFilter,salesHistoryToday,type SalesFilter} from './SalesCollections'
 import {useConfirmation} from '../../components/useConfirmation'
 import {ServiceTaxSettings} from './ServiceTaxSettings'
 import {BillingPager,BillingSearch,BillingToolbar,OrderBalance,billingTabs} from './BillingList'
@@ -56,7 +56,7 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
     setLoading(true);setError('');setList(empty);setHasMore(false)
     if(filters.from&&filters.to&&filters.to<filters.from){setLoading(false);return}
     const command=tab==='pending'?'sales_due':tab==='advances'?'sales_advance':sales&&tab==='history'?'sales_history':tab
-    const params={search,page,from:filters.from||null,to:filters.to||null,state:filters.state,method:filters.method}
+    const params={search,page,from:filters.from||null,to:filters.to||null,state:filters.state,method:filters.method,operation:filters.operation}
     const timer=setTimeout(()=>{
       api<List[keyof List]>(command,params).then(rows=>{
         if(current){setList({...empty,[tab]:rows.slice(0,25)});setHasMore(rows.length>25)}
@@ -93,7 +93,7 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
     <BillingToolbar sales={sales} canSetTax={canSetTax} onTax={()=>setTaxSettings(true)}/>
     {sales&&<SalesMetrics api={api} version={version}/>}
     <nav className="billing-tabs" aria-label="Consultas de facturación">{tabs.map(({key,label,icon:Icon})=>
-      <button type="button" aria-current={tab===key?'page':undefined} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0);setFilters(emptySalesFilter)}}>
+      <button type="button" aria-current={tab===key?'page':undefined} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0);setFilters(key==='history'?salesHistoryToday():emptySalesFilter)}}>
         <Icon size={17} aria-hidden="true"/>{label}
       </button>)}</nav>
     {recovery.attempt&&!order&&!batch&&<div className="billing-message is-error" role="status">
@@ -129,7 +129,7 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
             {sales&&o.invoice&&o.customer_id&&<button className="secondary" disabled={busy||!!recovery.attempt} onClick={()=>setAllocation({
               customerId:o.customer_id!,customer:o.customer,currency:o.currency??laundry.currency,
             })}>Seleccionar varias facturas</button>}
-            {!sales&&canCorrect&&o.status==='issued'&&o.invoice&&<button className="secondary" disabled={busy} onClick={()=>{setNotice('');setCorrection({kind:'credit',invoice:o.invoice!,label:o.invoice_number??o.customer,currency:laundry.currency})}}>Nota de crédito</button>}
+            {!sales&&canCorrect&&o.status==='issued'&&o.invoice&&<button className="secondary" disabled={busy} onClick={()=>{setNotice('');setCorrection({kind:'credit',invoice:o.invoice!,label:o.invoice_number??o.customer,currency:o.currency??laundry.currency})}}>Nota de crédito</button>}
           </div>
         </li>)}
         {list.history.map(r=><li key={r.id}>

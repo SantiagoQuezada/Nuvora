@@ -63,3 +63,5 @@ Las migraciones `20261206002500` y `20261206002600` añaden razón social y logo
 La actualización de aplicación y las migraciones deben coordinarse porque las pantallas nuevas consultan RPC que aún no existen en la versión anterior. Si el despliegue de la interfaz falla después de aceptar cobros, conservar el registro y la protección de escritura antigua, detener los cobros y corregir hacia delante. No revertir pagos mediante el despliegue de una aplicación anterior.
 
 La demo usa una cartera en memoria compartida entre Facturación y Ventas. Los fondos liberados por una nota de crédito pueden devolverse o aplicarse a otra factura del cliente de ejemplo. Reaplicar fondos conserva el cobro original. Recargar la demo restablece los datos de ejemplo.
+
+`20261206002700` conserva la búsqueda de Ventas por nombre con o sin tildes y añade el filtro de estado operativo junto al estado de pago. El historial abre con la fecha de Santo Domingo y permite elegir otra fecha o intervalo. Los enlaces desde una orden buscan su documento sin restringirlo al día actual.

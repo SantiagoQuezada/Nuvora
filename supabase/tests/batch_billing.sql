@@ -7,6 +7,8 @@ declare
   payment_key uuid; credit_key uuid:=gen_random_uuid(); reference_key uuid:=gen_random_uuid(); refund_key uuid:=gen_random_uuid();
   paging_branch uuid; void_key uuid:=gen_random_uuid(); result jsonb; recovery jsonb; grouped_lines jsonb; grouped_note uuid; case_key uuid:=gen_random_uuid();
   initial_receipt jsonb; advance_payment uuid; payment_count integer;
+  other_owner uuid:=gen_random_uuid(); other_shop uuid; other_branch uuid; other_service uuid; other_contact uuid;
+  scope_branch uuid; scope_invoice uuid; tenant_invoice uuid; currency_invoice uuid; invalid_target uuid;
 begin
   insert into auth.users(id,email) values(owner_key,'batch-owner@example.invalid');
   perform set_config('request.jwt.claim.sub',owner_key::text,true);
@@ -14,7 +16,7 @@ begin
   select id into strict branch from public.branches where laundry_id=shop and is_main;
   insert into nuvora_private.billing_enabled values(shop);
   insert into public.store_settings(laundry_id,legal_name,tax_id) values(shop,'Razón social inicial','PRUEBA');
-  insert into public.customers(laundry_id,name) values(shop,'Cliente de prueba') returning id into customer;
+  insert into public.customers(laundry_id,name) values(shop,'María García de prueba') returning id into customer;
   insert into public.customers(laundry_id,name) values(shop,'Otro cliente') returning id into another_customer;
   foreach val in array array[5000,7000,3000,1000,800]::numeric[] loop
     insert into public.services(laundry_id,name,unit,price) values(shop,'Servicio '||val,'pieza',val) returning id into service;
@@ -125,6 +127,12 @@ begin
     or jsonb_array_length(public.internal_billing(shop,branch,'sales_due','{"state":"partial"}'))<>1 then
     raise exception 'Los filtros de Ventas no respetan fecha, método o estado';
   end if;
+  if jsonb_array_length(public.internal_billing(shop,branch,'sales_history','{"search":"maria garcia","state":"refunded"}'))<>1
+    or jsonb_array_length(public.internal_billing(shop,branch,'sales_due','{"search":"garcia","operation":"received"}'))<>1
+    or jsonb_array_length(public.internal_billing(shop,branch,'sales_due','{"search":"garcia","operation":"ready"}'))<>0
+    or jsonb_array_length(public.internal_billing(shop,branch,'sales_history','{"search":"%"}'))<>0 then
+    raise exception 'La búsqueda por nombre o estado operativo devolvió coincidencias incorrectas';
+  end if;
   result:=public.internal_billing(shop,branch,'refund_documents',jsonb_build_object('payment',payment_key))->0;
   if result->>'number' not like 'DEV-%' or (result->>'total')::numeric<>200
     or result->>'reference_suffix' is distinct from 'UEBA' then raise exception 'El documento de devolución no coincide'; end if;
@@ -208,6 +216,52 @@ begin
   if not exists(select from public.invoices where id=iid and status='issued' and total=0)
     or (select count(*) from public.payments where laundry_id=shop)<>payment_count then
     raise exception 'Emitir una factura de cero creó un cobro o dejó el borrador sin emitir';
+  end if;
+
+  scope_branch:=public.open_branch(shop,'Segunda sede para aislamiento',null,null,null,null);
+  ord:=public.create_branch_order(shop,scope_branch,another_customer,now()+interval '2 days','normal','',
+    jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+  scope_invoice:=nuvora_private.prepare_invoice(shop,ord,0,'cash',null);
+  perform nuvora_private.issue_invoice(shop,ord,scope_invoice);
+
+  insert into auth.users(id,email) values(other_owner,'batch-isolation-owner@example.invalid');
+  perform set_config('request.jwt.claim.sub',other_owner::text,true);
+  other_shop:=public.create_laundry('Otro comercio de prueba','DOP');
+  select id into strict other_branch from public.branches where laundry_id=other_shop and is_main;
+  insert into nuvora_private.billing_enabled values(other_shop);
+  insert into public.services(laundry_id,name,unit,price) values(other_shop,'Lavado','pieza',800) returning id into other_service;
+  insert into public.customers(laundry_id,name) values(other_shop,'Cliente de otro comercio') returning id into other_contact;
+  ord:=public.create_branch_order(other_shop,other_branch,other_contact,now()+interval '2 days','normal','',
+    jsonb_build_array(jsonb_build_object('service_id',other_service,'quantity',1)));
+  tenant_invoice:=nuvora_private.prepare_invoice(other_shop,ord,0,'cash',null);
+  perform nuvora_private.issue_invoice(other_shop,ord,tenant_invoice);
+
+  perform set_config('request.jwt.claim.sub',owner_key::text,true);
+  update public.laundries set currency='USD' where id=shop;
+  ord:=public.create_branch_order(shop,branch,another_customer,now()+interval '2 days','normal','',
+    jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+  currency_invoice:=nuvora_private.prepare_invoice(shop,ord,0,'cash',null);
+  perform nuvora_private.issue_invoice(shop,ord,currency_invoice);
+  update public.laundries set currency='DOP' where id=shop;
+  if (select currency from public.invoices where id=currency_invoice) is distinct from 'USD' then
+    raise exception 'El escenario de monedas necesita una factura emitida en USD';
+  end if;
+
+  foreach invalid_target in array array[scope_invoice,tenant_invoice,currency_invoice] loop
+    begin
+      perform public.internal_billing(shop,branch,'collect_batch',jsonb_build_object(
+        'key',gen_random_uuid(),'customer',another_customer,'currency','DOP',
+        'methods','[{"method":"cash","amount":200}]'::jsonb,'targets',jsonb_build_array(
+          jsonb_build_object('invoice',foreign_invoice,'balance',800,'amount',100),
+          jsonb_build_object('invoice',invalid_target,'balance',800,'amount',100))));
+      raise exception 'El lote cruzó el ámbito financiero';
+    exception when raise_exception then
+      if sqlerrm<>'Una factura no pertenece al cliente, la moneda o la sucursal del cobro' then raise; end if;
+    end;
+  end loop;
+  if (select count(*) from public.payments where laundry_id=shop)<>payment_count
+    or exists(select from public.payment_allocations where invoice_id in (foreign_invoice,scope_invoice,tenant_invoice,currency_invoice)) then
+    raise exception 'Un lote fuera de ámbito dejó un cobro o aplicación parcial';
   end if;
 end $$;
 rollback;
