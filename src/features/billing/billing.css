@@ -5,4 +5,28 @@
 dialog.bill-dialog{width:min(37rem,calc(100vw - 24px));padding:22px;overflow-wrap:anywhere;max-height:92dvh}
 .bill-dialog label{display:grid;gap:4px;font-size:13px}.bill-fields,.bill-method{display:grid;gap:10px}.bill-method{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;border:1px solid #cbd5e1;border-radius:12px}.bill-total{padding:12px;border-left:3px solid #3978ef}
 .billing-print{display:none}
-@media print{body:has(>.billing-print)>:not(.billing-print){display:none!important}body>.billing-print{display:block;color:#111;background:white;overflow-wrap:anywhere}.billing-print.thermal{width:72mm;font-size:10pt}.billing-print.a4{max-width:190mm}.billing-print table{width:100%;table-layout:fixed}.billing-print tr{break-inside:avoid}.billing-print thead{display:table-header-group}}
+.bill-document table{width:100%;border-collapse:collapse;font-size:.9em}
+.bill-document th,.bill-document td{text-align:left;padding:.45em;vertical-align:top;border-bottom:1px solid #94a3b855}
+.bill-document th:last-child,.bill-document td:last-child{text-align:right}
+.bill-document td small{display:block;font-size:.82em}
+.bill-document-totals{width:min(100%,16rem);margin:.75em 0 .75em auto;break-inside:avoid}
+.bill-document-totals div{display:flex;justify-content:space-between;gap:.5em;padding:.15em 0}
+.bill-document-totals dd{margin:0;text-align:right}
+@page billing-a4{size:A4;margin:12mm}
+@page billing-thermal{size:80mm 297mm;margin:4mm}
+@media print{
+  body:has(>.billing-print){margin:0;background:white}
+  body:has(>.billing-print)>:not(.billing-print){display:none!important}
+  body>.billing-print{display:block;color:#111;background:white;overflow-wrap:anywhere}
+  .billing-print.a4{page:billing-a4}
+  .billing-print.thermal{page:billing-thermal;width:72mm;font-size:9pt}
+  .billing-print table{width:100%;table-layout:fixed;border-collapse:collapse}
+  .billing-print th,.billing-print td{padding:.32em .2em}
+  .billing-print .bill-document th:first-child{width:40%}
+  .billing-print.thermal .bill-document th:first-child{width:34%}
+  .billing-print.thermal .bill-document th:nth-child(2){width:16%}
+  .billing-print.thermal .bill-document th:nth-child(n+3){width:25%}
+  .billing-print.thermal .bill-document td:nth-child(n+3){font-size:.88em}
+  .billing-print tr,.billing-print header{break-inside:avoid}
+  .billing-print thead{display:table-header-group}
+}

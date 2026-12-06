@@ -1,4 +1,6 @@
 import {SalesDesk} from '../features/sales/SalesDesk'
+import {BillingPage} from '../features/billing/BillingPage'
+import {createDemoBilling,demoLaundry} from '../features/billing/demoBilling'
 import {signOut} from '../features/auth/signOut'
 import {ExpenseBoard} from '../features/expenses/ExpenseBoard'
 import {sampleExpenses} from '../features/expenses/sampleExpenses'
@@ -19,11 +21,12 @@ import { sampleUsers } from '../features/team/sampleUsers'
 
 const previewPaths: Record<string,string> = {
   '/app/history':'/vista-historial', '/app/users':'/vista-usuarios', '/app/customers':'/vista-clientes', '/app/orders':'/vista-ordenes',
-  '/app/dashboard':'/vista-dashboard', '/app/delivery':'/vista-delivery', '/app/sales':'/vista-ventas',
+  '/app/billing':'/vista-facturacion', '/app/dashboard':'/vista-dashboard', '/app/delivery':'/vista-delivery', '/app/sales':'/vista-ventas',
   '/app/reports':'/vista-reportes', '/app/expenses':'/vista-gastos', '/app/settings':'/vista-configuracion',
 }
 export function PreviewWorkspace() {
   const [path,setPath] = useState(Object.keys(previewPaths).find(key=>previewPaths[key]===location.pathname) ?? '/app/customers')
+  const [billingDemo]=useState(()=>createDemoBilling())
   const [customers,setCustomers] = useState<Customer[]>(sampleContacts)
   const [users,setUsers] = useState(sampleUsers)
   const [expenses,setExpenses]=useState(sampleExpenses)
@@ -58,7 +61,7 @@ export function PreviewWorkspace() {
   const profile=<section className="account-card"><div className="account-identity"><span>{initials}</span><div><strong>{fullName}</strong><small>Administrador</small></div></div>
     <p className="account-email">{sampleUsers[0].email}</p>
     </section>
-  return <UsersLayout path={path} brand="Nuvora · Demo" displayName={fullName} initials={initials} profile={profile}
+  return <UsersLayout path={path} allowedPaths={Object.keys(previewPaths)} brand="Nuvora · Demo" displayName={fullName} initials={initials} profile={profile}
     darkMode={dark} toggleDarkMode={()=>setDark(!dark)} inProcessCount={9} activeDeliveriesCount={7} readyOrdersCount={3}
     navigate={navigate} logout={()=>signOut(true,path)}>
     <div hidden={path!=='/app/customers'}>
@@ -95,6 +98,7 @@ export function PreviewWorkspace() {
         advance={async(order,status)=>setOrders(current=>current.map(item=>item.id===order.id?{...item,status}:item))}
         />
     </div>
+    {path==='/app/billing'&&<BillingPage laundry={demoLaundry} branch="demo" apiOverride={billingDemo}/>}
     {path==='/app/sales'&&<SalesDesk brand="Nuvora · Demo" currency="PEN" orders={orders.map(o=>({...o,payment_method:paymentMethods[o.id]}))} services={sampleServices} customers={customers} pay={async(order,method)=>{
       if(order.paid_at)throw Error('Orden cobrada')
       const receipt={...order,paid_at:new Date().toISOString(),payment_method:method}

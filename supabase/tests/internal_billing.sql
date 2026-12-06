@@ -103,5 +103,97 @@ begin
  if (public.billing_overview(shop,null)->'rows'->0->>'refunded')::numeric is distinct from 200::numeric then raise exception 'Devolución no incluida'; end if;
  if (select spent from public.customer_billing_totals(shop,null,array[customer])) is distinct from 3425::numeric then raise exception 'Importe por cliente incorrecto'; end if;
  if not exists(select from public.order_billing_summaries(shop,customer,array[ord]) where received=1300 and balance=0 and issued) then raise exception 'Resumen histórico incorrecto'; end if;
+ declare
+   b uuid; target uuid; created_order uuid; total numeric; receipt_key uuid:=gen_random_uuid();
+   payment_method_key uuid; invoice_line uuid; refundable uuid; cashier uuid:=gen_random_uuid(); correction jsonb; manual_receipt jsonb;
+ begin
+   select branch_id into strict b from public.orders where id=ord;
+   if public.internal_billing(shop,b,'correction_access','{}') is distinct from 'true'::jsonb then
+     raise exception 'Propietario sin acceso a correcciones';
+   end if;
+   select id into strict invoice_line from public.invoice_items where invoice_id=inv;
+   correction:=public.internal_billing(shop,b,'credit_options',jsonb_build_object('invoice',inv));
+   if (correction->'choices'->0->>'available')::numeric is distinct from 1300::numeric then
+     raise exception 'Importe elegible de crédito incorrecto';
+   end if;
+   perform public.internal_billing(shop,b,'credit_line',jsonb_build_object(
+     'invoice',inv,'line',invoice_line,'amount','100','reason','Crédito por RPC','key',gen_random_uuid()));
+   select p.id into strict refundable from public.payments p where p.order_id=ord and p.status='confirmed'
+     and nuvora_private.net_payment(p)-(select coalesce(sum(nuvora_private.net_allocation(a)),0) from public.payment_allocations a where a.payment_id=p.id)>=100;
+   correction:=public.internal_billing(shop,b,'payment_options',jsonb_build_object('payment',refundable));
+   if jsonb_array_length(correction->'choices')<>1 then raise exception 'Falta devolución elegible'; end if;
+   perform public.internal_billing(shop,b,'refund_item',jsonb_build_object(
+     'payment',refundable,'line',correction->'choices'->0->>'id','amount','100','reason','Devolución por RPC',
+     'reference','PRUEBA-RPC','key',gen_random_uuid()));
+   created_order:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',
+     jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+   manual_receipt:=nuvora_private.collect_order(shop,created_order,null,'[{"method":"cash","amount":"125"}]',2000,gen_random_uuid());
+   perform public.internal_billing(shop,b,'void_payment',jsonb_build_object('payment',manual_receipt->>'id','reason','Anulación por RPC'));
+   if public.internal_billing(shop,b,'receipt',jsonb_build_object('payment',manual_receipt->>'id'))->>'status' is distinct from 'voided' then
+     raise exception 'El recibo no muestra la anulación';
+   end if;
+
+   target:=nuvora_private.prepare_invoice(shop,created_order,0,'cash',null);
+   correction:=public.internal_billing(shop,b,'draft_review',jsonb_build_object('order',created_order,'invoice',target));
+   perform public.internal_billing(shop,b,'draft_discount',jsonb_build_object(
+     'order',created_order,'invoice',target,'kind','fixed','value','100','reason','Descuento de prueba'));
+   begin
+     perform public.internal_billing(shop,b,'issue',jsonb_build_object('order',created_order,'invoice',target,'review',correction->>'review'));
+     raise exception 'La revisión obsoleta fue aceptada';
+   exception when raise_exception then
+     if sqlerrm not like 'Los importes cambiaron%' then raise; end if;
+   end;
+   correction:=public.internal_billing(shop,b,'draft_review',jsonb_build_object('order',created_order,'invoice',target));
+   if (correction->>'discount')::numeric is distinct from 100::numeric then raise exception 'Falta descuento en la revisión'; end if;
+   perform public.internal_billing(shop,b,'issue',jsonb_build_object('order',created_order,'invoice',target,'review',correction->>'review'));
+
+   if has_function_privilege('authenticated','nuvora_private.bill_operations(uuid,uuid,text,jsonb)','EXECUTE')
+      or has_function_privilege('anon','public.internal_billing(uuid,uuid,text,jsonb)','EXECUTE') then
+     raise exception 'Acceso directo al flujo de facturación';
+   end if;
+   perform public.internal_billing(shop,b,'tax_save',jsonb_build_object('service',service,
+     'classification','taxable','code','PRUEBA','name','Impuesto ilustrativo','rate','18.5','included',true));
+   if (public.internal_billing(shop,b,'tax_services','{}')->0->>'rate')::numeric is distinct from 18.5::numeric then
+     raise exception 'Configuración de impuesto no recuperada';
+   end if;
+   insert into auth.users(id,email) values(cashier,'cashier-synthetic@example.invalid');
+   insert into public.memberships(laundry_id,user_id,role) values(shop,cashier,'cashier');
+   insert into public.membership_branches(laundry_id,user_id,branch_id) values(shop,cashier,b) on conflict do nothing;
+   perform set_config('request.jwt.claim.sub',cashier::text,true);
+   if public.internal_billing(shop,b,'correction_access','{}') is distinct from 'false'::jsonb then
+     raise exception 'El cajero recibió permisos de corrección';
+   end if;
+   begin
+     perform public.internal_billing(shop,b,'credit_options',jsonb_build_object('invoice',inv));
+     raise exception 'El cajero obtuvo opciones de corrección';
+   exception when insufficient_privilege then null; end;
+   perform set_config('request.jwt.claim.sub',actor::text,true);
+
+   -- A11: prove the ledger supports one receipt across three issued invoices.
+   delete from public.service_tax_rules where laundry_id=shop and service_id=service;
+   select id into strict payment_method_key from public.payment_methods where code='cash';
+   insert into public.payments(id,laundry_id,branch_id,customer_id,payment_number,amount,currency,status,
+      paid_at,recorded_by,idempotency_key,request_fingerprint,source)
+   values(receipt_key,shop,b,customer,'REC-MULTI-TEST',15000,'DOP','confirmed',now(),actor,gen_random_uuid(),'multi-model','manual');
+   insert into public.payment_items(payment_id,position,payment_method_id,method_name_snapshot,amount)
+   values(receipt_key,1,payment_method_key,'Efectivo',15000);
+
+   foreach total in array array[5000,7000,3000]::numeric[] loop
+     update public.services set price=total where id=service;
+     created_order:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',
+       jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+     target:=nuvora_private.prepare_invoice(shop,created_order,0,'cash',null);
+     perform nuvora_private.issue_invoice(shop,created_order,target);
+     insert into public.payment_allocations(payment_id,invoice_id,laundry_id,branch_id,customer_id,currency,amount,applied_by)
+     values(receipt_key,target,shop,b,customer,'DOP',total,actor);
+     if not exists(select from nuvora_private.receivable_balances where id=target and balance=0) then
+       raise exception 'La factura de la prueba múltiple no quedó liquidada';
+     end if;
+   end loop;
+   if (select sum(amount) from public.payment_allocations where payment_id=receipt_key)<>15000
+     or (select order_id from public.payments where id=receipt_key) is not null then
+     raise exception 'Distribución múltiple incorrecta';
+   end if;
+ end;
 end $$;
 rollback;

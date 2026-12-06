@@ -25,7 +25,7 @@ La fase 1 mantiene las reglas de acceso anteriores. La activación de sucursales
 3. Programa retiros y entregas. Para asignar un repartidor, el propietario debe haberle dado el rol de reparto desde Usuarios. Después de aplicar la nueva migración, genera el código al coordinar la entrega y comunícalo al cliente. El repartidor inicia el recorrido y confirma con el código que le facilita el cliente.
 4. Abre Ventas para registrar cobros y Reportes como propietario o gerente para consultar el total cobrado y su evolución.
 
-Los pagos se registran de forma manual. Cada pedido admite un servicio y un cobro completo. El historial visible muestra los 100 pedidos más recientes y la agenda hasta 200 movimientos. Los datos del equipo y los permisos están controlados por las políticas de cada lavandería en PostgreSQL.
+Los pagos se registran de forma manual. Cuando se habilita la facturación interna, se admiten anticipos, abonos, pagos completos y varios métodos en un mismo cobro. La [guía de facturación](docs/facturacion-interna.md) explica las reglas de acceso y el proceso de activación. La ruta `/vista-facturacion` usa datos de demostración en memoria. El historial visible muestra los 100 pedidos más recientes y la agenda hasta 200 movimientos. Los datos del equipo y los permisos están controlados por las políticas de cada lavandería en PostgreSQL.
 
 ## Validación y publicación
 
