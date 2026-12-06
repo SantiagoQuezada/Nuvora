@@ -4,8 +4,8 @@ import {OrdersPage} from './OrdersPage'
 import type {Customer,Laundry,Order,Service} from '../../lib/models'
 import {client,result} from '../../lib/supabase'
 
-export function Orders({laundry,customers,services,orders,refresh,branchId,canCreate,billingRevision}:{
-  branchId?:string;canCreate?:boolean;billingRevision:number;laundry:Laundry;customers:Customer[];services:Service[];orders:Order[];refresh:()=>Promise<void>
+export function Orders({laundry,customers,services,orders,refresh,branchId,canCreate,billingRevision,openInvoice,openPayments}:{
+  openInvoice?:(order:string,invoice:string)=>void;openPayments?:(reference:string)=>void;branchId?:string;canCreate?:boolean;billingRevision:number;laundry:Laundry;customers:Customer[];services:Service[];orders:Order[];refresh:()=>Promise<void>
 }){
   const [reload,setReload]=useState(0)
   const [financial,setFinancial]=useState<{orders:Order[];revision:number;reload:number;value:OrderFinance}>()
@@ -19,7 +19,7 @@ export function Orders({laundry,customers,services,orders,refresh,branchId,canCr
     })
     return ()=>{current=false}
   },[laundry.id,branchId,orders,billingRevision,reload])
-  return <OrdersPage finance={finance} retryFinance={()=>setReload(n=>n+1)} canCreate={canCreate} currency={laundry.currency} customers={customers} services={services} orders={orders}
+  return <OrdersPage openInvoice={openInvoice} openPayments={openPayments} finance={finance} retryFinance={()=>setReload(n=>n+1)} canCreate={canCreate} currency={laundry.currency} customers={customers} services={services} orders={orders}
     save={async(draft,order)=>{
       const {error}=await client().rpc(order?'edit_item_order':branchId?'create_branch_order':'create_item_order',{...(order?{p_order:order.id,p_revision:order.revision??0}:branchId?{p_branch:branchId}:{}),p_shop:laundry.id,p_customer:draft.customerId,p_due:draft.due,
         p_priority:draft.priority,p_notes:draft.notes,p_lines:draft.lines})

@@ -185,3 +185,24 @@ dialog.billing-document-dialog{width:min(53rem,calc(100vw - 24px));padding:0}
   background:var(--bill-soft);border-color:var(--bill-line);color:var(--bill-text)
 }
 [data-theme="dark"] :is(.bill-page,.bill-dialog) .secondary:hover{background:var(--bill-accent-bg)}
+.billing-allocation-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(7rem,auto);gap:8px;align-items:start;padding:10px;border:1px solid var(--bill-line);border-radius:10px}
+.bill-dialog .billing-allocation-row .billing-allocation-choice{display:flex;align-items:center;gap:8px;color:var(--bill-text)}
+.billing-allocation-choice small{display:block;color:var(--bill-muted)}
+.bill-dialog .billing-allocation-choice input[type=checkbox]{width:18px;height:18px;min-height:0;flex-shrink:0;accent-color:var(--bill-accent)}
+.billing-allocation-row>label:last-child:not(.billing-allocation-choice){grid-column:1/-1}
+.billing-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.billing-metric-grid article{display:flex;align-items:flex-start;gap:10px;padding:14px;background:var(--bill-surface);border:1px solid var(--bill-line);border-radius:15px}
+.billing-metric-grid article strong{display:block;font-size:1.2rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.billing-metric-grid article small{display:block;color:var(--bill-muted);font-size:.75rem}
+.billing-metric-grid article p{margin:0;color:var(--bill-muted);font-size:.86rem}
+.billing-metric-grid article:nth-child(1) strong{color:#0e7952}
+.billing-metric-grid article:nth-child(3) strong{color:#a52a3d}
+[data-theme=dark] .billing-metric-grid article:nth-child(1) strong{color:#8ee7b7}
+[data-theme=dark] .billing-metric-grid article:nth-child(3) strong{color:#ffb1bc}
+.billing-sales-filters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;border:0;border-bottom:1px solid var(--bill-line);margin:0;padding:8px 20px 12px}
+.billing-sales-filters legend{padding:8px 0 0;font-size:.8rem;font-weight:700;color:var(--bill-muted)}
+.billing-sales-filters :is(select,input){min-height:38px;background:var(--bill-soft);color:var(--bill-text);border-color:var(--bill-line)}
+@media(max-width:770px){.billing-metric-grid{grid-template-columns:1fr}}
+.bill-doc-logo,.invoice-profile-logo{width:56px;height:46px;object-fit:contain;object-position:left center;flex-shrink:0}
+.invoice-profile-logo{width:120px;height:56px}
+@media print{.billing-print.thermal .bill-doc-logo{width:34px;height:28px}}

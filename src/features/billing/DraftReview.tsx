@@ -112,7 +112,7 @@ export function DraftReview({order,currency,api,canDiscount,close,issued,discard
     <footer>
       <button className="secondary" disabled={busy} onClick={close}>Cerrar</button>
       {error&&!quote&&<button className="secondary" disabled={busy} onClick={()=>void run('draft_review')}>Actualizar importes</button>}
-      {quote&&quote.advances===0&&<button className="secondary" disabled={busy} onClick={()=>{
+      {(quote?.advances??order.received)===0&&<button className="secondary" disabled={busy} onClick={()=>{
         if(confirmDiscard)void run('draft_discard')
         else setConfirmDiscard(true)
       }}>{confirmDiscard?'Confirmar descarte':'Descartar borrador'}</button>}

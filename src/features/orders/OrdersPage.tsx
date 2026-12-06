@@ -1,19 +1,20 @@
 import {useConfirmation} from '../../components/useConfirmation'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
 import {OrderActions} from './OrderActions'
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Check, ChevronRight, Ellipsis, ClipboardList, Package, Plus, Search} from 'lucide-react'
 
 import {money} from '../../lib/supabase'
-import type {Customer,Order,OrderStatus,Service} from '../../lib/models'
+import type {Customer,FinancialStatus,Order,OrderStatus,Service} from '../../lib/models'
 import {OrderEditor,type OrderDraft} from './OrderEditor'
 
 const titles:Record<OrderStatus,string> = {received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washing:'ready',ready:'completed'}
+const receiptDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'})
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString('es'):'—'
 
-export function OrdersPage({currency,customers,services,orders,save,advance,canCreate=true,finance={kind:'legacy'},retryFinance}:{
-  finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
+export function OrdersPage({currency,customers,services,orders,save,advance,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments}:{
+  openInvoice?:(order:string,invoice:string)=>void;openPayments?:(reference:string)=>void;finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
   save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>
 }){
   const {ask,confirmation}=useConfirmation()
@@ -22,6 +23,12 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
   const [modal,setModal]=useState(false)
   const [query,setQuery]=useState('')
   const [filter,setFilter]=useState<OrderStatus|'all'>('all')
+  const [financialFilter,setFinancialFilter]=useState<FinancialStatus|''>('')
+  const [documentFilter,setDocumentFilter]=useState('')
+  const [orderDates,setOrderDates]=useState({from:'',to:''})
+  const [page,setPage]=useState(0)
+  const invalidDates=!!orderDates.from&&!!orderDates.to&&orderDates.to<orderDates.from
+  useEffect(()=>{setPage(0)},[query,filter,financialFilter,documentFilter,orderDates])
   const [status,setStatus]=useState('')
   const [busy,setBusy]=useState(false)
   const count=(value:OrderStatus)=>orders.filter(order=>order.status===value).length
@@ -29,9 +36,18 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
   const serviceById=new Map(services.map(service=>[service.id,service]))
   const filtered=orders.filter(order=>{
     const customer=customerById.get(order.customer_id)
-    return (filter==='all'||filter===order.status) && [order.order_number,order.id,customer?.name,customer?.phone,customer?.document_no]
+    const financeRow=finance.kind==='ledger'?finance.rows[order.id]:undefined
+    const day=receiptDate.format(new Date(order.created_at))
+    return !invalidDates&&(!orderDates.from||day>=orderDates.from)&&(!orderDates.to||day<=orderDates.to)
+      &&(!financialFilter||financeRow?.financial_status===financialFilter)
+      &&(!documentFilter||(financeRow?.document_status??'none')===documentFilter)
+      &&(filter==='all'||filter===order.status) && [order.order_number,order.id,customer?.name,customer?.phone,customer?.document_no]
       .some(value=>value?.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
   })
+  const pageSize=25
+  const lastPage=Math.max(0,Math.ceil(filtered.length/pageSize)-1)
+  const currentPage=Math.min(page,lastPage)
+  const pageOrders=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize)
   const detailFinance=detail&&finance.kind==='ledger'?finance.rows[detail.id]:undefined
   const legacyEdit=detail&&finance.kind==='legacy'&&!detail.paid_at
   async function change(order:Order,state:OrderStatus){
@@ -55,36 +71,62 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
       </label>
       {canCreate&&<button className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>}
     </div>
+    <fieldset className="order-list-filters panel">
+      <legend>Filtrar órdenes</legend>
+      <label>Recepción desde<input type="date" value={orderDates.from} max={orderDates.to||undefined} onChange={e=>setOrderDates({...orderDates,from:e.target.value})}/></label>
+      <label>Recepción hasta<input type="date" value={orderDates.to} min={orderDates.from||undefined} aria-invalid={invalidDates} onChange={e=>setOrderDates({...orderDates,to:e.target.value})}/></label>
+      {finance.kind==='ledger'&&<>
+        <label>Estado financiero<select value={financialFilter} onChange={e=>setFinancialFilter(e.target.value as FinancialStatus|'')}>
+          <option value="">Todos</option>
+          {Object.entries(financialLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>Documento<select value={documentFilter} onChange={e=>setDocumentFilter(e.target.value)}>
+          <option value="">Todos</option><option value="none">Sin factura</option><option value="draft">Borrador</option><option value="issued">Emitida</option>
+        </select></label>
+      </>}
+      {(query||filter!=='all'||financialFilter||documentFilter||orderDates.from||orderDates.to)&&<button className="secondary" onClick={()=>{
+        setQuery('');setFilter('all');setOrderDates({from:'',to:''});setFinancialFilter('');setDocumentFilter('')
+      }}>Limpiar filtros</button>}
+      {invalidDates&&<p role="alert" className="error">La fecha final debe ser igual o posterior a la inicial.</p>}
+    </fieldset>
     {status && <p role="status">{status}</p>}
     {finance.kind==='error'&&<p className="error" role="alert">No se pudo verificar el estado financiero. <button className="secondary" onClick={retryFinance}>Reintentar</button></p>}
     <section className="panel orders-panel">
       <h2 className="flex items-center gap-2"><ClipboardList size={17}/> Órdenes <small className="muted">({filtered.length} resultados)</small></h2>
-      <div className="overflow-x-auto"><table><thead><tr>{['Orden','Cliente','Servicios','Estado','Fecha est.','Total','Pago','Acción'].map(label=><th key={label}>{label}</th>)}</tr></thead>
-        <tbody>{filtered.map(order=>{
+      <div className="overflow-x-auto"><table className="orders-data-table"><thead><tr>{['Orden','Cliente','Servicios','Estado','Fecha est.','Total','Pago','Acción'].map(label=><th key={label}>{label}</th>)}</tr></thead>
+        <tbody>{pageOrders.map(order=>{
           const customer=customerById.get(order.customer_id),following=next[order.status]
           const payment=finance.kind==='ledger'?finance.rows[order.id]:undefined
           const items=order.order_items?.length?order.order_items:[{service_name:serviceById.get(order.service_id)?.name??'Servicio',quantity:order.quantity,unit:serviceById.get(order.service_id)?.unit??'',article:null,position:1}]
           return <tr key={order.id}>
-            <td><strong className="text-blue-600">{orderLabel(order)}</strong><small>{date(order.created_at)}</small>{order.branchName&&<small>{order.branchName}</small>}</td>
-            <td><strong>{customer?.name??'Cliente'}</strong><small>{customer?.phone}</small></td>
-            <td>{[...items].sort((a,b)=>a.position-b.position).map(item=><div key={item.position}>{item.article?item.article+' · ':''}{item.service_name} × {item.quantity} {item.unit}</div>)}</td>
-            <td><span className={'order-status '+order.status}>{titles[order.status]}</span>{order.priority==='urgent'&&<small>Urgente</small>}</td>
-            <td>{date(order.due_at)}</td><td><strong>{money(payment?.document_status==='issued'?payment.invoice_total??order.total:order.total,payment?.currency??currency)}</strong></td>
-            <td>{payment?<><span className={'order-status '+(payment.balance===0?'ready':'washing')}>{financialLabels[payment.financial_status]}</span>
+            <td data-label="Orden"><strong className="text-blue-600">{orderLabel(order)}</strong><small>{date(order.created_at)}</small>{order.branchName&&<small>{order.branchName}</small>}</td>
+            <td data-label="Cliente"><strong>{customer?.name??'Cliente'}</strong><small>{customer?.phone}</small></td>
+            <td data-label="Servicios">{[...items].sort((a,b)=>a.position-b.position).map(item=><div key={item.position}>{item.article?item.article+' · ':''}{item.service_name} × {item.quantity} {item.unit}</div>)}</td>
+            <td data-label="Estado de la orden"><span className={'order-status '+order.status}>{titles[order.status]}</span>{order.priority==='urgent'&&<small>Urgente</small>}</td>
+            <td data-label="Fecha estimada">{date(order.due_at)}</td><td data-label="Importe"><strong>{money(payment?.document_status==='issued'?payment.invoice_total??order.total:order.total,payment?.currency??currency)}</strong></td>
+            <td data-label="Pago">{payment?<><span className={'order-status '+(payment.balance===0?'ready':'washing')}>{financialLabels[payment.financial_status]}</span>
               {payment.balance!=null&&<small>Saldo {money(payment.balance,payment.currency)}</small>}
               {payment.invoice_number&&<small>{payment.invoice_number}</small>}
             </>:finance.kind==='legacy'?<span className={'order-status '+(order.paid_at?'ready':'washing')}>{order.paid_at?'Pagado':'Pendiente'}</span>
               :<small>{finance.kind==='pending'?'Consultando…':'Saldo sin verificar'}</small>}</td>
-            <td><div className="row-actions">{following?<button className="row-action advance" disabled={busy} onClick={()=>change(order,following)}>Avanzar <ChevronRight size={14}/></button>
+            <td className="orders-card-actions"><div className="row-actions">{following?<button className="row-action advance" disabled={busy} onClick={()=>change(order,following)}>Avanzar <ChevronRight size={14}/></button>
               :<span className="row-end"><Check size={14}/>{titles[order.status]}</span>}
               <button className="row-action" onClick={()=>setDetail(order)}><Ellipsis size={14}/> Más acciones</button>
             </div></td>
           </tr>
         })}</tbody>
       </table></div>
+      {lastPage>0&&<footer className="order-list-pages">
+        <button className="secondary" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>Anterior</button>
+        <span>Página {currentPage+1} de {lastPage+1}</span>
+        <button className="secondary" disabled={currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>Siguiente</button>
+      </footer>}
       {filtered.length===0 && <p className="p-5">No hay órdenes para mostrar.</p>}
     </section>
-    {detail&&<OrderActions order={detail} payment={detailFinance} financeMode={finance.kind} currency={currency} onClose={()=>setDetail(null)} edit={(detailFinance?.can_edit||legacyEdit)&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={(detailFinance?.can_cancel||legacyEdit)&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
+    {detail&&<OrderActions order={detail} payment={detailFinance} openInvoice={openInvoice&&detailFinance?.invoice_id&&detailFinance.document_status==='issued'
+      ?()=>openInvoice(detail.id,detailFinance.invoice_id!):undefined}
+      openPayments={openPayments&&detailFinance&&(detailFinance.applied>0||detailFinance.received>0)
+        ?()=>openPayments(detailFinance.invoice_number??detailFinance.order_number):undefined} financeMode={finance.kind} currency={currency} onClose={()=>setDetail(null)} edit={(detailFinance?.can_edit||legacyEdit)&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={(detailFinance?.can_cancel||legacyEdit)&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
     {confirmation}
     {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus(editing?'Orden actualizada.':'Orden creada.')}}/>}
   </div>

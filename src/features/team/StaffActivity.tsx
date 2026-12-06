@@ -3,6 +3,10 @@ import {Activity,X} from 'lucide-react'
 import {client,result} from '../../lib/supabase'
 
 const labels:Record<string,string>={
+  invoice_drafted:'Preparó un borrador',invoice_draft_discarded:'Descartó un borrador',draft_discount_changed:'Cambió un descuento',
+  draft_terms_changed:'Cambió las condiciones de una factura',invoice_issued:'Emitió una factura',
+  payment_confirmed:'Registró un cobro',payment_funds_applied:'Aplicó fondos disponibles',payment_voided:'Anuló un cobro',
+  payment_refunded:'Registró una devolución',credit_issued:'Emitió una nota de crédito',service_tax_changed:'Configuró un impuesto',
   order_created:'Creó una orden',order_edited:'Corrigió una orden',order_status:'Actualizó una orden',
   order_cancelled:'Canceló una orden',payment_recorded:'Registró un cobro',
   delivery_scheduled:'Programó un retiro o entrega',delivery_updated:'Actualizó un retiro o entrega',
@@ -13,7 +17,7 @@ const labels:Record<string,string>={
   access_removed:'Acceso retirado',recovery_requested:'Recuperación solicitada',initial_password_changed:'Cambio de contraseña inicial',
 }
 type Event={id:number;action:string;occurred_at:string;branches:{name:string}|null}
-type Totals={orders_handled:number;deliveries_completed:number}
+type Totals={orders_handled:number;deliveries_completed:number;payments_recorded:number}
 type Props={shop:string;member:string;branch?:string;compact?:boolean}
 
 export function StaffActivity({shop,member,branch,compact=false}:Props){
@@ -26,7 +30,7 @@ export function StaffActivity({shop,member,branch,compact=false}:Props){
       .or('actor_id.eq.'+member+',and(entity_id.eq.'+member+',action.in.(staff_created,staff_edited,staff_enabled,staff_disabled,access_granted,access_removed,recovery_requested))')
     const recent=result((branch?query.eq('branch_id',branch):query).order('occurred_at',{ascending:false})
       .order('id',{ascending:false}).limit(compact?5:20).returns<Event[]>())
-    const totals=compact?Promise.resolve(undefined):result(client().rpc('staff_activity_totals',{shop,member,branch:branch??null})).then((rows:Totals[]|null)=>rows?.[0])
+    const totals=compact?Promise.resolve(undefined):result(client().rpc('staff_financial_activity_totals',{shop,member,branch:branch??null})).then((rows:Totals[]|null)=>rows?.[0])
     Promise.all([recent,totals]).then(([events,totals])=>{
       if(current)setActivity({events:events??[],totals})
     }).catch(()=>{if(current)setError('Actividad reciente no disponible.')})
@@ -35,7 +39,7 @@ export function StaffActivity({shop,member,branch,compact=false}:Props){
   return <section className="space-y-3" aria-label="Actividad reciente">
     <h3 className="flex items-center gap-2 font-semibold"><Activity size={16}/> Actividad reciente</h3>
     {error?<p role="status">{error}</p>:!activity?<p role="status">Cargando actividad…</p>:<>
-      {activity.totals&&<dl className="grid grid-cols-2 gap-3"><div><dt>Órdenes atendidas</dt><dd className="font-semibold">{activity.totals.orders_handled}</dd></div><div><dt>Retiros y entregas realizados</dt><dd className="font-semibold">{activity.totals.deliveries_completed}</dd></div></dl>}
+      {activity.totals&&<dl className="grid grid-cols-2 gap-3"><div><dt>Órdenes atendidas</dt><dd className="font-semibold">{activity.totals.orders_handled}</dd></div><div><dt>Retiros y entregas realizados</dt><dd className="font-semibold">{activity.totals.deliveries_completed}</dd></div><div><dt>Cobros registrados</dt><dd className="font-semibold">{activity.totals.payments_recorded}</dd></div></dl>}
       {!!activity.events.length?<ul className="rows">{activity.events.map(event=><li key={event.id}>
         <div><strong>{labels[event.action]??'Actividad registrada'}</strong>{event.branches&&<p className="muted">{event.branches.name}</p>}</div>
         <time dateTime={event.occurred_at} className="muted">{new Date(event.occurred_at).toLocaleString('es-DO')}</time>

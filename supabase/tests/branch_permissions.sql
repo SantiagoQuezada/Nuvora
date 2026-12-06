@@ -72,7 +72,10 @@ begin
   if (select count(*) from public.deliveries where laundry_id=shop)<>1 or not exists(select 1 from public.deliveries where id=delivery_a)
     then raise exception 'Repartidor puede ver entregas ajenas'; end if;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
-  update public.branches set active=false where id=branch_b;
+  update public.orders set status='cancelled' where id=order_b;
+  update public.deliveries set status='in_transit' where order_id=order_b;
+  update public.deliveries set status='failed' where order_id=order_b;
+  perform public.manage_branch_retirement(shop,branch_b,'archive');
   perform set_config('request.jwt.claim.sub',manager_b::text,true);
   select public.my_role(shop) into role_value;
   if role_value is not null or exists(select 1 from public.orders where laundry_id=shop) then raise exception 'Sucursal inactiva accesible'; end if;

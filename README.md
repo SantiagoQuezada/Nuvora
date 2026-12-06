@@ -36,3 +36,5 @@ Los pagos se registran de forma manual. Cuando se habilita la facturación inter
 - El control de longitud de contraseña del formulario debe complementarse con la configuración en Supabase Auth. La exigencia de MFA, las sesiones de producción, la retención de datos, la entrega automática de códigos, el análisis de seguridad en CI y la trazabilidad ASVS siguen pendientes.
 
 Las siguientes etapas incluyen pedidos con varios servicios, sucursales, inventario, devoluciones, invitaciones y administración de personal, portal del cliente, notificaciones, rutas y facturación según el país.
+
+La [integración de órdenes, facturación y cobros](docs/integracion-ordenes-facturacion-cobros.md) documenta operaciones múltiples, recuperación, comprobantes y pruebas de la rama de desarrollo.

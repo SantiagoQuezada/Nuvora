@@ -38,6 +38,9 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     }).catch(()=>{if(active)setBilling({scope:billingScope})})
     return ()=>{active=false}
   },[laundry.id,branchId,billingScope,manager,role,billingRevision])
+  const [salesOrder,setSalesOrder]=useState<{id:string;advance:boolean}>()
+  const [salesHistory,setSalesHistory]=useState<string>()
+  const [invoiceLink,setInvoiceLink]=useState<{order:string;invoice:string}>()
   const [tab, setTab] = useState<Module>(()=>initialModule(role))
   const accountModule=tab==='Lavanderías'||tab==='Datos de cuenta'
   const visiblePaths=allowedPaths(role)
@@ -114,7 +117,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     {!data && !error && <p role="status">Cargando entregas…</p>}
     {data && <CourierWorkspace laundry={laundry} deliveries={data.deliveries} refresh={refresh} />}
   </main>
-  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target)setTab(moduleRoutes[target])}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
+  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
       {accountModule?<>{tab==='Lavanderías'?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:accountPage}</>:<BranchControls shop={laundry.id} role={role} scope={scope}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
@@ -131,11 +134,14 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
           <div><span>Delivery en camino</span><strong>{data.deliveries.filter(item => item.status === 'in_transit').length}</strong></div>
           <div><span>Cobros registrados</span><strong>{overview?.enabled?(overview.rows??[]).reduce((sum,row)=>sum+row.payments,0):overview?data.orders.filter(item => item.paid_at).length:'—'}</strong></div>
         </div></section>{manager && report}</div>}
-        {tab === 'Órdenes' && <Orders key={branchId??'todas'} billingRevision={billingRevision} canCreate={scope.canWrite&&role!=='operator'} branchId={branchId} laundry={laundry} {...data} refresh={refresh} />}
+        {tab === 'Órdenes' && <Orders key={branchId??'todas'} billingRevision={billingRevision}
+          openInvoice={branchId&&overview?.enabled&&(manager||role==='cashier')?(order,invoice)=>{setInvoiceLink({order,invoice});setTab('Facturación')}:undefined}
+          openPayments={branchId&&overview?.enabled&&(manager||role==='cashier')?reference=>{setSalesHistory(reference);setSalesOrder(undefined);setTab('Ventas')}:undefined}
+          canCreate={scope.canWrite&&role!=='operator'} branchId={branchId} laundry={laundry} {...data} refresh={refresh} />}
 
         {tab === 'Delivery' && <Deliveries laundry={laundry} {...data} refresh={refresh} />}
-        {tab === 'Facturación' && (branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
-        {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} sales onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
+        {tab === 'Facturación' && (branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} initialInvoice={invoiceLink} onSales={(id,advance)=>{setSalesHistory(undefined);setSalesOrder({id,advance});setTab('Ventas')}} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
+        {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} sales initialOrder={salesOrder} initialHistory={salesHistory} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
         {tab === 'Reportes' && report}
         {tab === 'Gastos' && !overview && financialStatus}
         {tab === 'Gastos' && overview && <Expenses billing={overview} branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}

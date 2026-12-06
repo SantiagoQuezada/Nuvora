@@ -2,24 +2,41 @@ import {useEffect,useMemo,useState} from 'react'
 import type {Laundry} from '../../lib/models'
 import {money} from '../../lib/supabase'
 import {billingApi,type BillingApi,type BillingOrder,type Receipt,type Invoice} from './billingApi'
-import {DocumentDialog,InvoiceDocument,PaymentReceipt} from './BillingDocuments'
+import {DocumentDialog,InvoiceDocument,PaymentReceipt,CorrectionPaper,type CorrectionDocument} from './BillingDocuments'
 import {CorrectionDialog,type CorrectionTarget} from './CorrectionDialog'
 import {PaymentModal} from './PaymentModal'
 import {DraftReview} from './DraftReview'
 import {CreateDraftDialog} from './InvoiceTerms'
+import {AllocationDialog,type AllocationContext,type AvailableFund,type BatchSelection} from './AllocationDialog'
+import {useCollectionRecovery} from './useCollectionRecovery'
+import {SalesFilters,SalesMetrics,emptySalesFilter,type SalesFilter} from './SalesCollections'
+import {useConfirmation} from '../../components/useConfirmation'
 import {ServiceTaxSettings} from './ServiceTaxSettings'
 import {BillingPager,BillingSearch,BillingToolbar,OrderBalance,billingTabs} from './BillingList'
 import './billing.css'
 
-type History={id:string;payment_number:string;customer:string;amount:number;currency:string;status:string;paid_at:string;methods:number}
-type Debt={id:string;order_id:string;invoice_number:string;customer_name_snapshot:string;balance:number;currency:string;due_at:string|null;overdue_days:number}
-type List={orders:BillingOrder[];history:History[];receivables:Debt[]}
-const empty:List={orders:[],history:[],receivables:[]}
-export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:{laundry:Laundry;branch:string;sales?:boolean;onMovement?:()=>void;apiOverride?:BillingApi}){
+type History={net?:number;refunded?:number;method_names?:string;actor?:string;id:string;payment_number:string;customer:string;amount:number;currency:string;status:string;paid_at:string;methods:number}
+type Debt={id:string;customer_id:string;order_id:string;invoice_number:string;customer_name_snapshot:string;balance:number;currency:string;due_at:string|null;overdue_days:number}
+type List={credit_notes:CorrectionDocument[];refund_documents:CorrectionDocument[];pending:BillingOrder[];advances:BillingOrder[];orders:BillingOrder[];history:History[];receivables:Debt[];funds:AvailableFund[]}
+const empty:List={credit_notes:[],refund_documents:[],pending:[],advances:[],orders:[],history:[],receivables:[],funds:[]}
+export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,onSales,initialOrder,initialInvoice,initialHistory}:{laundry:Laundry;branch:string;sales?:boolean;onMovement?:()=>void;apiOverride?:BillingApi;onSales?:(order:string,advance:boolean)=>void;initialOrder?:{id:string;advance:boolean};initialInvoice?:{order:string;invoice:string};initialHistory?:string}){
   const api=useMemo(()=>apiOverride??billingApi(laundry.id,branch),[apiOverride,laundry.id,branch])
-  const [tab,setTab]=useState<keyof List>('orders'),[search,setSearch]=useState(''),[page,setPage]=useState(0),[version,setVersion]=useState(0)
+  const [correctionPaper,setCorrectionPaper]=useState<CorrectionDocument>()
+  const [allocation,setAllocation]=useState<AllocationContext>()
+  const [batch,setBatch]=useState<BatchSelection>()
+  const recovery=useCollectionRecovery(laundry.id,branch,!!apiOverride)
+  const {ask,confirmation}=useConfirmation()
+  const [tab,setTab]=useState<keyof List>(sales?(initialHistory?'history':initialOrder?.advance?'advances':'pending'):'orders'),[search,setSearch]=useState(initialHistory??initialOrder?.id??initialInvoice?.order??''),[page,setPage]=useState(0),[version,setVersion]=useState(0)
+  const [filters,setFilters]=useState<SalesFilter>(emptySalesFilter),[hasMore,setHasMore]=useState(false)
   const [list,setList]=useState<List>(empty),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false)
   const [order,setOrder]=useState<BillingOrder>(),[receipt,setReceipt]=useState<Receipt>(),[invoice,setInvoice]=useState<Invoice>()
+  useEffect(()=>{
+    if(!initialInvoice||sales)return
+    let current=true
+    api<Invoice>('invoice',initialInvoice).then(value=>{if(current)setInvoice(value)})
+      .catch(e=>{if(current)setError(e instanceof Error?e.message:'No se pudo abrir la factura.')})
+    return ()=>{current=false}
+  },[api,initialInvoice,sales])
   const [canCorrect,setCanCorrect]=useState(false),[correction,setCorrection]=useState<CorrectionTarget>(),[notice,setNotice]=useState('')
   useEffect(()=>{
     let current=true
@@ -35,26 +52,64 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
   },[api,sales])
   const [draft,setDraft]=useState<BillingOrder>(),[newDraft,setNewDraft]=useState<BillingOrder>()
   useEffect(()=>{
-    let current=true;setLoading(true);setError('');setList(empty)
-    const timer=setTimeout(()=>{api<List[keyof List]>(tab,{search,page}).then(rows=>{if(current)setList({...empty,[tab]:rows})})
-      .catch(e=>{if(current)setError(e.message)}).finally(()=>{if(current)setLoading(false)})},180)
+    let current=true
+    setLoading(true);setError('');setList(empty);setHasMore(false)
+    if(filters.from&&filters.to&&filters.to<filters.from){setLoading(false);return}
+    const command=tab==='pending'?'sales_due':tab==='advances'?'sales_advance':sales&&tab==='history'?'sales_history':tab
+    const params={search,page,from:filters.from||null,to:filters.to||null,state:filters.state,method:filters.method}
+    const timer=setTimeout(()=>{
+      api<List[keyof List]>(command,params).then(rows=>{
+        if(current){setList({...empty,[tab]:rows.slice(0,25)});setHasMore(rows.length>25)}
+      }).catch(e=>{if(current)setError(e.message)}).finally(()=>{if(current)setLoading(false)})
+    },180)
     return ()=>{current=false;clearTimeout(timer)}
-  },[api,tab,search,page,version])
+  },[api,tab,sales,search,page,version,filters])
   async function act(task:()=>Promise<void>){if(busy)return;setBusy(true);setError('');try{await task()}catch(e){setError(e instanceof Error?e.message:'No se pudo completar la operación.')}finally{setBusy(false)}}
+  function viewCorrection(kind:'credit'|'refund',id:string){
+    void act(async()=>setCorrectionPaper(await api<CorrectionDocument>(kind==='credit'?'credit_document':'refund_document',{id})))
+  }
   function viewInvoice(id:string,order:string){void act(async()=>setInvoice(await api<Invoice>('invoice',{invoice:id,order})))}
+  async function checkAttempt(close:boolean){
+    const key=recovery.attempt
+    if(!key)return
+    if(close&&!await ask({title:'Cerrar intento de cobro',message:'Se consultará el resultado en el servidor. Si el cobro no llegó a registrarse, este intento quedará cerrado definitivamente.',action:'Consultar y cerrar',danger:true}))return
+    void act(async()=>{
+      const result=await api<{state:'processed'|'unconfirmed'|'closed';receipt?:Receipt}>(close?'collection_close':'collection_status',{key})
+      if(result.state==='unconfirmed'){
+        setNotice('El servidor todavía no confirma este intento. Puedes volver a consultar o cerrarlo desde aquí.')
+        return
+      }
+      recovery.tracker?.resolved(key)
+      if(result.receipt){setReceipt(result.receipt);onMovement?.()}
+      setNotice(result.state==='processed'?'Recibo recuperado.':'Intento cerrado. Puedes iniciar un nuevo cobro.')
+      setVersion(v=>v+1)
+    })
+  }
   const activeTab=billingTabs.find(item=>item.key===tab)!
+  const tabs=billingTabs.filter(item=>sales?item.key!=='orders'&&item.key!=='receivables'&&item.key!=='credit_notes':
+    item.key!=='pending'&&item.key!=='advances'&&item.key!=='history'&&item.key!=='funds'&&item.key!=='refund_documents')
+    .filter(item=>!apiOverride||(item.key!=='credit_notes'&&item.key!=='refund_documents'))
   const count=list[tab].length
   return <section className="bill-page">
     <BillingToolbar sales={sales} canSetTax={canSetTax} onTax={()=>setTaxSettings(true)}/>
-    <nav className="billing-tabs" aria-label="Consultas de facturación">{billingTabs.map(({key,label,icon:Icon})=>
-      <button type="button" aria-current={tab===key?'page':undefined} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0)}}>
+    {sales&&<SalesMetrics api={api} version={version}/>}
+    <nav className="billing-tabs" aria-label="Consultas de facturación">{tabs.map(({key,label,icon:Icon})=>
+      <button type="button" aria-current={tab===key?'page':undefined} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0);setFilters(emptySalesFilter)}}>
         <Icon size={17} aria-hidden="true"/>{label}
       </button>)}</nav>
+    {recovery.attempt&&!order&&!batch&&<div className="billing-message is-error" role="status">
+      <span>Hay un intento de cobro por verificar en esta sucursal.</span>
+      <div className="bill-actions">
+        <button className="secondary" disabled={busy} onClick={()=>void checkAttempt(false)}>Verificar resultado</button>
+        <button className="secondary" disabled={busy} onClick={()=>void checkAttempt(true)}>Cerrar intento</button>
+      </div>
+    </div>}
     <div className="billing-results panel">
       <header className="billing-results-header">
         <div><h3>{activeTab.label}</h3><p>{loading?'Consultando…':count===25?'25 en esta página':count===1?'1 resultado':count+' resultados'}</p></div>
         <BillingSearch label={activeTab.search} value={search} onChange={value=>{setSearch(value);setPage(0)}}/>
       </header>
+      {sales&&tab!=='funds'&&tab!=='refund_documents'&&<SalesFilters history={tab==='history'} filters={filters} change={value=>{setFilters(value);setPage(0)}}/>}
       {error&&<div role="alert" className="billing-message is-error"><span>{error}</span><button className="secondary" onClick={()=>setVersion(v=>v+1)}>Actualizar</button></div>}
       {notice&&<p className="billing-message is-success" role="status">{notice}</p>}
       {loading&&<p className="billing-empty" role="status">Cargando {activeTab.label.toLowerCase()}…</p>}
@@ -64,20 +119,23 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
         {search.trim()&&<button className="secondary" onClick={()=>{setSearch('');setPage(0)}}>Ver todos</button>}
       </div>}
       {!!count&&<ul className="billing-list" aria-label={activeTab.label}>
-        {list.orders.map(o=><li key={o.id}>
+        {[...list.orders,...list.pending,...list.advances].map(o=><li key={o.id}>
           <div className="billing-cell"><strong>{o.customer}</strong><span>{o.invoice_number?o.invoice_number+' · ':''}Orden {o.financial?.order_number??o.id.slice(0,8)}</span></div>
-          <OrderBalance order={o} currency={laundry.currency}/>
+          <OrderBalance order={o} currency={o.currency??laundry.currency}/>
           <div className="bill-actions">
-            {o.status==='draft'&&<button className="primary" disabled={busy} onClick={()=>setDraft(o)}>Revisar y emitir</button>}
-            {o.balance>0&&<button className={o.status==='issued'?'primary':'secondary'} disabled={busy} onClick={()=>setOrder(o)}>{o.status==='issued'?'Cobrar':'Anticipo'}</button>}
+            {!sales&&o.status==='draft'&&<button className="primary" disabled={busy} onClick={()=>setDraft(o)}>Revisar y emitir</button>}
+            {o.balance>0&&<button className={o.status==='issued'?'primary':'secondary'} disabled={busy||!!recovery.attempt} onClick={()=>sales||!onSales?setOrder(o):onSales(o.id,o.status!=='issued')}>{o.status==='issued'?'Cobrar':'Anticipo'}</button>}
             {o.invoice?<button className="secondary" disabled={busy} onClick={()=>viewInvoice(o.invoice!,o.id)}>Ver documento</button>
-              :<button disabled={busy} className="primary" onClick={()=>setNewDraft(o)}>Crear borrador</button>}
-            {canCorrect&&o.status==='issued'&&o.invoice&&<button className="secondary" disabled={busy} onClick={()=>{setNotice('');setCorrection({kind:'credit',invoice:o.invoice!,label:o.invoice_number??o.customer,currency:laundry.currency})}}>Nota de crédito</button>}
+              :!sales&&<button disabled={busy} className="primary" onClick={()=>setNewDraft(o)}>Crear borrador</button>}
+            {sales&&o.invoice&&o.customer_id&&<button className="secondary" disabled={busy||!!recovery.attempt} onClick={()=>setAllocation({
+              customerId:o.customer_id!,customer:o.customer,currency:o.currency??laundry.currency,
+            })}>Seleccionar varias facturas</button>}
+            {!sales&&canCorrect&&o.status==='issued'&&o.invoice&&<button className="secondary" disabled={busy} onClick={()=>{setNotice('');setCorrection({kind:'credit',invoice:o.invoice!,label:o.invoice_number??o.customer,currency:laundry.currency})}}>Nota de crédito</button>}
           </div>
         </li>)}
         {list.history.map(r=><li key={r.id}>
-          <div className="billing-cell"><strong>{r.payment_number} · {r.customer}</strong><span>{new Date(r.paid_at).toLocaleString('es-DO')} · {r.methods} {r.methods===1?'método':'métodos'}</span></div>
-          <div className="billing-cell billing-amount"><strong>{money(r.amount,r.currency)}</strong><span className="billing-badge" data-tone={r.status==='voided'?'neutral':'green'}>{r.status==='voided'?'Anulado':'Confirmado'}</span></div>
+          <div className="billing-cell"><strong>{r.payment_number} · {r.customer}</strong><span>{new Date(r.paid_at).toLocaleString('es-DO')} · {r.method_names??(r.methods+' '+(r.methods===1?'método':'métodos'))}</span></div>
+          <div className="billing-cell billing-amount"><strong>{money(r.net??r.amount,r.currency)}</strong>{!!r.refunded&&<small>Original {money(r.amount,r.currency)} · Devuelto {money(r.refunded,r.currency)}</small>}<span className="billing-badge" data-tone={r.status==='voided'?'neutral':'green'}>{r.status==='voided'?'Anulado':r.refunded?'Con devolución':'Confirmado'}</span></div>
           <div className="bill-actions">
             <button className="secondary" disabled={busy} onClick={()=>void act(async()=>setReceipt(await api<Receipt>('receipt',{payment:r.id})))}>Ver recibo</button>
           </div>
@@ -87,12 +145,41 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
           <div className="billing-cell billing-amount"><strong>{money(d.balance,d.currency)}</strong>
             <span className="billing-badge" data-tone={d.overdue_days>0?'red':'amber'}>{d.overdue_days>0?d.overdue_days+' días de atraso':'Por cobrar'}</span>
           </div>
-          <div className="bill-actions"><button className="secondary" disabled={busy} onClick={()=>viewInvoice(d.id,d.order_id)}>Ver factura</button></div>
+          <div className="bill-actions">
+            <button className="secondary" disabled={busy} onClick={()=>viewInvoice(d.id,d.order_id)}>Ver factura</button>
+            {onSales&&<button className="primary" onClick={()=>onSales(d.order_id,false)}>Ir al cobro</button>}
+          </div>
+        </li>)}
+        {[...list.credit_notes,...list.refund_documents].map(d=><li key={d.id}>
+          <div className="billing-cell"><strong>{d.number??'Registro histórico'} · {d.customer??'Cliente'}</strong>
+            <span>{d.original} · {new Date(d.issued_at).toLocaleDateString('es-DO')}</span></div>
+          <div className="billing-cell billing-amount"><strong>{money(d.total,d.currency)}</strong></div>
+          <div className="bill-actions"><button className="secondary" disabled={busy} onClick={()=>viewCorrection(d.kind,d.id)}>Ver documento</button></div>
+        </li>)}
+        {list.funds.map(f=><li key={f.id}>
+          <div className="billing-cell"><strong>{f.customer} · {f.payment_number}</strong>
+            <span>{new Date(f.paid_at).toLocaleDateString('es-DO')} · Cobrado {money(f.amount,f.currency)}</span>
+            {f.refunded>0&&<span>Devuelto {money(f.refunded,f.currency)}</span>}
+          </div>
+          <div className="billing-cell billing-amount"><strong>{money(f.available,f.currency)}</strong>
+            <span className="billing-badge" data-tone={f.reserved?'amber':'green'}>{f.reserved?'Anticipo reservado':'Disponible'}</span>
+          </div>
+          <div className="bill-actions">
+            <button className="secondary" disabled={busy} onClick={()=>void act(async()=>setReceipt(await api<Receipt>('receipt',{payment:f.id})))}>Ver recibo</button>
+            {canCorrect&&!f.reserved&&<button className="primary" disabled={busy} onClick={()=>setAllocation({
+              customerId:f.customer_id,customer:f.customer,currency:f.currency,fund:f,
+            })}>Aplicar a facturas</button>}
+          </div>
         </li>)}
       </ul>}
-      <BillingPager count={count} loading={loading} page={page} change={setPage}/>
+      <BillingPager hasMore={hasMore} loading={loading} page={page} change={setPage}/>
     </div>
-    {order&&<PaymentModal order={order} currency={laundry.currency} api={api} close={()=>{setOrder(undefined);setVersion(v=>v+1)}} done={r=>{setOrder(undefined);setReceipt(r);setVersion(v=>v+1);onMovement?.()}}/>}
+    {allocation&&<AllocationDialog context={allocation} api={api} close={()=>setAllocation(undefined)}
+      continueToPayment={selection=>{setAllocation(undefined);setBatch(selection)}}
+      applied={()=>{setAllocation(undefined);setNotice('Fondos aplicados a las facturas seleccionadas.');setVersion(v=>v+1);onMovement?.()}}/>}
+    {batch&&<PaymentModal batch={batch} currency={batch.currency} api={api} tracker={recovery.tracker}
+      close={()=>{setBatch(undefined);setVersion(v=>v+1)}} done={r=>{setBatch(undefined);setReceipt(r);setVersion(v=>v+1);onMovement?.()}}/>}
+    {order&&<PaymentModal tracker={recovery.tracker} order={order} currency={order.currency??laundry.currency} api={api} close={()=>{setOrder(undefined);setVersion(v=>v+1)}} done={r=>{setOrder(undefined);setReceipt(r);setVersion(v=>v+1);onMovement?.()}}/>}
     {receipt&&<DocumentDialog title="Recibo" close={()=>setReceipt(undefined)}
       actions={canCorrect&&receipt.status==='confirmed'&&receipt.source!=='legacy'&&
         <button className="secondary" onClick={()=>{
@@ -102,9 +189,10 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
         }}>Corregir cobro</button>}>
       <PaymentReceipt receipt={receipt}/>
     </DocumentDialog>}
+    {correctionPaper&&<DocumentDialog title={correctionPaper.kind==='credit'?'Nota de crédito':'Devolución'} close={()=>setCorrectionPaper(undefined)}><CorrectionPaper document={correctionPaper}/></DocumentDialog>}
     {invoice&&<DocumentDialog title="Factura" close={()=>setInvoice(undefined)}><InvoiceDocument invoice={invoice}/></DocumentDialog>}
     {taxSettings&&<ServiceTaxSettings api={api} close={()=>{setTaxSettings(false);setVersion(v=>v+1)}}/>}
-    {correction&&<CorrectionDialog target={correction} api={api} close={()=>{setCorrection(undefined);setVersion(v=>v+1)}} done={message=>{setCorrection(undefined);setNotice(message);setVersion(v=>v+1);onMovement?.()}}/>}
+    {correction&&<CorrectionDialog target={correction} api={api} close={()=>{setCorrection(undefined);setVersion(v=>v+1)}} done={(message,doc)=>{setCorrection(undefined);setNotice(message);setVersion(v=>v+1);onMovement?.();if(doc)viewCorrection(doc.kind,doc.id)}}/>}
     {newDraft&&<CreateDraftDialog api={api} order={newDraft} currency={laundry.currency} canOfferCredit={canCorrect}
       close={()=>setNewDraft(undefined)} created={invoiceId=>{
         setDraft({...newDraft,invoice:invoiceId,status:'draft'})
@@ -112,5 +200,6 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
         setVersion(v=>v+1)
       }}/>}
     {draft&&<DraftReview order={draft} currency={laundry.currency} api={api} canDiscount={canCorrect} close={()=>{setDraft(undefined);setVersion(v=>v+1)}} discarded={()=>{setDraft(undefined);setNotice('Borrador descartado.');setVersion(v=>v+1)}} issued={()=>{setDraft(undefined);setNotice('Factura interna emitida.');setVersion(v=>v+1);onMovement?.()}}/>}
+    {confirmation}
   </section>
 }

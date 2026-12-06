@@ -3,15 +3,16 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { IdCard, Search, Plus, Edit2, Eye, Trash2, X, User, Phone, Mail, MapPin, Users } from 'lucide-react';
 import { localDay, money } from '../../lib/supabase'
+import type {FinancialSummary} from '../../lib/models'
 import { OrderHistoryCard } from './OrderHistoryCard'
 export type Contact={name:string;phone:string;email:string;address:string;document_no:string;document_type?: "cedula" | "passport";district:string}
-export type Customer=Contact & {id:string;createdAt:string;totalOrders:number;totalSpent:number;lastOrder:string|null}
+export type Customer=Contact & {id:string;createdAt:string;totalOrders:number;totalSpent:number;totalSpentByCurrency?:{currency:string;net:number}[];archived?:boolean;lastOrder:string|null}
 export type DeliveryMovement = {
   id: string; direction: 'pickup' | 'dropoff'; status: string; scheduledAt: string
   completedAt: string | null; completedBy: string | null; address: string
 }
 export type Visit = {
-  billing?:{received:number;balance:number|null;invoice_number:string|null;issued:boolean}
+  financial?:FinancialSummary;ledgerRequired?:boolean;orderNumber?:string
   branchName?:string
   id: string; date: string; service: string; quantity: number; status: string; total: number
   items?: {name:string;article:string|null;quantity:number;unit:string;unitPrice:number}[]; notes?:string|null; priority?:string; unitPrice: number; paymentMethod: string | null; paidAt: string | null

@@ -3,7 +3,7 @@ import {ClipboardList,X} from 'lucide-react'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
 import type {FinancialSummary,Order} from '../../lib/models'
 import {money} from '../../lib/supabase'
-export function OrderActions({order,currency,onClose,cancel,edit,payment,financeMode}:{order:Order;payment?:FinancialSummary;financeMode:OrderFinance['kind'];currency:string;onClose:()=>void;edit?:()=>void;cancel?:()=>void}){
+export function OrderActions({order,currency,onClose,cancel,edit,payment,financeMode,openInvoice,openPayments}:{order:Order;payment?:FinancialSummary;financeMode:OrderFinance['kind'];openInvoice?:()=>void;openPayments?:()=>void;currency:string;onClose:()=>void;edit?:()=>void;cancel?:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   useEffect(()=>{dialog.current?.showModal()},[])
   return <dialog ref={dialog} className="order-editor payment-dialog" aria-label="Detalle de la orden" onCancel={e=>{e.preventDefault();onClose()}}>
@@ -26,6 +26,10 @@ export function OrderActions({order,currency,onClose,cancel,edit,payment,finance
           {payment.available!==0&&<div><dt>Fondos sin aplicar</dt><dd>{money(payment.available,payment.currency)}</dd></div>}
           {payment.balance!=null&&<div><dt>Saldo</dt><dd>{money(payment.balance,payment.currency)}</dd></div>}
         </dl>
+        {(openInvoice||openPayments)&&<div className="row-actions">
+          {openInvoice&&<button className="secondary" onClick={openInvoice}>Ver factura</button>}
+          {openPayments&&<button className="secondary" onClick={openPayments}>Ver cobros</button>}
+        </div>}
         {payment.lock_reason&&<p>{payment.lock_reason}</p>}
         {payment.document_status==='draft'&&payment.can_edit&&<p>Al editar esta orden se descartará el borrador actual.</p>}
       </section>:<p>{financeMode==='legacy'?(order.paid_at?'Pagado':'Pendiente de pago'):'Saldo sin verificar'}</p>}

@@ -4,8 +4,13 @@ import {money} from '../../lib/supabase'
 import type {BillingOrder} from './billingApi'
 
 export const billingTabs=[
+  {key:'pending',label:'Por cobrar',icon:Receipt,search:'Cliente, orden o factura',empty:'No hay facturas por cobrar.'},
+  {key:'advances',label:'Anticipos',icon:Wallet,search:'Cliente o número de orden',empty:'No hay órdenes pendientes de anticipo.'},
   {key:'orders',label:'Órdenes y facturas',icon:ClipboardList,search:'Cliente o número de orden o factura',empty:'No hay órdenes disponibles.'},
+  {key:'credit_notes',label:'Notas de crédito',icon:FileText,search:'Cliente o número de nota',empty:'No hay notas de crédito.'},
+  {key:'refund_documents',label:'Devoluciones',icon:Receipt,search:'Cliente o número de comprobante',empty:'No hay devoluciones registradas.'},
   {key:'history',label:'Historial de cobros',icon:Receipt,search:'Cliente o número de recibo',empty:'Aún no hay cobros registrados.'},
+  {key:'funds',label:'Fondos disponibles',icon:Wallet,search:'Cliente o número de recibo',empty:'No hay fondos sin aplicar en esta sucursal.'},
   {key:'receivables',label:'Cuentas por cobrar',icon:Wallet,search:'Cliente o número de factura',empty:'No hay facturas con saldo pendiente.'},
 ] as const
 
@@ -29,12 +34,12 @@ export function BillingSearch({label,value,onChange}:{label:string;value:string;
   </div>
 }
 
-export function BillingPager({page,count,loading,change}:{page:number;count:number;loading:boolean;change:(page:number)=>void}){
-  if(!page&&count<25)return null
+export function BillingPager({page,hasMore,loading,change}:{page:number;hasMore:boolean;loading:boolean;change:(page:number)=>void}){
+  if(!page&&!hasMore)return null
   return <footer className="billing-pager" aria-label="Páginas de resultados">
     <button aria-label="Anterior" className="secondary" disabled={!page||loading} onClick={()=>change(page-1)}><ArrowLeft size={16}/></button>
     <span>Página {page+1}</span>
-    <button aria-label="Siguiente" className="secondary" disabled={count<25||loading} onClick={()=>change(page+1)}><ArrowRight size={16}/></button>
+    <button aria-label="Siguiente" className="secondary" disabled={!hasMore||loading} onClick={()=>change(page+1)}><ArrowRight size={16}/></button>
   </footer>
 }
 

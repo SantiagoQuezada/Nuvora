@@ -128,7 +128,7 @@ begin
    created_order:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',
      jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
    manual_receipt:=nuvora_private.collect_order(shop,created_order,null,'[{"method":"cash","amount":"125"}]',2000,gen_random_uuid());
-   perform public.internal_billing(shop,b,'void_payment',jsonb_build_object('payment',manual_receipt->>'id','reason','Anulación por RPC'));
+   perform public.internal_billing(shop,b,'void_payment',jsonb_build_object('payment',manual_receipt->>'id','reason','Anulación por RPC','key',gen_random_uuid()));
    if public.internal_billing(shop,b,'receipt',jsonb_build_object('payment',manual_receipt->>'id'))->>'status' is distinct from 'voided' then
      raise exception 'El recibo no muestra la anulación';
    end if;

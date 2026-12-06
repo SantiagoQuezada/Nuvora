@@ -1,30 +1,32 @@
 import {RotateCcw} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {money} from '../../lib/supabase'
-import type {BillingApi} from './billingApi'
+import {BillingError,type BillingApi} from './billingApi'
+import {billingCents} from './billingAmounts'
 
 export type CorrectionTarget =
   | {kind:'credit'; invoice:string; label:string; currency:string}
   | {kind:'payment'; payment:string; label:string; currency:string}
 type Options={choices:{id:string;name:string;available:number}[];canVoid?:boolean}
-type Operation='credit_line'|'refund_item'|'void_payment'
+type Operation='credit_batch'|'refund_item'|'void_payment'
 
 const labels:Record<Operation,string>={
-  credit_line:'Emitir nota de crédito',
+  credit_batch:'Emitir nota de crédito',
   refund_item:'Registrar devolución',
   void_payment:'Anular cobro',
 }
 
 export function CorrectionDialog({target,api,close,done}:{
-  target:CorrectionTarget;api:BillingApi;close:()=>void;done:(message:string)=>void
+  target:CorrectionTarget;api:BillingApi;close:()=>void;done:(message:string,doc?:{kind:'credit'|'refund';id:string})=>void
 }){
   const dialog=useRef<HTMLDialogElement>(null)
   const pending=useRef(false)
   const request=useRef<{command:Operation;payload:Record<string,unknown>} | undefined>(undefined)
   const [options,setOptions]=useState<Options>()
-  const [operation,setOperation]=useState<Operation>(target.kind==='credit'?'credit_line':'refund_item')
+  const [operation,setOperation]=useState<Operation>(target.kind==='credit'?'credit_batch':'refund_item')
   const [line,setLine]=useState('')
   const [amount,setAmount]=useState('')
+  const [creditLines,setCreditLines]=useState<Record<string,string>>({})
   const [reason,setReason]=useState('')
   const [reference,setReference]=useState('')
   const [review,setReview]=useState(false)
@@ -54,22 +56,31 @@ export function CorrectionDialog({target,api,close,done}:{
   const usesAmount=operation!=='void_payment'
   const value=amount.trim().replace(',','.')
   const amountValid=/^\d{1,12}(\.\d{1,2})?$/.test(value)&&Number(value)>0&&Number(value)<=(choice?.available??0)
+  const selected=Object.entries(creditLines)
+  const creditTotal=selected.reduce((total,[,entry])=>total+billingCents(entry),0)
+  const creditValid=selected.length>0&&selected.every(([id,entry])=>{
+    const max=options?.choices.find(item=>item.id===id)?.available??0
+    const cents=billingCents(entry)
+    return cents>0&&cents<=Math.round(max*100)
+  })
   const valid=!!options&&reason.trim().length>=3
-    &&(usesAmount?amountValid:!!options.canVoid)&&(operation!=='refund_item'||!!reference.trim())
+    &&(usesAmount?(operation==='credit_batch'?creditValid:amountValid):!!options.canVoid)&&(operation!=='refund_item'||!!reference.trim())
 
   async function submit(event:FormEvent){
     event.preventDefault()
     if(!valid||pending.current)return
     if(!review){setReview(true);return}
-    const action=request.current??{command:operation,payload:{...params,line,amount:value,reason,reference,key:crypto.randomUUID()}}
+    const action=request.current??{command:operation,payload:{...params,line,amount:value,reason,reference,key:crypto.randomUUID(),lines:selected.map(([id,entry])=>({line:id,amount:(billingCents(entry)/100).toFixed(2)}))}}
     request.current=action
     pending.current=true
     setBusy(true)
     setError('')
     try{
-      await api(action.command,action.payload)
-      done(operation==='credit_line'?'Nota de crédito emitida.':operation==='refund_item'?'Devolución registrada.':'Cobro anulado.')
+      const id=await api<string|boolean>(action.command,action.payload)
+      done(operation==='credit_batch'?'Nota de crédito emitida.':operation==='refund_item'?'Devolución registrada.':'Cobro anulado.',
+        typeof id==='string'?{kind:operation==='credit_batch'?'credit':'refund',id}:undefined)
     }catch(e){
+      if(e instanceof BillingError&&e.kind!=='unknown'){request.current=undefined;setReview(false)}
       setError(e instanceof Error?e.message:'No se pudo confirmar la operación.')
     }finally{
       pending.current=false
@@ -89,7 +100,20 @@ export function CorrectionDialog({target,api,close,done}:{
           {options.choices.length>0&&<option value="refund_item">Registrar devolución</option>}
           {options.canVoid&&<option value="void_payment">Anular cobro</option>}
         </select></label>}
-        {usesAmount&&<>
+        {operation==='credit_batch'&&options.choices.map(item=>{
+          const chosen=Object.hasOwn(creditLines,item.id)
+          const change=(entry:string)=>setCreditLines(previous=>({...previous,[item.id]:entry}))
+          return <div key={item.id} className="billing-allocation-row">
+            <label className="billing-allocation-choice"><input type="checkbox" checked={chosen} onChange={event=>{
+              if(event.target.checked)change(item.available.toFixed(2))
+              else setCreditLines(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>id!==item.id)))
+            }}/>{item.name}</label><span>Disponible {money(item.available,target.currency)}</span>
+            {chosen&&<label>Importe para {item.name}<input inputMode="decimal" maxLength={15} value={creditLines[item.id]} onChange={e=>change(e.target.value)}
+              aria-invalid={!(billingCents(creditLines[item.id])>0&&billingCents(creditLines[item.id])<=Math.round(item.available*100))}/></label>}
+          </div>
+        })}
+        {operation==='void_payment'&&<p className="billing-hint">Usa la anulación para corregir un cobro que no ocurrió. Para dinero que ya devolviste, registra una devolución.</p>}
+        {operation==='refund_item'&&<>
           <label>{target.kind==='credit'?'Concepto de la factura':'Método original'}<select value={line} onChange={e=>{setLine(e.target.value);setAmount('')}}>
             {options.choices.map(item=><option key={item.id} value={item.id}>{item.name} · {money(item.available,target.currency)}</option>)}
           </select></label>
@@ -100,12 +124,12 @@ export function CorrectionDialog({target,api,close,done}:{
         <label>Motivo<textarea required minLength={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
         {operation==='refund_item'&&<label>Referencia de la devolución<input required maxLength={60} value={reference} onChange={e=>setReference(e.target.value)}/></label>}
       </fieldset>}
-      {review&&<p role="status">Confirma {labels[operation].toLowerCase()}{usesAmount&&' por '+money(Number(value),target.currency)}.</p>}
+      {review&&<p role="status">Confirma {labels[operation].toLowerCase()}{usesAmount&&' por '+money(operation==='credit_batch'?creditTotal/100:Number(value),target.currency)}.</p>}
       {error&&<p className="billing-message is-error" role="alert">{error}</p>}
       <footer>
         <button type="button" disabled={busy} className="secondary" onClick={close}>{error&&review?'Cerrar y actualizar':'Cerrar'}</button>
         {review&&!request.current&&<button type="button" className="secondary" onClick={()=>setReview(false)}>Editar</button>}
-        <button disabled={!valid||busy} className="primary">{busy?'Registrando…':error&&review&&operation!=='void_payment'?'Reintentar':review?'Confirmar':labels[operation]}</button>
+        <button disabled={!valid||busy} className="primary">{busy?'Registrando…':error&&review?'Reintentar':review?'Confirmar':labels[operation]}</button>
       </footer>
     </form>
   </dialog>
