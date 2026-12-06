@@ -5,7 +5,7 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | Casos | Estado | Evidencia o comprobación pendiente |
 | --- | --- | --- |
 | 01–03, 05–06 | PASS | Pruebas de líneas, edición, numeración, descarte y cobros sobre revisión anterior. |
-| 04 | NO EJECUTADA | Regeneración de un borrador que ya quedó obsoleto antes de actualizar el sistema. |
+| 04 | PASS | PostgreSQL rechazó emitir el borrador descartado tras editar la orden. Un borrador regenerado con la revisión vigente se emitió. |
 | 07–10, 12 | PASS | Contado, crédito, vencimiento, permiso de cajero, emisión repetida y descarte. |
 | 11, 13 | NO EJECUTADA | Emisión de documentos distintos en paralelo e inmutabilidad tras cambiar todos los perfiles y logos. |
 | 14–15, 17–18, 23 | PASS | Anticipo, aplicación sin doble ingreso, métodos combinados, liquidación incompleta rechazada y reintento. |
@@ -20,13 +20,14 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | 40 | PASS | PostgreSQL rechazó lotes con destinos de otro cliente, moneda, sucursal o lavandería. No hubo cobros ni aplicaciones parciales. |
 | 43–44 | PASS | PostgreSQL bloqueó la emisión con el anticipo excedente. Tras devolverlo, emitió una factura de cero sin crear un cobro. |
 | 45–47 | PASS | Pruebas de cálculo, descuentos y revisión tributaria del registro existente. |
-| 48–50 | NO EJECUTADA | Matriz operativa completa y bloqueo de operaciones incompatibles. |
+| 48 | NO EJECUTADA | PostgreSQL bloqueó edición y cancelación con un abono y devolvió ambas acciones deshabilitadas. Falta comprobar su presentación en el navegador. |
+| 49–50 | PASS | El operador avanzó una orden con abono sin alterar el resumen financiero. Una orden cancelada rechazó cobro y emisión sin dejar movimientos. |
 | 51 | PASS | El directorio de historial conserva el cliente archivado y sus cobros. |
 | 52–58 | PASS | Con rol autenticado, se verificaron el aislamiento por empresa y sucursal, usuarios inactivos o revocados, restricciones por rol y compatibilidad del cobro antiguo solo donde sigue habilitado. Evidencia en `branch_permissions.sql`. |
 | 59 | PASS | Copia restaurada, importación repetida, importes conciliados e historial protegido. |
 | 60, 64–66 | NO EJECUTADA | Fechas distintas, historia multisucursal, cambio rápido de ámbito y actualización en cada módulo. |
 | 61–63 | PASS | Emisión con anticipo, eventos separados y agregación sin duplicar cobros por método o destino. |
-| 67 | PASS | La reimpresión conservó íntegro el recibo original tras movimientos posteriores de devolución y reaplicación. |
+| 67 | PASS | Tras liquidar la factura, reimprimir el primer recibo conservó su saldo histórico de RD$1,500. También se verificó la reimpresión tras una devolución y reaplicación. |
 | 68 | PASS | Brave descargó factura, recibo, nota de crédito y devolución como archivos PDF con datos sintéticos. |
 | 69 | PASS | Brave generó A4 y térmico con una factura de 64 filas y controles excluidos. |
 | 70–72 | NO EJECUTADA | Ventas se comprobó de 320 a 1440 px. Hay cobertura parcial del teclado, modo oscuro y otras pantallas. |
