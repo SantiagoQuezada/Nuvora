@@ -1,8 +1,10 @@
 import type {Content,TableCell,TDocumentDefinitions} from 'pdfmake/interfaces'
 
 const text=(node:Element)=>node.textContent?.replace(/\s+/g,' ').trim()??''
+const pointsPerMillimeter=72/25.4
 
-function contentFrom(node:Element,thermal:boolean):Content[]{
+function contentFrom(node:Element,printWidth?:number):Content[]{
+  const thermal=printWidth!==undefined
   if(node instanceof HTMLImageElement){
     return /^data:image\/jpeg;base64,\/9j\//.test(node.src)?[{image:node.src,fit:thermal?[55,28]:[90,45],margin:[0,0,0,6]}]:[]
   }
@@ -16,7 +18,9 @@ function contentFrom(node:Element,thermal:boolean):Content[]{
       alignment:index===width-1?'right':'left',
       margin:[0,2,0,2],
     })))
-    const widths=width===4?(thermal?[60,26,41,41]:['*',70,85,85]):Array.from({length:width},(_,i)=>i===0?'*':thermal?56:110)
+    const contentWidth=(printWidth??72)*pointsPerMillimeter
+    const widths=width===4?(thermal?['*',contentWidth*.12,contentWidth*.20,contentWidth*.20]:['*',70,85,85])
+      :Array.from({length:width},(_,i)=>i===0?'*':thermal?contentWidth/(width+1):110)
     return [{table:{headerRows:node.tHead?.rows.length??0,widths,body,dontBreakRows:true},layout:'lightHorizontalLines',margin:[0,8,0,8]}]
   }
   if(node.matches('dl')){
@@ -33,19 +37,22 @@ function contentFrom(node:Element,thermal:boolean):Content[]{
     const heading=node.matches('h2,h3')
     return [{text:value,bold:heading||node.matches('strong'),fontSize:heading?(thermal?12:17):undefined,margin:[0,2,0,3]}]
   }
-  return Array.from(node.children).flatMap(child=>contentFrom(child,thermal))
+  return Array.from(node.children).flatMap(child=>contentFrom(child,printWidth))
 }
 
-export async function downloadBillingPdf(document:HTMLElement,thermal:boolean){
+export async function downloadBillingPdf(document:HTMLElement,printWidth?:number){
+  const thermal=printWidth!==undefined
+  const side=thermal?(80-printWidth)*pointsPerMillimeter/2:32
   const heading=document.querySelector('h2')
-  const filename=(heading?text(heading):'Documento Nuvora').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/\s+/g,'-')
+  const title=heading?text(heading):'Documento Nuvora'
+  const filename=title.match(/\b(?:FAC|REC|NC|DEV)-[\w-]+\b/i)?.[0]??title.replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/\s+/g,'-')
   const definition:TDocumentDefinitions={
     pageSize:thermal?{width:226.77,height:841.89}:'A4',
-    pageMargins:thermal?[11,13,11,14]:[32,34,32,34],
-    info:{title:heading?text(heading):'Documento Nuvora'},
+    pageMargins:thermal?[side,13,side,14]:[side,34,side,34],
+    info:{title},
     defaultStyle:{fontSize:thermal?8:10,color:'#172743'},
-    content:contentFrom(document,thermal),
-    footer:(page,pages)=>({text:page+' / '+pages,alignment:'right',fontSize:7,color:'#536781',margin:[0,2,thermal?11:32,0]}),
+    content:contentFrom(document,printWidth),
+    footer:(page,pages)=>({text:page+' / '+pages,alignment:'right',fontSize:7,color:'#536781',margin:[0,2,side,0]}),
   }
   const [{default:pdf},{default:fonts}]=await Promise.all([
     import('pdfmake/build/pdfmake'),import('pdfmake/build/vfs_fonts'),

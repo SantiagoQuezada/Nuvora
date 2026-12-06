@@ -23,6 +23,10 @@ erDiagram
   TAXES o|--o{ SERVICE_TAX_RULES : define
   INVOICE_ITEMS ||--o| INVOICE_ITEM_TAXES : conserva
   INVOICES ||--o{ INVOICE_DISCOUNTS : aplica
+  PAYMENTS ||--o{ FUND_APPLICATIONS : reutiliza
+  LAUNDRIES ||--o{ CLOSED_COLLECTION_ATTEMPTS : protege
+  BRANCHES ||--o{ CLOSED_COLLECTION_ATTEMPTS : acota
+  BILLING_EVENTS o|--o| AUDIT_LOG : proyecta
 ```
 
 - **Facturas.** PK UUID generada, FK compuesta a orden, cliente, sucursal y lavandería. La numeración y los datos del emisor son obligatorios al emitir. El total es subtotal menos descuentos más impuestos. Las líneas preservan cantidades, unidades y precios.
@@ -31,7 +35,11 @@ erDiagram
 - **Ajustes.** Cada anulación tiene el cobro como PK. Las devoluciones apuntan al detalle original. Las notas de crédito apuntan a la factura y cada línea de crédito al concepto original. Motivo obligatorio. Las devoluciones requieren referencia e importe disponible. Los movimientos quedan en auditoría.
 - **Impuestos y descuentos.** Una regla por servicio y lavandería. La tasa se conserva en el concepto emitido. Un descuento general y uno por concepto como máximo. El cálculo de emisión usa importes decimales y revalida los totales revisados.
 
-Las declaraciones SQL de [Supabase](../supabase/migrations) son el diccionario normativo de campos, valores predeterminados y restricciones. El modelo admite distribuir un cobro entre varias facturas. La primera interfaz cobra una factura a la vez o registra un anticipo por orden.
+Las declaraciones SQL de [Supabase](../supabase/migrations) son el diccionario normativo de campos, valores predeterminados y restricciones. Ventas registra anticipos por orden y distribuye un cobro único entre varias facturas del mismo cliente, lavandería, sucursal y moneda.
+
+- **Reaplicaciones.** PK compuesta por lavandería y clave de operación, FK al cobro original. Los fondos disponibles se aplican sin crear otro ingreso. El registro conserva la huella de la solicitud y su respuesta.
+- **Intentos cerrados.** PK compuesta por lavandería e intento, FK a sucursal. El cierre bloquea una solicitud que llega tarde tras confirmar la ausencia de un recibo.
+- **Auditoría.** El identificador de evento financiero en la actividad tiene FK y restricción única. La proyección conserva al actor y la entidad del evento original.
 
 ## Acceso
 
@@ -49,7 +57,7 @@ Las consultas y escrituras se validan en el servidor. El operador y el repartido
 
 1. Confirmar que la aplicación publicada usa la rama revisada y que el proyecto tiene el esquema base de sucursales.
 2. Conservar un respaldo cifrado reciente y ensayar la restauración. Comparar órdenes pagadas por sucursal, fecha, método, moneda e importe.
-3. Aplicar en orden las migraciones de facturación de `20261206000300` a `20261206001500`. La funcionalidad requiere habilitación por lavandería.
+3. Aplicar únicamente las migraciones pendientes, en el orden del repositorio, hasta `20261206002800`. La funcionalidad requiere habilitación por lavandería.
 4. En una ventana de corte, usar una sola transacción para bloquear temporalmente las escrituras de órdenes, importar los cobros históricos verificados, volver a conciliar y habilitar el registro para la lavandería. Si la comparación difiere, revertir la transacción.
 5. Comprobar la sesión real en Ventas, Facturación, Historial y Reportes. Conservar evidencia de importación y verificación. Si aparecen fallos después de recibir cobros nuevos, detener las escrituras financieras y conservar el registro para una corrección hacia delante. Deshabilitar la vista por sí sola podría reabrir la ruta antigua de cobro.
 

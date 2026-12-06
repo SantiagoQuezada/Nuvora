@@ -1,5 +1,5 @@
 import {Download,FileText,Printer,ReceiptText,X} from 'lucide-react'
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {money} from '../../lib/supabase'
 import type {Invoice,Receipt} from './billingApi'
@@ -13,11 +13,13 @@ const civilDate=(value:string)=>date(value+'T12:00:00Z')
 export function DocumentDialog({children,close,title,actions}:{children:ReactNode;close:()=>void;title:string;actions?:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null)
   const [format,setFormat]=useState('A4')
+  const [printWidth,setPrintWidth]=useState(72)
   const [generating,setGenerating]=useState(false)
   const [downloadError,setDownloadError]=useState('')
   const downloading=useRef(false)
   const preview=useRef<HTMLDivElement>(null)
   const thermal=format==='80 mm'
+  const thermalStyle={'--billing-print-width':printWidth+'mm'} as CSSProperties
   useEffect(()=>{ref.current?.showModal()},[])
   async function download(){
     const document=preview.current?.querySelector<HTMLElement>('.bill-document')
@@ -25,7 +27,7 @@ export function DocumentDialog({children,close,title,actions}:{children:ReactNod
     downloading.current=true
     setGenerating(true)
     setDownloadError('')
-    try{await downloadBillingPdf(document,thermal)}
+    try{await downloadBillingPdf(document,thermal?printWidth:undefined)}
     catch{setDownloadError('No se pudo generar el PDF. Vuelve a intentarlo.')}
     finally{downloading.current=false;setGenerating(false)}
   }
@@ -36,9 +38,12 @@ export function DocumentDialog({children,close,title,actions}:{children:ReactNod
         <div><h2>Vista previa</h2><p>{title}</p></div>
         <button type="button" className="secondary billing-close" aria-label="Salir de la vista previa" onClick={close}><X size={18}/></button>
       </header>
-      <div ref={preview} className="billing-paper-preview" data-thermal={thermal}>{children}</div>
+      <div ref={preview} className="billing-paper-preview" data-thermal={thermal} style={thermalStyle}>{children}</div>
       <footer className="billing-print-tools">
         <label>Formato<select value={format} onChange={e=>setFormat(e.target.value)}><option>A4</option><option>80 mm</option></select></label>
+        {thermal&&<label>Ancho imprimible<select value={printWidth} onChange={e=>setPrintWidth(Number(e.target.value))}>
+          {[64,68,72].map(width=><option key={width} value={width}>{width} mm</option>)}
+        </select></label>}
         {actions}
         {downloadError&&<p className="billing-field-error" role="alert">{downloadError}</p>}
         <button type="button" className="secondary" disabled={generating} onClick={()=>void download()}><Download size={17}/> {generating?'Generando…':'Descargar PDF'}</button>
@@ -46,7 +51,7 @@ export function DocumentDialog({children,close,title,actions}:{children:ReactNod
         <button type="button" className="primary" onClick={()=>window.print()}><Printer size={17}/> Imprimir</button>
       </footer>
     </dialog>
-    {createPortal(<div className={'billing-print '+(thermal?'thermal':'a4')}>{children}</div>,document.body)}
+    {createPortal(<div className={'billing-print '+(thermal?'thermal':'a4')} style={thermalStyle}>{children}</div>,document.body)}
   </>
 }
 
@@ -61,6 +66,7 @@ export function InvoiceDocument({invoice}:{invoice:Invoice}){
           {issuer.tax_id&&<p>RNC {issuer.tax_id}</p>}
           {issuer.address&&<p>{issuer.address}</p>}
           {issuer.phone&&<p>{issuer.phone}</p>}
+          {issuer.email&&<p>{issuer.email}</p>}
         </div>}
       </div>
       <div className="bill-doc-identification">

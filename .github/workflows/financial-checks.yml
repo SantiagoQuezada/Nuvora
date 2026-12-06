@@ -56,10 +56,10 @@ jobs:
           for migration in supabase/migrations/*.sql; do
             psql -X --single-transaction -v ON_ERROR_STOP=1 -f "$migration"
           done
-      - name: Run financial and delivery regressions
+      - name: Run financial and operational regressions
         shell: bash
         run: |
           set -euo pipefail
-          for name in reference_workflows order_items branch_permissions branch_workspaces branch_retirement activity_audit internal_billing reviewed_orders batch_billing; do
-            psql -X -v ON_ERROR_STOP=1 -f "supabase/tests/$name.sql"
+          for test in supabase/tests/*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$test"
           done

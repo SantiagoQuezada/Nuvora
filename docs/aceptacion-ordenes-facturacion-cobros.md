@@ -35,9 +35,9 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | 75 | PASS | Demo aislada con anticipo, crédito, emisión, validación de importes, abonos, cobro múltiple y correcciones. El navegador no contactó Supabase. |
 | 73–74 | PASS | PostgreSQL verificó fecha, método, estado operativo, búsqueda sin tildes y paginación con conjuntos de 25 y 50 órdenes. |
 | 76–77 | PASS | Proyección de auditoría sin duplicados y regresión de retiros, entregas y códigos. |
-| 78 | NO EJECUTADA | Regresión integral de usuarios, servicios, clientes, gastos y sucursales en un entorno Supabase aislado. |
+| 78 | PASS | Los 16 archivos SQL pasaron sobre PostgreSQL 17 aislado con el esquema íntegro y los sustitutos de Auth y Storage del repositorio. |
 | 79 | PASS | Reconstrucción con PostgreSQL 17 y actualización de la copia restaurada. |
-| 80 | NO EJECUTADA | Una actualización conservó el recibo de un cobro anterior, su saldo y una sola entrada de auditoría. Falta ensayar la interrupción con la aplicación en funcionamiento. |
+| 80 | PASS | Brave perdió la página tras el commit real y recuperó el recibo al reabrir. PostgreSQL conservó un cobro, un recibo y un evento. La escritura anterior siguió bloqueada. |
 
 ## Pendientes de implementación
 
@@ -78,3 +78,10 @@ Los casos SQL se ejecutaron en PostgreSQL 17. El navegador usó un servidor simu
 | 71 | Ventas y Facturación con datos y formularios | Recorrer 320, 390, 768, 1024 y 1440 px. Comprobar el ancho de página y los formularios. | PASS. No hubo desplazamiento horizontal global ni recortes en el formulario verificado. |
 | 72 | Diálogo de nota de crédito y diálogo de pago | Navegar con Tab, comprobar nombre accesible, campo inválido y Escape durante y fuera de un cobro. | PASS. El foco vuelve a la acción de origen al cerrar la nota. Escape conserva abierto el pago en curso. Verificación con el árbol de accesibilidad. |
 | 75 | Orden de ejemplo de RD$2,000 y red de Supabase bloqueada | Rechazar un sobrepago, registrar RD$500 de anticipo, crear un borrador a crédito a siete días y emitirlo. | PASS. La revisión mostró RD$1,500 pendientes, la factura mostró el vencimiento y hubo cero solicitudes a Supabase. La tanda anterior verificó cobro múltiple y correcciones en la demo. |
+
+## Cierre de regresión y recuperación
+
+| Caso | Precondición y datos | Pasos y resultado esperado | Resultado real y evidencia |
+| --- | --- | --- | --- |
+| 78 | PostgreSQL 17 reconstruido con el bootstrap de CI, todas las migraciones y usuarios sintéticos | Ejecutar todos los archivos SQL. Crear y desactivar servicios, crear órdenes en dos sedes, editar y archivar un cliente, registrar y eliminar un gasto. Comprobar directorio, expediente, alta, acceso inicial, fotos, permisos y bajas de sucursal. | PASS. Pasaron 16 archivos SQL. `operational_regression.sql` conserva los importes de pedidos anteriores, los totales del cliente archivado y el ámbito de cada sede. Los fixtures de Auth y Storage cubren los contratos del repositorio. |
+| 80 | Brave conectado a los RPC reales del PostgreSQL aislado. Factura de RD$2,000 y abono de RD$500 | Interrumpir la página después de confirmar el commit y antes de devolver la respuesta HTTP. Volver a Ventas y verificar el resultado. Probar el RPC anterior sobre una segunda orden. | PASS. La operación recuperó su recibo, con saldo RD$1,500, un pago, un recibo y un evento confirmado. La escritura por RPC anterior se rechazó. |

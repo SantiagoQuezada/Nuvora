@@ -110,7 +110,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     deliveries:loaded.deliveries.filter(visibleInBranch).map(delivery=>({...delivery,branchName:showBranch(delivery)})),
   }
   const financialStatus=billingError?<p role="alert">No se pudo consultar el registro de facturación.</p>:<p role="status">Consultando facturación…</p>
-  const report=overview?.enabled?<BillingReport key={billingScope+':'+billingRevision} laundry={laundry} branch={branchId}/>:overview?<SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry}/>:financialStatus
+  const report=overview?.enabled?<BillingReport key={billingScope+':'+billingRevision} laundry={laundry} branch={branchId} branchName={scope.branches?.find(branch=>branch.id===branchId)?.name}/>:overview?<SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry}/>:financialStatus
   if (courier) return <main className="courier-workspace">
     <BranchControls shop={laundry.id} role={role} scope={scope}/>
     {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
@@ -132,7 +132,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
           <div><span>En operación</span><strong>{data.orders.filter(item => item.status === 'received' || item.status === 'washing').length}</strong></div>
           <div><span>Listos</span><strong>{data.orders.filter(item => item.status === 'ready').length}</strong></div>
           <div><span>Delivery en camino</span><strong>{data.deliveries.filter(item => item.status === 'in_transit').length}</strong></div>
-          <div><span>Cobros registrados</span><strong>{overview?.enabled?(overview.rows??[]).reduce((sum,row)=>sum+row.payments,0):overview?data.orders.filter(item => item.paid_at).length:'—'}</strong></div>
+          <div><span>Cobros registrados · Histórico</span><strong>{overview?.enabled?(overview.rows??[]).reduce((sum,row)=>sum+row.payments,0):overview?data.orders.filter(item => item.paid_at).length:'—'}</strong></div>
         </div></section>{manager && report}</div>}
         {tab === 'Órdenes' && <Orders key={branchId??'todas'} billingRevision={billingRevision}
           openInvoice={branchId&&overview?.enabled&&(manager||role==='cashier')?(order,invoice)=>{setInvoiceLink({order,invoice});setTab('Facturación')}:undefined}
