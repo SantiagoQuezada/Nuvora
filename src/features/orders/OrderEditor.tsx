@@ -13,8 +13,8 @@ export const categories=['Básico','Especializado','Hogar','Tratamientos','Extra
 const articles=['Ropa variada','Camisa','Camiseta','Pantalón','Saco','Vestido','Abrigo','Tenis','Zapatos','Colcha','Cubrecama','Edredón','Manta','Sábana','Toalla','Cortina','Alfombra']
 type DraftLine={position?:number;key:string; service:Service; quantity:string; article:string}
 
-export function OrderEditor({customers,services,currency,close,save,order}:{
-  order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>
+export function OrderEditor({customers,services,currency,close,save,order,discardDraftOnSave=false}:{
+  discardDraftOnSave?:boolean;order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>
 }){
   const {ask,confirmation}=useConfirmation()
   const dialog=useRef<HTMLDialogElement>(null)
@@ -54,7 +54,7 @@ export function OrderEditor({customers,services,currency,close,save,order}:{
       setMessage('Añade servicios y revisa sus cantidades. Usa decimales solo para kilos.');return
     }
     if(!date||!Number.isFinite(due.getTime())||(date!==originalDay&&due.getTime()<Date.now())){setMessage('Selecciona una fecha estimada válida.');return}
-    if(order&&!await ask({title:'Editar orden',message:'¿Guardar las correcciones con un total de '+money(total,currency)+'?',action:'Guardar cambios'}))return
+    if(order&&!await ask({title:'Editar orden',message:'¿Guardar las correcciones con un total de '+money(total,currency)+'?'+(discardDraftOnSave?' Se descartarán el borrador y sus descuentos.':''),action:'Guardar cambios'}))return
     setMessage('');setBusy(true)
     try{
       await save({customerId,due:due.toISOString(),priority:form.get('priority')==='urgent'?'urgent':'normal',

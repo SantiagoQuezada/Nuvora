@@ -1,4 +1,5 @@
 import {ArrowLeft,ArrowRight,ClipboardList,CreditCard,FileText,Receipt,Search,Settings2,Wallet} from 'lucide-react'
+import {financialLabels} from '../orders/orderFinance'
 import {money} from '../../lib/supabase'
 import type {BillingOrder} from './billingApi'
 
@@ -48,6 +49,6 @@ export function OrderBalance({order,currency}:{order:BillingOrder;currency:strin
   return <div className="billing-cell billing-amount" data-label="Total y saldo">
     <strong>{money(order.invoice_total??order.provisional,currency)}</strong>
     <span>Saldo {money(order.balance,currency)}</span>
-    <span className="billing-badge" data-tone={orderStates[state].tone}>{orderStates[state].label}</span>
+    <span className="billing-badge" data-tone={orderStates[state].tone}>{order.financial?financialLabels[order.financial.financial_status]:orderStates[state].label}</span>
   </div>
 }

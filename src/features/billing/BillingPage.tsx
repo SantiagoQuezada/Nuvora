@@ -6,6 +6,7 @@ import {DocumentDialog,InvoiceDocument,PaymentReceipt} from './BillingDocuments'
 import {CorrectionDialog,type CorrectionTarget} from './CorrectionDialog'
 import {PaymentModal} from './PaymentModal'
 import {DraftReview} from './DraftReview'
+import {CreateDraftDialog} from './InvoiceTerms'
 import {ServiceTaxSettings} from './ServiceTaxSettings'
 import {BillingPager,BillingSearch,BillingToolbar,OrderBalance,billingTabs} from './BillingList'
 import './billing.css'
@@ -32,7 +33,7 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
     api<boolean>('tax_access',{}).then(allowed=>{if(current)setCanSetTax(allowed===true)}).catch(()=>{if(current)setCanSetTax(false)})
     return ()=>{current=false}
   },[api,sales])
-  const [draft,setDraft]=useState<BillingOrder>()
+  const [draft,setDraft]=useState<BillingOrder>(),[newDraft,setNewDraft]=useState<BillingOrder>()
   useEffect(()=>{
     let current=true;setLoading(true);setError('');setList(empty)
     const timer=setTimeout(()=>{api<List[keyof List]>(tab,{search,page}).then(rows=>{if(current)setList({...empty,[tab]:rows})})
@@ -64,13 +65,13 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
       </div>}
       {!!count&&<ul className="billing-list" aria-label={activeTab.label}>
         {list.orders.map(o=><li key={o.id}>
-          <div className="billing-cell"><strong>{o.customer}</strong><span>{o.invoice_number?o.invoice_number+' · ':''}Orden {o.id.slice(0,8)}</span></div>
+          <div className="billing-cell"><strong>{o.customer}</strong><span>{o.invoice_number?o.invoice_number+' · ':''}Orden {o.financial?.order_number??o.id.slice(0,8)}</span></div>
           <OrderBalance order={o} currency={laundry.currency}/>
           <div className="bill-actions">
             {o.status==='draft'&&<button className="primary" disabled={busy} onClick={()=>setDraft(o)}>Revisar y emitir</button>}
             {o.balance>0&&<button className={o.status==='issued'?'primary':'secondary'} disabled={busy} onClick={()=>setOrder(o)}>{o.status==='issued'?'Cobrar':'Anticipo'}</button>}
             {o.invoice?<button className="secondary" disabled={busy} onClick={()=>viewInvoice(o.invoice!,o.id)}>Ver documento</button>
-              :<button disabled={busy} className="primary" onClick={()=>void act(async()=>{await api('draft',{order:o.id,revision:o.revision,condition:'cash'});setVersion(v=>v+1)})}>Crear borrador</button>}
+              :<button disabled={busy} className="primary" onClick={()=>setNewDraft(o)}>Crear borrador</button>}
             {canCorrect&&o.status==='issued'&&o.invoice&&<button className="secondary" disabled={busy} onClick={()=>{setNotice('');setCorrection({kind:'credit',invoice:o.invoice!,label:o.invoice_number??o.customer,currency:laundry.currency})}}>Nota de crédito</button>}
           </div>
         </li>)}
@@ -104,6 +105,12 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
     {invoice&&<DocumentDialog title="Factura" close={()=>setInvoice(undefined)}><InvoiceDocument invoice={invoice}/></DocumentDialog>}
     {taxSettings&&<ServiceTaxSettings api={api} close={()=>{setTaxSettings(false);setVersion(v=>v+1)}}/>}
     {correction&&<CorrectionDialog target={correction} api={api} close={()=>{setCorrection(undefined);setVersion(v=>v+1)}} done={message=>{setCorrection(undefined);setNotice(message);setVersion(v=>v+1);onMovement?.()}}/>}
-    {draft&&<DraftReview order={draft} currency={laundry.currency} api={api} canDiscount={canCorrect} close={()=>{setDraft(undefined);setVersion(v=>v+1)}} issued={()=>{setDraft(undefined);setNotice('Factura interna emitida.');setVersion(v=>v+1);onMovement?.()}}/>}
+    {newDraft&&<CreateDraftDialog api={api} order={newDraft} currency={laundry.currency} canOfferCredit={canCorrect}
+      close={()=>setNewDraft(undefined)} created={invoiceId=>{
+        setDraft({...newDraft,invoice:invoiceId,status:'draft'})
+        setNewDraft(undefined)
+        setVersion(v=>v+1)
+      }}/>}
+    {draft&&<DraftReview order={draft} currency={laundry.currency} api={api} canDiscount={canCorrect} close={()=>{setDraft(undefined);setVersion(v=>v+1)}} discarded={()=>{setDraft(undefined);setNotice('Borrador descartado.');setVersion(v=>v+1)}} issued={()=>{setDraft(undefined);setNotice('Factura interna emitida.');setVersion(v=>v+1);onMovement?.()}}/>}
   </section>
 }

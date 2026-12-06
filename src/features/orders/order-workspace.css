@@ -55,3 +55,8 @@
 .state-confirm.nuvora-confirm{width:min(320px,calc(100vw - 24px));text-align:center}.state-confirm.nuvora-confirm h2{display:grid;justify-items:center;gap:12px}.state-confirm h2 svg{width:42px;height:42px;padding:11px;border-radius:50%;background:#fff4c4;color:#da9200}.state-confirm.nuvora-confirm p{margin:5px 0;color:#697f9e;font-size:12px}.state-confirm p b{background:#e0ebff;color:#2958be;border-radius:6px;padding:2px 6px}.state-confirm>div{margin-top:18px}
 
 .order-editor .cancel-order{justify-self:stretch;border:1px solid #f3acae;background:#fff0f1;color:#a52235;padding:11px 16px;border-radius:12px;font-size:14px;font-weight:600}.order-editor .cancel-order:hover{background:#ffdde0}
+.order-financial-detail{display:grid;gap:7px;margin:12px 0;padding:12px;border:1px solid #94a3b861;border-radius:12px}
+.order-financial-detail h3{font-weight:750}
+.order-financial-detail dl{display:grid;gap:4px}
+.order-financial-detail dl div{display:flex;justify-content:space-between;gap:12px}
+.order-financial-detail dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}

@@ -49,8 +49,9 @@ export function InvoiceDocument({invoice}:{invoice:Invoice}){
       <div className="bill-doc-identification">
         <h2>{invoice.status==='draft'?'Borrador':'Factura interna'}{invoice.invoice_number&&' '+invoice.invoice_number}</h2>
         {invoice.issued_at&&<p>Emisión <strong>{date(invoice.issued_at)}</strong></p>}
+        {invoice.payment_condition&&<p>Condición <strong>{invoice.payment_condition==='credit'?'Crédito':'Contado'}</strong></p>}
         {invoice.due_at&&<p>Vencimiento <strong>{civilDate(invoice.due_at)}</strong></p>}
-        {invoice.order_id&&<p>Orden <strong>{invoice.order_id.slice(0,8)}</strong></p>}
+        {invoice.order_id&&<p>Orden <strong>{invoice.order_number??invoice.order_id.slice(0,8)}</strong></p>}
       </div>
     </header>
     {invoice.customer_name_snapshot&&<section className="bill-doc-customer">

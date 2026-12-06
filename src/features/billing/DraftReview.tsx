@@ -2,19 +2,23 @@ import {ClipboardCheck} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
 import {money} from '../../lib/supabase'
 import type {BillingApi,BillingOrder} from './billingApi'
+import {InvoiceTermsFields,invoiceBusinessDay,type InvoiceTerms} from './InvoiceTerms'
 
-type Quote={
+type Quote=InvoiceTerms&{
+  advances:number
   subtotal:number;discount:number;tax:number;total:number;review:string
   lines:{id:string;name:string;discount:number;tax:number;total:number}[]
   discounts:{line:string|null;kind:'fixed'|'percent';value:number}[]
 }
 
-export function DraftReview({order,currency,api,canDiscount,close,issued}:{
-  order:BillingOrder;currency:string;api:BillingApi;canDiscount:boolean;close:()=>void;issued:()=>void
+export function DraftReview({order,currency,api,canDiscount,close,issued,discarded}:{
+  order:BillingOrder;currency:string;api:BillingApi;canDiscount:boolean;close:()=>void;issued:()=>void;discarded:()=>void
 }){
   const dialog=useRef<HTMLDialogElement>(null)
   const sending=useRef(false)
   const [quote,setQuote]=useState<Quote>()
+  const [terms,setTerms]=useState<InvoiceTerms>()
+  const [confirmDiscard,setConfirmDiscard]=useState(false)
   const [line,setLine]=useState('')
   const [kind,setKind]=useState('fixed')
   const [value,setValue]=useState('')
@@ -42,7 +46,8 @@ export function DraftReview({order,currency,api,canDiscount,close,issued}:{
     try{
       const result=await api<Quote>(command,{order:order.id,invoice:order.invoice,...params})
       if(command==='issue')issued()
-      else setQuote(result)
+      else if(command==='draft_discard')discarded()
+      else {setQuote(result);setTerms(undefined)}
     }catch(e){
       const message=e instanceof Error?e.message:'No se pudo actualizar el borrador.'
       if(command==='issue'&&message.includes('Los importes cambiaron')){
@@ -59,7 +64,7 @@ export function DraftReview({order,currency,api,canDiscount,close,issued}:{
   return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="review-title"
     onCancel={e=>{e.preventDefault();if(!sending.current)close()}}>
     <header className="billing-dialog-title"><span className="billing-icon"><ClipboardCheck size={20}/></span><div><h2 id="review-title">Revisar factura interna</h2>
-    <p>{order.customer} · Orden {order.id.slice(0,8)}</p></div></header>
+    <p>{order.customer} · Orden {order.financial?.order_number??order.id.slice(0,8)}</p></div></header>
     {!quote&&!error&&<p role="status">Calculando importes…</p>}
     {quote&&<>
       <ul className="billing-quote-lines">{quote.lines.map(line=><li key={line.id}>
@@ -72,8 +77,21 @@ export function DraftReview({order,currency,api,canDiscount,close,issued}:{
         <div><dt>Impuestos</dt><dd>{cash(quote.tax)}</dd></div>
         <div className="bill-total"><dt>Total</dt><dd>{cash(quote.total)}</dd></div>
       </dl>
+      <dl className="billing-quote-totals">
+        <div><dt>Condición</dt><dd>{quote.condition==='credit'?'Crédito':'Contado'}</dd></div>
+        {quote.due&&<div><dt>Vencimiento</dt><dd>{quote.due}</dd></div>}
+        <div><dt>Anticipos</dt><dd>{cash(quote.advances)}</dd></div>
+        {quote.total>=quote.advances&&<div><dt>Saldo previsto</dt><dd>{cash(quote.total-quote.advances)}</dd></div>}
+      </dl>
+      {quote.total<quote.advances&&<p className="billing-message is-error" role="alert">El anticipo supera el total. Registra la devolución del excedente antes de emitir.</p>}
+      {canDiscount&&<fieldset className="bill-fields" disabled={busy||confirmDiscard}>
+        <legend>Condiciones comerciales</legend>
+        <InvoiceTermsFields terms={terms??{condition:quote.condition,due:quote.due}} change={setTerms} canOfferCredit/>
+        {terms&&<button type="button" className="secondary" disabled={terms.condition==='credit'&&(!terms.due||terms.due<invoiceBusinessDay())}
+          onClick={()=>void run('draft_update_terms',terms)}>Guardar condiciones</button>}
+      </fieldset>}
       <p className="billing-hint">Al confirmar, se asignará un número y quedarán fijos los importes de la factura.</p>
-      {canDiscount&&<fieldset className="bill-fields" disabled={busy}>
+      {canDiscount&&<fieldset className="bill-fields" disabled={busy||confirmDiscard}>
         <legend>Descuento autorizado</legend>
         <label>Aplicar a<select value={line} onChange={e=>{setLine(e.target.value);setValue('');setReason('')}}>
           <option value="">Factura completa</option>
@@ -90,10 +108,17 @@ export function DraftReview({order,currency,api,canDiscount,close,issued}:{
       </fieldset>}
     </>}
     {error&&<p role="alert" className="billing-message is-error">{error}</p>}
+    {confirmDiscard&&<p role="status" className="billing-message is-error">Se eliminarán los conceptos y descuentos de este borrador. Podrás preparar uno nuevo desde la orden.</p>}
     <footer>
       <button className="secondary" disabled={busy} onClick={close}>Cerrar</button>
       {error&&!quote&&<button className="secondary" disabled={busy} onClick={()=>void run('draft_review')}>Actualizar importes</button>}
-      <button className="primary" disabled={busy||!quote} onClick={()=>void run('issue',{review:quote?.review})}>{busy?'Procesando…':'Confirmar y emitir'}</button>
+      {quote&&quote.advances===0&&<button className="secondary" disabled={busy} onClick={()=>{
+        if(confirmDiscard)void run('draft_discard')
+        else setConfirmDiscard(true)
+      }}>{confirmDiscard?'Confirmar descarte':'Descartar borrador'}</button>}
+      {confirmDiscard&&<button className="secondary" disabled={busy} onClick={()=>setConfirmDiscard(false)}>Volver a revisión</button>}
+      <button className="primary" disabled={busy||!quote||!!terms||confirmDiscard||quote.total<quote.advances||(!canDiscount&&quote.condition==='credit')}
+        onClick={()=>void run('issue',{review:quote?.review})}>{busy?'Procesando…':'Confirmar y emitir'}</button>
     </footer>
   </dialog>
 }

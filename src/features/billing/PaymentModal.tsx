@@ -1,7 +1,7 @@
 import {CreditCard,Plus,X} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {money} from '../../lib/supabase'
-import type {BillingApi,BillingOrder,CollectionMethod,Receipt} from './billingApi'
+import {BillingError,type BillingApi,type BillingOrder,type CollectionMethod,type Receipt} from './billingApi'
 
 function cents(value:string){
   const normalized=value.trim().replace(',','.')
@@ -29,7 +29,7 @@ export function PaymentModal({order,currency,api,close,done}:{order:BillingOrder
   const valid=!stale&&lines.every(line=>cents(line.amount)>0&&(line.method!=='transfer'||line.reference.trim()))
     &&!over&&(!full||total===balance)
   const cash=(value:number)=>money(value/100,currency)
-  const document=order.invoice_number??'Orden '+order.id.slice(0,8)
+  const document=order.invoice_number??'Orden '+(order.financial?.order_number??order.id.slice(0,8))
   useEffect(()=>{dialog.current?.showModal()},[])
 
   function update(index:number,patch:Partial<CollectionMethod>){
@@ -43,13 +43,16 @@ export function PaymentModal({order,currency,api,close,done}:{order:BillingOrder
     setError('')
     try{
       const methods=lines.map(line=>({...line,amount:(cents(line.amount)/100).toFixed(2),reference:line.reference.trim()}))
-      const receipt=await api<Receipt>('collect',{order:order.id,invoice:order.status==='issued'?order.invoice:null,balance:order.balance,key:key.current,methods})
+      const receipt=await api<Receipt>('collect',{order:order.id,invoice:order.status==='issued'?order.invoice:null,balance:order.balance,expected_revision:order.revision,mode:full?'full':'partial',key:key.current,methods})
       done(receipt)
     }catch(e){
       const message=e instanceof Error?e.message:'No se pudo confirmar el pago.'
-      const changed=message.includes('saldo cambió')||message.includes('supera el saldo')||message.includes('no disponible para cobro')
+      const kind=e instanceof BillingError?e.kind:'unknown'
+      const changed=kind==='stale_order'||kind==='stale_balance'||kind==='conflict'
+      const uncertain=kind==='unknown'
+      if(!uncertain&&!changed)key.current=crypto.randomUUID()
       setStale(changed)
-      setRetry(!changed)
+      setRetry(uncertain)
       setError(changed?'El saldo o la orden cambió. Actualiza la lista antes de intentar cobrar nuevamente.':message)
     }finally{
       sending.current=false
@@ -83,9 +86,10 @@ export function PaymentModal({order,currency,api,close,done}:{order:BillingOrder
               onBlur={()=>setTouched(state=>({...state,['amount'+i]:true}))} onChange={e=>update(i,{amount:e.target.value})}/>
               {amountError&&<small className="billing-field-error" id={'amount-error-'+i}>Ingresa un monto mayor que cero, con hasta dos decimales.</small>}
             </label>
-            {line.method==='transfer'&&<label className="billing-transfer-reference">Referencia<input maxLength={60} value={line.reference} aria-required="true"
+            {line.method==='transfer'&&<label className="billing-transfer-reference">Referencia<input maxLength={60} value={line.reference} aria-required="true" placeholder="Referencia de la operación"
               aria-invalid={referenceError||undefined} aria-describedby={referenceError?'ref-error-'+i:undefined}
               onBlur={()=>setTouched(state=>({...state,['ref'+i]:true}))} onChange={e=>update(i,{reference:e.target.value})}/>
+              <small>Evita incluir números completos de tarjetas o cuentas.</small>
               {referenceError&&<small className="billing-field-error" id={'ref-error-'+i}>Escribe la referencia de la transferencia.</small>}
             </label>}
             {lines.length>1&&<button type="button" className="secondary" onClick={()=>{setTouched({});setLines(rows=>rows.filter((_,j)=>i!==j))}}>Quitar método {i+1}</button>}

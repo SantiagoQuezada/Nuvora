@@ -86,7 +86,7 @@ begin
  fresh:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
  listed:=public.internal_billing(shop,b,'orders','{}');
  if not exists(select from jsonb_array_elements(listed) x where x->>'id'=fresh::text) then raise exception 'Listado vacío'; end if;
- body:=jsonb_build_object('order',fresh,'balance',2000,'key',key,'methods','[{"method":"cash","amount":"125"}]'::jsonb);
+ body:=jsonb_build_object('order',fresh,'balance',2000,'expected_revision',0,'mode','partial','key',key,'methods','[{"method":"cash","amount":"125"}]'::jsonb);
  receipt:=public.internal_billing(shop,b,'collect',body);
  if public.internal_billing(shop,b,'collect',body) is distinct from receipt then raise exception 'Reintento RPC duplicado'; end if;
  res:=public.internal_billing(shop,b,'receipt',jsonb_build_object('payment',receipt->>'id'));

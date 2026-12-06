@@ -9,7 +9,7 @@ export function createDemoBilling():BillingApi{
   }
   const invoice:Invoice={
     id:'FAC-DEMO-01',invoice_number:null,status:'draft',customer_name_snapshot:order.customer,
-    issuer_snapshot:{name:demoLaundry.name,branch:'Sucursal de demostración'},currency:'DOP',
+    issuer_snapshot:{name:demoLaundry.name,branch:'Sucursal de demostración'},currency:'DOP',payment_condition:'cash',
     subtotal:2000,discount_total:0,tax_total:0,total:2000,issued_at:null,
     lines:[{id:'L-01',description_snapshot:'Lavado y secado',quantity:4,unit_snapshot:'kg',unit_price:500,total:2000}],
   }
@@ -54,8 +54,14 @@ export function createDemoBilling():BillingApi{
         order.status='draft'
         result=invoice.id
         break
+      case 'draft_discard':
+        if(order.received>0||order.status!=='draft')throw Error('Este borrador no se puede descartar.')
+        order.invoice=order.invoice_number=order.status=null
+        order.invoice_total=null
+        result=true
+        break
       case 'draft_review':
-        result={subtotal:2000,discount:0,tax:0,total:2000,review:invoice.id,discounts:[],
+        result={subtotal:2000,discount:0,tax:0,total:2000,review:invoice.id,condition:invoice.payment_condition??'cash',due:null,advances:order.received,discounts:[],
           lines:[{id:'L-01',name:'Lavado y secado',discount:0,tax:0,total:2000}]}
         break
       case 'issue':
