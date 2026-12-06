@@ -22,7 +22,7 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | 45–47 | PASS | Pruebas de cálculo, descuentos y revisión tributaria del registro existente. |
 | 48–50 | NO EJECUTADA | Matriz operativa completa y bloqueo de operaciones incompatibles. |
 | 51 | PASS | El directorio de historial conserva el cliente archivado y sus cobros. |
-| 52–58 | NO EJECUTADA | Hay pruebas de sucursales, facturación y cajero, pero falta terminar la matriz de permisos para todas las operaciones nuevas. |
+| 52–58 | PASS | Con rol autenticado, se verificaron el aislamiento por empresa y sucursal, usuarios inactivos o revocados, restricciones por rol y compatibilidad del cobro antiguo solo donde sigue habilitado. Evidencia en `branch_permissions.sql`. |
 | 59 | PASS | Copia restaurada, importación repetida, importes conciliados e historial protegido. |
 | 60, 64–66 | NO EJECUTADA | Fechas distintas, historia multisucursal, cambio rápido de ámbito y actualización en cada módulo. |
 | 61–63 | PASS | Emisión con anticipo, eventos separados y agregación sin duplicar cobros por método o destino. |
