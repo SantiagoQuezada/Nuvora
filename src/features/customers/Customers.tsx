@@ -39,8 +39,14 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
      .eq('laundry_id',laundry.id).eq('customer_id',c.id)
    const rows=await result((branchId?query.eq('branch_id',branchId):query).order('created_at',{ascending:false}).order('id')
      .order('scheduled_at',{referencedTable:'deliveries'}).range(page*20,page*20+20).returns<HistoryRow[]>())
+   const amounts=new Map<string,NonNullable<Visit['billing']>>()
+   if(rows?.length){
+     const {data,error}=await client().rpc('order_billing_summaries',{shop:laundry.id,customer:c.id,orders:rows.map(row=>row.id)})
+     if(error&&error.code!=='PGRST202')throw Error('No se pudo cargar el estado de cobro.')
+     for(const row of (data??[]) as (NonNullable<Visit['billing']>&{order_id:string})[])amounts.set(row.order_id,row)
+   }
    return (rows??[]).map(r=>({
-     id:r.id,branchName:branches?.find(b=>b.id===r.branch_id)?.name,date:r.created_at,quantity:r.quantity,total:r.total,status:statuses[r.status]??r.status,
+     id:r.id,billing:amounts.get(r.id),branchName:branches?.find(b=>b.id===r.branch_id)?.name,date:r.created_at,quantity:r.quantity,total:r.total,status:statuses[r.status]??r.status,
      service:r.service_name??r.services?.name??'Servicio',unitPrice:r.unit_price,paidAt:r.paid_at,paymentMethod:r.payment_method,dueAt:r.due_at,
      notes:r.notes,priority:r.priority,items:r.order_items.sort((a,b)=>a.position-b.position).map(item=>({name:item.service_name,article:item.article,unit:item.unit,quantity:item.quantity,unitPrice:item.unit_price})),
      movements:r.deliveries.map(d=>({id:d.id,direction:d.direction,status:d.status,scheduledAt:d.scheduled_at,

@@ -11,6 +11,7 @@ export type DeliveryMovement = {
   completedAt: string | null; completedBy: string | null; address: string
 }
 export type Visit = {
+  billing?:{received:number;balance:number|null;invoice_number:string|null;issued:boolean}
   branchName?:string
   id: string; date: string; service: string; quantity: number; status: string; total: number
   items?: {name:string;article:string|null;quantity:number;unit:string;unitPrice:number}[]; notes?:string|null; priority?:string; unitPrice: number; paymentMethod: string | null; paidAt: string | null

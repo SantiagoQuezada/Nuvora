@@ -16,8 +16,11 @@ export function OrderHistoryCard({ visit, currency }: { visit: Visit; currency: 
     <dl className="mt-2 grid gap-2 sm:grid-cols-2">
       <div><dt>Pedido registrado</dt><dd>{dateTime(visit.date)}</dd></div>
       <div><dt>Fecha prevista</dt><dd>{dateTime(visit.dueAt)}</dd></div>
+      {visit.billing?<><div><dt>Cobros netos</dt><dd>{money(visit.billing.received,currency)}</dd></div>
+      <div><dt>{visit.billing.issued?'Saldo de la factura':'Saldo de la orden'}</dt><dd>{visit.billing.balance==null?'—':money(visit.billing.balance,currency)}</dd></div>
+      {visit.billing.invoice_number&&<div><dt>Factura interna</dt><dd>{visit.billing.invoice_number}</dd></div>}</>:<>
       <div><dt>Medio de pago</dt><dd>{visit.paidAt ? paymentNames[visit.paymentMethod ?? ''] ?? 'Sin registro' : 'Pendiente de pago'}</dd></div>
-      <div><dt>Fecha de pago</dt><dd>{dateTime(visit.paidAt)}</dd></div>
+      <div><dt>Fecha de pago</dt><dd>{dateTime(visit.paidAt)}</dd></div></>}
     </dl>
     <h4 className="mt-3 font-semibold">Artículos y servicios</h4>
     <ul className="receipt-lines">

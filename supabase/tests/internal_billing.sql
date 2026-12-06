@@ -102,5 +102,6 @@ begin
  if (public.billing_overview(shop,null)->'rows'->0->>'received')::numeric is distinct from 5125::numeric then raise exception 'Se duplicaron cobros'; end if;
  if (public.billing_overview(shop,null)->'rows'->0->>'refunded')::numeric is distinct from 200::numeric then raise exception 'Devolución no incluida'; end if;
  if (select spent from public.customer_billing_totals(shop,null,array[customer])) is distinct from 3425::numeric then raise exception 'Importe por cliente incorrecto'; end if;
+ if not exists(select from public.order_billing_summaries(shop,customer,array[ord]) where received=1300 and balance=0 and issued) then raise exception 'Resumen histórico incorrecto'; end if;
 end $$;
 rollback;
