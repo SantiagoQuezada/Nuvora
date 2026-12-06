@@ -8,7 +8,7 @@ const labels:Record<string,string>={
   delivery_scheduled:'Programó un retiro o entrega',delivery_updated:'Actualizó un retiro o entrega',
   delivery_completed:'Completó un retiro o entrega',expense_created:'Registró un gasto',expense_removed:'Eliminó un gasto',
   branch_created:'Creó una sucursal',branch_edited:'Editó una sucursal',branch_enabled:'Activó una sucursal',
-  branch_disabled:'Desactivó una sucursal',staff_created:'Alta de usuario',staff_edited:'Edición de usuario',
+  branch_disabled:'Archivó una sucursal',branch_deleted:'Eliminó una sucursal',staff_created:'Alta de usuario',staff_edited:'Edición de usuario',
   staff_enabled:'Activación de usuario',staff_disabled:'Desactivación de usuario',access_granted:'Acceso concedido',
   access_removed:'Acceso retirado',recovery_requested:'Recuperación solicitada',initial_password_changed:'Cambio de contraseña inicial',
 }

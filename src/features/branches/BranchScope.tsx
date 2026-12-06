@@ -4,6 +4,7 @@ import {ManagementSelect} from '../../components/ManagementForm'
 import {client,result} from '../../lib/supabase'
 import type {Role} from '../../lib/models'
 import {BranchEditor} from './BranchEditor'
+import {BranchRetirement} from './BranchRetirement'
 
 type Branch={id:string;name:string;active:boolean;is_main:boolean}
 export function useBranches(shop:string,role:Role){
@@ -27,7 +28,7 @@ export function useBranches(shop:string,role:Role){
   return {branches,available,branchId,consolidated,multiple:multiple||available.length>1,canWrite,setChosen,load,error}
 }
 
-export function BranchControls({shop,role,scope}:{shop:string;role:Role;scope:ReturnType<typeof useBranches>}){
+export function BranchControls({shop,role,scope,manageRetirement=false}:{shop:string;role:Role;scope:ReturnType<typeof useBranches>;manageRetirement?:boolean}){
   const [adding,setAdding]=useState(false)
   const [opening,setOpening]=useState(false)
   const [people,setPeople]=useState<{id:string;name:string}[]>([])
@@ -54,8 +55,18 @@ export function BranchControls({shop,role,scope}:{shop:string;role:Role;scope:Re
       <div className="branch-actions">
       {scope.available.length>1&&<ManagementSelect aria-label="Sucursal" value={scope.branchId??''} onChange={e=>scope.setChosen(e.target.value)}>
         {role==='owner'&&<option value="">Todas las sucursales</option>}
-        {scope.available.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{!branch.active&&' · Inactiva'}</option>)}
+        {scope.available.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{!branch.active&&' · Archivada'}</option>)}
       </ManagementSelect>}
+      {manageRetirement&&showAdd&&selected&&!selected.is_main&&<BranchRetirement key={selected.id} shop={shop} branch={selected} onChanged={async(message,action)=>{
+        setFailure('')
+        setNotice(message)
+        try{
+          await scope.load()
+          if(action!=='restore')scope.setChosen('')
+        }catch{
+          setFailure('Actualiza la página para ver el nuevo estado de la sucursal.')
+        }
+      }}/>}
       {showAdd&&<button className="secondary branch-add" disabled={opening} onClick={()=>void start()}><Plus size={16}/> {opening?'Cargando…':'Agregar sucursal'}</button>}
       </div>
     </section>}

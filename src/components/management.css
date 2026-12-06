@@ -132,3 +132,7 @@ dialog.management-dialog { width: min(35rem, calc(100vw - 24px)); }
   .management-fields { grid-template-columns: minmax(0, 1fr); }
   .management-dialog .management-heading, .management-dialog .management-form { padding-inline: 16px; }
 }
+.branch-actions .branch-remove{display:inline-flex;gap:7px;align-items:center;color:#a72539;border-color:#efb8c2;background:#fff2f3}
+.branch-actions .branch-remove:hover{background:#ffe5e8}
+[data-theme=dark] .branch-actions .branch-remove{color:#ffbec8;border-color:#884657;background:#402535}
+.branch-actions .branch-retirement-error{flex-basis:100%;margin:0}
