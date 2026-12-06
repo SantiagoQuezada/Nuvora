@@ -101,5 +101,6 @@ begin
  if (public.billing_overview(shop,null)->>'enabled')::boolean is distinct from true then raise exception 'Registro no habilitado'; end if;
  if (public.billing_overview(shop,null)->'rows'->0->>'received')::numeric is distinct from 5125::numeric then raise exception 'Se duplicaron cobros'; end if;
  if (public.billing_overview(shop,null)->'rows'->0->>'refunded')::numeric is distinct from 200::numeric then raise exception 'Devolución no incluida'; end if;
+ if (select spent from public.customer_billing_totals(shop,null,array[customer])) is distinct from 3425::numeric then raise exception 'Importe por cliente incorrecto'; end if;
 end $$;
 rollback;

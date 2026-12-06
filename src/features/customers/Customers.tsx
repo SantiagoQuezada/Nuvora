@@ -22,7 +22,13 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
    const all:Customer[]=[]
    for(let start=0;;start+=250){
      const batch:RecordRow[]=await result(client().rpc(branchId?'branch_client_directory':'client_directory',{p_shop:laundry.id,...(branchId?{p_branch:branchId}:{})}).order('id').range(start,start+249))
-     all.push(...batch.map(r=>({...r,phone:r.phone??'',email:r.email??'',address:r.address??'',district:r.district??'',document_no:r.document_no??'',createdAt:r.created_at?.slice(0,10)??'Sin registro',totalOrders:Number(r.orders_count),totalSpent:Number(r.spent),lastOrder:r.last_order})))
+     const totals=new Map<string,number>()
+     if(batch.length){
+       const {data,error}=await client().rpc('customer_billing_totals',{shop:laundry.id,branch:branchId??null,customers:batch.map(row=>row.id)})
+       if(error&&error.code!=='PGRST202')throw Error('No se pudieron consultar los cobros de los clientes.')
+       for(const row of (data??[]) as {customer_id:string;spent:number}[])totals.set(row.customer_id,Number(row.spent))
+     }
+     all.push(...batch.map(r=>({...r,phone:r.phone??'',email:r.email??'',address:r.address??'',district:r.district??'',document_no:r.document_no??'',createdAt:r.created_at?.slice(0,10)??'Sin registro',totalOrders:Number(r.orders_count),totalSpent:totals.get(r.id)??Number(r.spent),lastOrder:r.last_order})))
      if(batch.length<250)break
    }
    setRows(all.sort((a,b)=>a.name.localeCompare(b.name,'es')));setStatus('')
