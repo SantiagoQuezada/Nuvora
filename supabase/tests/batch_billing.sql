@@ -98,6 +98,14 @@ begin
   perform public.internal_billing(shop,branch,'credit_line',jsonb_build_object(
     'invoice',third_invoice,'line',line_key,'amount','500','reason','Compensación autorizada','key',credit_key));
   select id into line_key from public.payment_items where payment_id=payment_key and position=1;
+  begin
+    perform public.internal_billing(shop,branch,'refund_item',jsonb_build_object(
+      'payment',payment_key,'line',line_key,'amount','200','reason','Validar la referencia',
+      'reference','CVV: 000','key',gen_random_uuid()));
+    raise exception 'La devolución aceptó una referencia sensible';
+  exception when raise_exception then
+    if sqlerrm<>'Usa el identificador de operación sin datos bancarios ni credenciales' then raise; end if;
+  end;
   perform public.internal_billing(shop,branch,'refund_item',jsonb_build_object(
     'payment',payment_key,'line',line_key,'amount','200','reason','Devolución registrada','reference','REF-PRUEBA','key',refund_key));
   if (public.internal_billing(shop,branch,'funds','{}')->0->>'available')::numeric is distinct from 300::numeric then

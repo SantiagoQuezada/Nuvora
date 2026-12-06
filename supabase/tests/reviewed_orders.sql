@@ -5,6 +5,8 @@ declare
   shop uuid; branch uuid; first_client uuid; second_client uuid; first_service uuid; second_service uuid;
   ord uuid; another uuid; cancelled_order uuid; draft uuid; old_draft uuid; credit_line uuid;
   review jsonb; intent jsonb; receipt jsonb; reprint jsonb; financial jsonb;
+  sample_order uuid; sample_invoice uuid; original_invoice jsonb; method_case jsonb;
+  bad_amount text; balance_before numeric:=2000; installment numeric;
   due date:=(now() at time zone 'America/Santo_Domingo')::date+30;
   promised timestamptz:=now()+interval '2 days';
 begin
@@ -14,6 +16,8 @@ begin
   shop:=public.create_laundry('Verificación de órdenes','DOP');
   select id into branch from public.branches where laundry_id=shop and is_main;
   insert into nuvora_private.billing_enabled values(shop);
+  insert into public.store_settings(laundry_id,legal_name,invoice_logo) values
+    (shop,'Razón inicial','data:image/jpeg;base64,/9j/AAAAAAAAAAAA');
   insert into public.memberships(laundry_id,user_id,role) values(shop,cashier,'cashier'),(shop,operator_id,'operator');
   insert into public.customers(laundry_id,name) values(shop,'Cliente inicial') returning id into first_client;
   insert into public.customers(laundry_id,name) values(shop,'Cliente corregido') returning id into second_client;
@@ -154,6 +158,69 @@ begin
   if exists(select from public.payments where order_id=cancelled_order)
     or exists(select from public.invoices where order_id=cancelled_order and status='issued') then
     raise exception 'Quedó un movimiento en la orden cancelada';
+  end if;
+
+  sample_order:=public.create_branch_order(shop,branch,first_client,promised,'normal','',
+    jsonb_build_array(jsonb_build_object('service_id',first_service,'quantity',1)));
+  sample_invoice:=(public.internal_billing(shop,branch,'draft',jsonb_build_object('order',sample_order,'revision',0,'condition','cash'))#>>'{}')::uuid;
+  review:=public.internal_billing(shop,branch,'draft_review',jsonb_build_object('order',sample_order,'invoice',sample_invoice));
+  perform public.internal_billing(shop,branch,'issue',jsonb_build_object('order',sample_order,'invoice',sample_invoice,'review',review->>'review'));
+  original_invoice:=public.internal_billing(shop,branch,'invoice',jsonb_build_object('order',sample_order,'invoice',sample_invoice));
+  update public.customers set name='Cliente renombrado' where id=first_client;
+  update public.services set name='Servicio renombrado',price=2100 where id=first_service;
+  update public.store_settings set legal_name='Nueva razón',invoice_logo='data:image/jpeg;base64,/9j/BBBBBBBBBBBB' where laundry_id=shop;
+  perform public.internal_billing(shop,branch,'tax_save',jsonb_build_object('service',first_service,
+    'classification','taxable','code','PRUEBA','name','Tasa de prueba','rate','18','included',false));
+  if public.internal_billing(shop,branch,'invoice',jsonb_build_object('order',sample_order,'invoice',sample_invoice)) is distinct from original_invoice then
+    raise exception 'Los datos nuevos modificaron la factura emitida';
+  end if;
+
+  intent:=jsonb_build_object('order',sample_order,'invoice',sample_invoice,'balance',2000,'expected_revision',0,'mode','partial');
+  foreach bad_amount in array array['2000.01','0','-1','NaN','Infinity','1.001','999999999999999999999.99'] loop
+    begin
+      perform public.internal_billing(shop,branch,'collect',intent||jsonb_build_object('key',gen_random_uuid(),
+        'methods',jsonb_build_array(jsonb_build_object('method','cash','amount',bad_amount))));
+      raise exception 'Se aceptó el importe inválido %',bad_amount;
+    exception when raise_exception then
+      if sqlerrm not in ('Importe inválido','El importe supera el saldo') then raise; end if;
+    end;
+  end loop;
+  foreach method_case in array array['null'::jsonb,'[]'::jsonb] loop
+    begin
+      perform public.internal_billing(shop,branch,'collect',intent||jsonb_build_object('key',gen_random_uuid(),'methods',method_case));
+      raise exception 'Se aceptó un pago sin métodos';
+    exception when raise_exception then if sqlerrm<>'Selecciona los métodos de pago' then raise; end if; end;
+  end loop;
+  foreach method_case in array array[
+    '[{"method":"otro","amount":"1"}]'::jsonb,
+    '[{"method":"card","amount":"1"}]'::jsonb,
+    '[{"method":"transfer","amount":"1","reference":" "}]'::jsonb,
+    '[{"method":"transfer","amount":"1","reference":"0000 0000 0000 0000"}]'::jsonb,
+    '[{"method":"transfer","amount":"1","reference":"Banco, CVV: 000"}]'::jsonb,
+    '[{"method":"transfer","amount":"1","reference":"Ref: cuenta=00000000"}]'::jsonb
+  ] loop
+    begin
+      perform public.internal_billing(shop,branch,'collect',intent||jsonb_build_object('key',gen_random_uuid(),'methods',method_case));
+      raise exception 'Se aceptó un método o referencia inválidos';
+    exception when raise_exception then
+      if sqlerrm not in ('Método de pago no disponible','Referencia inválida',
+        'Usa una referencia de operación sin números completos de cuentas o tarjetas',
+        'Usa el identificador de operación sin datos bancarios ni credenciales') then raise; end if;
+    end;
+  end loop;
+  if exists(select from public.payments where order_id=sample_order) then raise exception 'Un rechazo dejó dinero registrado'; end if;
+  foreach installment in array array[500,800,700]::numeric[] loop
+    receipt:=public.internal_billing(shop,branch,'collect',intent||jsonb_build_object('balance',balance_before,'key',gen_random_uuid(),
+      'methods',jsonb_build_array(jsonb_build_object('method','transfer','amount',installment,'reference','PRUEBA-1234'))));
+    balance_before:=balance_before-installment;
+    if (receipt->>'balance_after')::numeric is distinct from balance_before
+      or receipt->'methods'->0->>'reference_suffix' is distinct from '1234'
+      or receipt::text like '%PRUEBA-1234%' then raise exception 'Saldo o referencia del recibo incorrectos'; end if;
+  end loop;
+  if (select count(*) from public.payments where order_id=sample_order)<>3
+    or (select count(*) from public.payment_receipts r join public.payments p on p.id=r.payment_id where p.order_id=sample_order)<>3
+    or (select balance from nuvora_private.receivable_balances where id=sample_invoice) is distinct from 0::numeric then
+    raise exception 'Los tres abonos no liquidaron exactamente la factura';
   end if;
 end $$;
 rollback;
