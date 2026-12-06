@@ -1,3 +1,4 @@
+import {ClipboardCheck} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
 import {money} from '../../lib/supabase'
 import type {BillingApi,BillingOrder} from './billingApi'
@@ -21,7 +22,7 @@ export function DraftReview({order,currency,api,canDiscount,close,issued}:{
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const amount=value.trim().replace(',','.')
-  const valid=/^\d{1,12}(\.\d{1,2})?$/.test(amount)&&Number(amount)>0&&reason.trim().length>=3
+  const valid=/^\d{1,12}(\.\d{1,2})?$/.test(amount)&&Number(amount)>0&&(kind!=='percent'||Number(amount)<=100)&&reason.trim().length>=3
   const cash=(value:number)=>money(value,currency)
 
   useEffect(()=>{dialog.current?.showModal()},[])
@@ -55,19 +56,25 @@ export function DraftReview({order,currency,api,canDiscount,close,issued}:{
     }
   }
 
-  return <dialog ref={dialog} className="order-editor bill-dialog" aria-labelledby="review-title"
+  return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="review-title"
     onCancel={e=>{e.preventDefault();if(!sending.current)close()}}>
-    <h2 id="review-title">Revisar factura interna</h2>
-    <p>{order.customer}</p>
+    <header className="billing-dialog-title"><span className="billing-icon"><ClipboardCheck size={20}/></span><div><h2 id="review-title">Revisar factura interna</h2>
+    <p>{order.customer} · Orden {order.id.slice(0,8)}</p></div></header>
     {!quote&&!error&&<p role="status">Calculando importes…</p>}
     {quote&&<>
-      <ul>{quote.lines.map(l=><li key={l.id}><strong>{l.name} · {cash(l.total)}</strong>
-        <p>Descuento {cash(l.discount)} · Impuesto {cash(l.tax)}</p>
+      <ul className="billing-quote-lines">{quote.lines.map(line=><li key={line.id}>
+        <div><strong>{line.name}</strong><span>Descuento {cash(line.discount)} · Impuesto {cash(line.tax)}</span></div>
+        <b>{cash(line.total)}</b>
       </li>)}</ul>
-      <p>Subtotal {cash(quote.subtotal)} · Descuentos {cash(quote.discount)} · Impuestos {cash(quote.tax)}</p>
-      <p>Al confirmar, se asignará un número y quedarán fijos los importes de la factura.</p><p className="bill-total">Total <strong>{cash(quote.total)}</strong></p>
+      <dl className="billing-quote-totals">
+        <div><dt>Subtotal</dt><dd>{cash(quote.subtotal)}</dd></div>
+        <div><dt>Descuentos</dt><dd>{cash(quote.discount)}</dd></div>
+        <div><dt>Impuestos</dt><dd>{cash(quote.tax)}</dd></div>
+        <div className="bill-total"><dt>Total</dt><dd>{cash(quote.total)}</dd></div>
+      </dl>
+      <p className="billing-hint">Al confirmar, se asignará un número y quedarán fijos los importes de la factura.</p>
       {canDiscount&&<fieldset className="bill-fields" disabled={busy}>
-        <legend>Descuento</legend>
+        <legend>Descuento autorizado</legend>
         <label>Aplicar a<select value={line} onChange={e=>{setLine(e.target.value);setValue('');setReason('')}}>
           <option value="">Factura completa</option>
           {quote.lines.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
@@ -75,13 +82,14 @@ export function DraftReview({order,currency,api,canDiscount,close,issued}:{
         <label>Tipo<select value={kind} onChange={e=>setKind(e.target.value)}><option value="fixed">Monto fijo</option><option value="percent">Porcentaje</option></select></label>
         <label>Valor<input inputMode="decimal" maxLength={15} value={value} onChange={e=>setValue(e.target.value)}/></label>
         <label>Motivo<input maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+        {kind==='percent'&&Number(amount)>100&&<p className="billing-field-error" role="alert">El porcentaje máximo es 100 %.</p>}
         <div className="bill-actions">
           <button className="secondary" disabled={!valid} onClick={()=>void run('draft_discount',{line:line||null,kind,value:amount,reason})}>Guardar descuento</button>
           {quote.discounts.some(d=>d.line===(line||null))&&<button className="secondary" onClick={()=>void run('draft_discount',{line:line||null,kind:'remove'})}>Quitar descuento</button>}
         </div>
       </fieldset>}
     </>}
-    {error&&<p role="alert" className="error">{error}</p>}
+    {error&&<p role="alert" className="billing-message is-error">{error}</p>}
     <footer>
       <button className="secondary" disabled={busy} onClick={close}>Cerrar</button>
       {error&&!quote&&<button className="secondary" disabled={busy} onClick={()=>void run('draft_review')}>Actualizar importes</button>}

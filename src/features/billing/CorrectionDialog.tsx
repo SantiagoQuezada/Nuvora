@@ -1,3 +1,4 @@
+import {RotateCcw} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {money} from '../../lib/supabase'
 import type {BillingApi} from './billingApi'
@@ -76,10 +77,10 @@ export function CorrectionDialog({target,api,close,done}:{
     }
   }
 
-  return <dialog ref={dialog} className="order-editor bill-dialog" aria-labelledby="correction-title"
+  return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="correction-title"
     onCancel={e=>{e.preventDefault();if(!pending.current)close()}}>
-    <h2 id="correction-title">{target.kind==='credit'?'Nota de crédito':'Corregir cobro'}</h2>
-    <p>{target.label}</p>
+    <header className="billing-dialog-title"><span className="billing-icon"><RotateCcw size={20}/></span><div><h2 id="correction-title">{target.kind==='credit'?'Nota de crédito':'Corregir cobro'}</h2>
+    <p>{target.label}</p></div></header>
     {!options&&!error&&<p role="status">Consultando importes disponibles…</p>}
     {options&&!options.choices.length&&!options.canVoid&&<p>Este documento no tiene movimientos disponibles para corregir.</p>}
     <form onSubmit={submit}>
@@ -92,13 +93,15 @@ export function CorrectionDialog({target,api,close,done}:{
           <label>{target.kind==='credit'?'Concepto de la factura':'Método original'}<select value={line} onChange={e=>{setLine(e.target.value);setAmount('')}}>
             {options.choices.map(item=><option key={item.id} value={item.id}>{item.name} · {money(item.available,target.currency)}</option>)}
           </select></label>
+          {choice&&<p className="bill-total">Importe disponible <strong>{money(choice.available,target.currency)}</strong></p>}
           <label>Importe<input required inputMode="decimal" maxLength={15} value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+          {amount&&Number(value)>(choice?.available??0)&&<p className="billing-field-error" role="alert">El importe supera el saldo disponible.</p>}
         </>}
         <label>Motivo<textarea required minLength={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
         {operation==='refund_item'&&<label>Referencia de la devolución<input required maxLength={60} value={reference} onChange={e=>setReference(e.target.value)}/></label>}
       </fieldset>}
       {review&&<p role="status">Confirma {labels[operation].toLowerCase()}{usesAmount&&' por '+money(Number(value),target.currency)}.</p>}
-      {error&&<p className="error" role="alert">{error}</p>}
+      {error&&<p className="billing-message is-error" role="alert">{error}</p>}
       <footer>
         <button type="button" disabled={busy} className="secondary" onClick={close}>{error&&review?'Cerrar y actualizar':'Cerrar'}</button>
         {review&&!request.current&&<button type="button" className="secondary" onClick={()=>setReview(false)}>Editar</button>}

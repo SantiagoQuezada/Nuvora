@@ -1,3 +1,4 @@
+import {Settings2} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import type {BillingApi} from './billingApi'
 
@@ -54,10 +55,10 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
     finally{saving.current=false;setPending(false)}
   }
 
-  return <dialog ref={dialog} className="order-editor bill-dialog" aria-labelledby="tax-title"
+  return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="tax-title"
     onCancel={e=>{e.preventDefault();if(!saving.current)close()}}>
-    <h2 id="tax-title">Impuestos por servicio</h2>
-    <p>La configuración se aplica a los borradores de todas las sucursales de la lavandería.</p>
+    <header className="billing-dialog-title"><span className="billing-icon"><Settings2 size={20}/></span><div><h2 id="tax-title">Impuestos por servicio</h2>
+    <p>La configuración se aplica a los borradores de todas las sucursales de la lavandería.</p></div></header>
     {!services&&!error&&<p role="status">Consultando servicios…</p>}
     {services?.length===0&&<p>Agrega un servicio para configurar su impuesto.</p>}
     <form onSubmit={save}>
@@ -78,8 +79,8 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
           </select></label>
         </>}
       </fieldset>}
-      {error&&<p className="error" role="alert">{error}</p>}
-      {saved&&<p role="status">Configuración guardada.</p>}
+      {error&&<p className="billing-message is-error" role="alert">{error}</p>}
+      {saved&&<p className="billing-message is-success" role="status">Configuración guardada.</p>}
       <footer><button type="button" disabled={pending} className="secondary" onClick={close}>Cerrar</button>
         <button className="primary" disabled={!valid||pending}>{pending?'Guardando…':'Guardar impuesto'}</button></footer>
     </form>

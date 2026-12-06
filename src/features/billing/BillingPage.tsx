@@ -7,9 +7,10 @@ import {CorrectionDialog,type CorrectionTarget} from './CorrectionDialog'
 import {PaymentModal} from './PaymentModal'
 import {DraftReview} from './DraftReview'
 import {ServiceTaxSettings} from './ServiceTaxSettings'
+import {BillingPager,BillingSearch,BillingToolbar,OrderBalance,billingTabs} from './BillingList'
 import './billing.css'
 
-type History={id:string;payment_number:string;customer:string;amount:number;currency:string;status:string;source?:string;paid_at:string;methods:number}
+type History={id:string;payment_number:string;customer:string;amount:number;currency:string;status:string;paid_at:string;methods:number}
 type Debt={id:string;order_id:string;invoice_number:string;customer_name_snapshot:string;balance:number;currency:string;due_at:string|null;overdue_days:number}
 type List={orders:BillingOrder[];history:History[];receivables:Debt[]}
 const empty:List={orders:[],history:[],receivables:[]}
@@ -40,24 +41,66 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride}:
   },[api,tab,search,page,version])
   async function act(task:()=>Promise<void>){if(busy)return;setBusy(true);setError('');try{await task()}catch(e){setError(e instanceof Error?e.message:'No se pudo completar la operación.')}finally{setBusy(false)}}
   function viewInvoice(id:string,order:string){void act(async()=>setInvoice(await api<Invoice>('invoice',{invoice:id,order})))}
-  return <section className="panel bill-page"><h2>{sales?'Ventas y cobros':'Facturación interna'}</h2>
-    {canSetTax&&!sales&&<button className="secondary" onClick={()=>setTaxSettings(true)}>Impuestos por servicio</button>}
-    <nav aria-label="Consultas de facturación">{(['orders','history','receivables'] as const).map((key,i)=><button className={tab===key?'primary':'secondary'} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0)}}>{['Órdenes y facturas','Historial de cobros','Cuentas por cobrar'][i]}</button>)}</nav>
-    <label>Buscar<input type="search" value={search} placeholder="Cliente o número de documento" onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
-    {error&&<p role="alert" className="error">{error} <button onClick={()=>setVersion(v=>v+1)}>Actualizar</button></p>}
-    {notice&&<p role="status">{notice}</p>}
-    {loading?<p role="status">Cargando…</p>:!error&&!list[tab].length?<p>Sin resultados.</p>:null}
-    <ul>{list.orders.map(o=><li key={o.id}><div><strong>{o.customer}</strong><p>{o.invoice_number??(o.invoice?'Borrador':'Sin factura')} · Orden {o.id.slice(0,8)}</p></div>
-      <div><b>{money(o.invoice_total??o.provisional,laundry.currency)}</b><p>Saldo {money(o.balance,laundry.currency)}</p></div><div className="bill-actions">
-      {o.invoice?<button className="secondary" onClick={()=>viewInvoice(o.invoice!,o.id)}>Ver documento</button>:<button disabled={busy} className="secondary" onClick={()=>void act(async()=>{await api('draft',{order:o.id,revision:o.revision,condition:'cash'});setVersion(v=>v+1)})}>Crear borrador</button>}
-      {o.status==='draft'&&<button className="primary" onClick={()=>setDraft(o)}>Revisar y emitir</button>}
-      {canCorrect&&o.status==='issued'&&o.invoice&&<button className="secondary" onClick={()=>{setNotice('');setCorrection({kind:'credit',invoice:o.invoice!,label:o.invoice_number??o.customer,currency:laundry.currency})}}>Nota de crédito</button>}
-      {o.balance>0&&<button className="primary" onClick={()=>setOrder(o)}>{o.status==='issued'?'Cobrar':'Anticipo'}</button>}</div></li>)}
-    {list.history.map(r=><li key={r.id}><div><strong>{r.payment_number} · {r.customer}</strong><p>{new Date(r.paid_at).toLocaleString('es-DO')} · {r.methods} método(s) · {r.status==='voided'?'Anulado':'Confirmado'}</p></div><b>{money(r.amount,r.currency)}</b><button className="secondary" onClick={()=>void act(async()=>setReceipt(await api<Receipt>('receipt',{payment:r.id})))}>Ver recibo</button>{canCorrect&&r.status!=='voided'&&r.source!=='legacy'&&<button className="secondary" onClick={()=>{setNotice('');setCorrection({kind:'payment',payment:r.id,label:r.payment_number,currency:r.currency})}}>Corregir cobro</button>}</li>)}
-    {list.receivables.map(d=><li key={d.id}><div><strong>{d.customer_name_snapshot}</strong><p>{d.invoice_number} · {d.due_at??'Sin vencimiento'} · {d.overdue_days} días vencidos</p></div><b>{money(d.balance,d.currency)}</b><button className="secondary" onClick={()=>viewInvoice(d.id,d.order_id)}>Ver factura</button></li>)}</ul>
-    <footer><button className="secondary" disabled={!page||loading} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>Página {page+1}</span><button className="secondary" disabled={list[tab].length<25||loading} onClick={()=>setPage(p=>p+1)}>Siguiente</button></footer>
+  const activeTab=billingTabs.find(item=>item.key===tab)!
+  const count=list[tab].length
+  return <section className="bill-page">
+    <BillingToolbar sales={sales} canSetTax={canSetTax} onTax={()=>setTaxSettings(true)}/>
+    <nav className="billing-tabs" aria-label="Consultas de facturación">{billingTabs.map(({key,label,icon:Icon})=>
+      <button type="button" aria-current={tab===key?'page':undefined} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0)}}>
+        <Icon size={17} aria-hidden="true"/>{label}
+      </button>)}</nav>
+    <div className="billing-results panel">
+      <header className="billing-results-header">
+        <div><h3>{activeTab.label}</h3><p>{loading?'Consultando…':count===25?'25 en esta página':count===1?'1 resultado':count+' resultados'}</p></div>
+        <BillingSearch label={activeTab.search} value={search} onChange={value=>{setSearch(value);setPage(0)}}/>
+      </header>
+      {error&&<div role="alert" className="billing-message is-error"><span>{error}</span><button className="secondary" onClick={()=>setVersion(v=>v+1)}>Actualizar</button></div>}
+      {notice&&<p className="billing-message is-success" role="status">{notice}</p>}
+      {loading&&<p className="billing-empty" role="status">Cargando {activeTab.label.toLowerCase()}…</p>}
+      {!loading&&!error&&!count&&<div className="billing-empty">
+        <activeTab.icon size={24} aria-hidden="true"/>
+        <strong>{search.trim()?'La búsqueda no encontró coincidencias.':activeTab.empty}</strong>
+        {search.trim()&&<button className="secondary" onClick={()=>{setSearch('');setPage(0)}}>Ver todos</button>}
+      </div>}
+      {!!count&&<ul className="billing-list" aria-label={activeTab.label}>
+        {list.orders.map(o=><li key={o.id}>
+          <div className="billing-cell"><strong>{o.customer}</strong><span>{o.invoice_number?o.invoice_number+' · ':''}Orden {o.id.slice(0,8)}</span></div>
+          <OrderBalance order={o} currency={laundry.currency}/>
+          <div className="bill-actions">
+            {o.status==='draft'&&<button className="primary" disabled={busy} onClick={()=>setDraft(o)}>Revisar y emitir</button>}
+            {o.balance>0&&<button className={o.status==='issued'?'primary':'secondary'} disabled={busy} onClick={()=>setOrder(o)}>{o.status==='issued'?'Cobrar':'Anticipo'}</button>}
+            {o.invoice?<button className="secondary" disabled={busy} onClick={()=>viewInvoice(o.invoice!,o.id)}>Ver documento</button>
+              :<button disabled={busy} className="primary" onClick={()=>void act(async()=>{await api('draft',{order:o.id,revision:o.revision,condition:'cash'});setVersion(v=>v+1)})}>Crear borrador</button>}
+            {canCorrect&&o.status==='issued'&&o.invoice&&<button className="secondary" disabled={busy} onClick={()=>{setNotice('');setCorrection({kind:'credit',invoice:o.invoice!,label:o.invoice_number??o.customer,currency:laundry.currency})}}>Nota de crédito</button>}
+          </div>
+        </li>)}
+        {list.history.map(r=><li key={r.id}>
+          <div className="billing-cell"><strong>{r.payment_number} · {r.customer}</strong><span>{new Date(r.paid_at).toLocaleString('es-DO')} · {r.methods} {r.methods===1?'método':'métodos'}</span></div>
+          <div className="billing-cell billing-amount"><strong>{money(r.amount,r.currency)}</strong><span className="billing-badge" data-tone={r.status==='voided'?'neutral':'green'}>{r.status==='voided'?'Anulado':'Confirmado'}</span></div>
+          <div className="bill-actions">
+            <button className="secondary" disabled={busy} onClick={()=>void act(async()=>setReceipt(await api<Receipt>('receipt',{payment:r.id})))}>Ver recibo</button>
+          </div>
+        </li>)}
+        {list.receivables.map(d=><li key={d.id}>
+          <div className="billing-cell"><strong>{d.customer_name_snapshot}</strong><span>{d.invoice_number} · {d.due_at?'Vence '+d.due_at:'Sin vencimiento'}</span></div>
+          <div className="billing-cell billing-amount"><strong>{money(d.balance,d.currency)}</strong>
+            <span className="billing-badge" data-tone={d.overdue_days>0?'red':'amber'}>{d.overdue_days>0?d.overdue_days+' días de atraso':'Por cobrar'}</span>
+          </div>
+          <div className="bill-actions"><button className="secondary" disabled={busy} onClick={()=>viewInvoice(d.id,d.order_id)}>Ver factura</button></div>
+        </li>)}
+      </ul>}
+      <BillingPager count={count} loading={loading} page={page} change={setPage}/>
+    </div>
     {order&&<PaymentModal order={order} currency={laundry.currency} api={api} close={()=>{setOrder(undefined);setVersion(v=>v+1)}} done={r=>{setOrder(undefined);setReceipt(r);setVersion(v=>v+1);onMovement?.()}}/>}
-    {receipt&&<DocumentDialog title="Recibo" close={()=>setReceipt(undefined)}><PaymentReceipt receipt={receipt}/></DocumentDialog>}
+    {receipt&&<DocumentDialog title="Recibo" close={()=>setReceipt(undefined)}
+      actions={canCorrect&&receipt.status==='confirmed'&&receipt.source!=='legacy'&&
+        <button className="secondary" onClick={()=>{
+          setCorrection({kind:'payment',payment:receipt.id,label:receipt.number,currency:receipt.currency})
+          setReceipt(undefined)
+          setNotice('')
+        }}>Corregir cobro</button>}>
+      <PaymentReceipt receipt={receipt}/>
+    </DocumentDialog>}
     {invoice&&<DocumentDialog title="Factura" close={()=>setInvoice(undefined)}><InvoiceDocument invoice={invoice}/></DocumentDialog>}
     {taxSettings&&<ServiceTaxSettings api={api} close={()=>{setTaxSettings(false);setVersion(v=>v+1)}}/>}
     {correction&&<CorrectionDialog target={correction} api={api} close={()=>{setCorrection(undefined);setVersion(v=>v+1)}} done={message=>{setCorrection(undefined);setNotice(message);setVersion(v=>v+1);onMovement?.()}}/>}
