@@ -98,5 +98,8 @@ begin
  raise exception 'Cobro antiguo aceptado';
  exception when raise_exception then if sqlerrm not in ('Utiliza Facturación para registrar el cobro','La orden tiene movimientos financieros') then raise; end if; end;
  end;
+ if (public.billing_overview(shop,null)->>'enabled')::boolean is distinct from true then raise exception 'Registro no habilitado'; end if;
+ if (public.billing_overview(shop,null)->'rows'->0->>'received')::numeric is distinct from 5125::numeric then raise exception 'Se duplicaron cobros'; end if;
+ if (public.billing_overview(shop,null)->'rows'->0->>'refunded')::numeric is distinct from 200::numeric then raise exception 'Devolución no incluida'; end if;
 end $$;
 rollback;

@@ -1,3 +1,4 @@
+import type {BillingOverview} from '../billing/billingApi'
 import {useEffect,useState} from 'react'
 import {client,result} from '../../lib/supabase'
 import type {Laundry} from '../../lib/models'
@@ -12,7 +13,7 @@ async function pages<T>(load:(offset:number)=>PromiseLike<T[]|null>){
     if(page.length<500)return rows
   }
 }
-export function Expenses({laundry,darkMode,branchId,canCreate,branches}:{laundry:Laundry;darkMode:boolean;branchId?:string;canCreate?:boolean;branches?:{id:string;name:string}[]}){
+export function Expenses({laundry,darkMode,branchId,canCreate,branches,billing}:{billing:BillingOverview;laundry:Laundry;darkMode:boolean;branchId?:string;canCreate?:boolean;branches?:{id:string;name:string}[]}){
   const [expenses,setExpenses]=useState<Expense[]>()
   const [revenue,setRevenue]=useState(0)
   const [error,setError]=useState(false)
@@ -24,13 +25,13 @@ export function Expenses({laundry,darkMode,branchId,canCreate,branches}:{laundry
     const revenueQuery=()=>client().from('orders').select('total').eq('laundry_id',laundry.id).not('paid_at','is',null)
     Promise.all([
       pages(offset=>result((branchId?expensesQuery().eq('branch_id',branchId):expensesQuery()).order('spent_on',{ascending:false}).order('id').range(offset,offset+499).returns<StoredExpense[]>())),
-      pages(offset=>result((branchId?revenueQuery().eq('branch_id',branchId):revenueQuery()).order('id').range(offset,offset+499).returns<{total:number}[]>()))
+      billing.enabled?Promise.resolve((billing.rows??[]).filter(row=>row.currency===laundry.currency).map(row=>({total:row.received-row.voided-row.refunded}))):pages(offset=>result((branchId?revenueQuery().eq('branch_id',branchId):revenueQuery()).order('id').range(offset,offset+499).returns<{total:number}[]>()))
     ]).then(([rows,paid])=>{if(active){
       setExpenses(rows.map(row=>({...row,branchName:branches?.find(branch=>branch.id===row.branch_id)?.name,date:row.spent_on,category:row.category.charAt(0).toUpperCase()+row.category.slice(1)})))
       setRevenue(paid.reduce((sum,row)=>sum+Math.round(row.total*100),0)/100)
     }}).catch(()=>{if(active)setError(true)})
     return ()=>{active=false}
-  },[laundry.id,attempt,branchId,branches])
+  },[laundry.id,attempt,branchId,branches,billing,laundry.currency])
   if(error)return <section className="panel"><p role="alert">No se pudo cargar el registro de gastos.</p><button className="secondary" onClick={()=>setAttempt(n=>n+1)}>Reintentar</button></section>
   if(!expenses)return <p role="status">Cargando gastos…</p>
   return <ExpenseBoard canCreate={canCreate} expenses={expenses} revenue={revenue} currency={laundry.currency} darkMode={darkMode}
@@ -44,4 +45,3 @@ export function Expenses({laundry,darkMode,branchId,canCreate,branches}:{laundry
       setExpenses(current=>current?.filter(item=>item.id!==id))
     }}/>
 }
-

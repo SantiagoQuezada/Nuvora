@@ -12,3 +12,15 @@ export function billingApi(shop:string,branch:string):BillingApi{
     return data as T
   }
 }
+
+export type BillingTotals={day:string|null;currency:string;billed:number;credited:number;received:number;voided:number;refunded:number;payments:number}
+export type BillingOverview={enabled:boolean;rows?:BillingTotals[]}
+
+export async function billingOverview(shop:string,branch?:string,period?:{from:string;to:string}):Promise<BillingOverview>{
+  const {data,error}=await client().rpc('billing_overview',{
+    shop,branch:branch??null,first_day:period?.from??null,last_day:period?.to??null,
+  })
+  if(error?.code==='PGRST202')return {enabled:false}
+  if(error)throw Error('No se pudo consultar el registro de facturación.')
+  return data as BillingOverview
+}

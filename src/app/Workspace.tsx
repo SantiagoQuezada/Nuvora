@@ -1,3 +1,5 @@
+import {billingOverview,type BillingOverview} from '../features/billing/billingApi'
+import {BillingReport} from '../features/billing/BillingReport'
 import {BillingPage} from '../features/billing/BillingPage'
 import {BranchControls,useBranches} from '../features/branches/BranchScope'
 import {roles} from '../lib/models'
@@ -23,6 +25,19 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   const {branchId,consolidated}=scope
   const courier = role === 'courier'
   const manager = role === 'owner' || role === 'manager'
+  const [billingRevision,refreshBilling]=useState(0)
+  const [billing,setBilling]=useState<{scope:string;data?:BillingOverview}>()
+  const billingScope=laundry.id+':'+(branchId??'all')
+  const overview=billing?.scope===billingScope?billing.data:undefined
+  const billingError=billing?.scope===billingScope&&!billing.data
+  useEffect(()=>{
+    if(!manager&&role!=='cashier')return
+    let active=true
+    billingOverview(laundry.id,branchId).then(data=>{
+      if(active)setBilling({scope:billingScope,data})
+    }).catch(()=>{if(active)setBilling({scope:billingScope})})
+    return ()=>{active=false}
+  },[laundry.id,branchId,billingScope,manager,role,billingRevision])
   const [tab, setTab] = useState<Module>(()=>initialModule(role))
   const accountModule=tab==='Lavanderías'||tab==='Datos de cuenta'
   const visiblePaths=allowedPaths(role)
@@ -91,6 +106,8 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     orders:loaded.orders.filter(visibleInBranch).map(order=>({...order,branchName:showBranch(order)})),
     deliveries:loaded.deliveries.filter(visibleInBranch).map(delivery=>({...delivery,branchName:showBranch(delivery)})),
   }
+  const financialStatus=billingError?<p role="alert">No se pudo consultar el registro de facturación.</p>:<p role="status">Consultando facturación…</p>
+  const report=overview?.enabled?<BillingReport key={billingScope} laundry={laundry} branch={branchId}/>:overview?<SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry}/>:financialStatus
   if (courier) return <main className="courier-workspace">
     <BranchControls shop={laundry.id} role={role} scope={scope}/>
     {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
@@ -112,15 +129,16 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
           <div><span>En operación</span><strong>{data.orders.filter(item => item.status === 'received' || item.status === 'washing').length}</strong></div>
           <div><span>Listos</span><strong>{data.orders.filter(item => item.status === 'ready').length}</strong></div>
           <div><span>Delivery en camino</span><strong>{data.deliveries.filter(item => item.status === 'in_transit').length}</strong></div>
-          <div><span>Cobros registrados</span><strong>{data.orders.filter(item => item.paid_at).length}</strong></div>
-        </div></section>{manager && <SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry} />}</div>}
+          <div><span>Cobros registrados</span><strong>{overview?.enabled?(overview.rows??[]).reduce((sum,row)=>sum+row.payments,0):overview?data.orders.filter(item => item.paid_at).length:'—'}</strong></div>
+        </div></section>{manager && report}</div>}
         {tab === 'Órdenes' && <Orders key={branchId??'todas'} canCreate={scope.canWrite&&role!=='operator'} branchId={branchId} laundry={laundry} {...data} refresh={refresh} />}
 
         {tab === 'Delivery' && <Deliveries laundry={laundry} {...data} refresh={refresh} />}
-        {tab === 'Facturación' && (branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
-        {tab === 'Ventas' && <PaymentRegister laundry={laundry} {...data} refresh={refresh} />}
-        {tab === 'Reportes' && <SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry} />}
-        {tab === 'Gastos' && <Expenses branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}
+        {tab === 'Facturación' && (branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
+        {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} sales onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
+        {tab === 'Reportes' && report}
+        {tab === 'Gastos' && !overview && financialStatus}
+        {tab === 'Gastos' && overview && <Expenses billing={overview} branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}
 
         {tab === 'Configuración' && <StoreSettings laundry={laundry} />}
         {tab === 'Configuración' && <Services laundry={laundry} services={data.services} manage={manager} refresh={refresh} />}

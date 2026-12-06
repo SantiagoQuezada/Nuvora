@@ -11,7 +11,7 @@ type History={id:string;payment_number:string;customer:string;amount:number;curr
 type Debt={id:string;order_id:string;invoice_number:string;customer_name_snapshot:string;balance:number;currency:string;due_at:string|null;overdue_days:number}
 type List={orders:BillingOrder[];history:History[];receivables:Debt[]}
 const empty:List={orders:[],history:[],receivables:[]}
-export function BillingPage({laundry,branch}:{laundry:Laundry;branch:string}){
+export function BillingPage({laundry,branch,sales=false,onMovement}:{laundry:Laundry;branch:string;sales?:boolean;onMovement?:()=>void}){
   const api=useMemo(()=>billingApi(laundry.id,branch),[laundry.id,branch])
   const [tab,setTab]=useState<keyof List>('orders'),[search,setSearch]=useState(''),[page,setPage]=useState(0),[version,setVersion]=useState(0)
   const [list,setList]=useState<List>(empty),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false)
@@ -25,7 +25,7 @@ export function BillingPage({laundry,branch}:{laundry:Laundry;branch:string}){
   },[api,tab,search,page,version])
   async function act(task:()=>Promise<void>){if(busy)return;setBusy(true);setError('');try{await task()}catch(e){setError(e instanceof Error?e.message:'No se pudo completar la operación.')}finally{setBusy(false)}}
   function viewInvoice(id:string,order:string){void act(async()=>setInvoice(await api<Invoice>('invoice',{invoice:id,order})))}
-  return <section className="panel bill-page"><h2>Facturación interna</h2>
+  return <section className="panel bill-page"><h2>{sales?'Ventas y cobros':'Facturación interna'}</h2>
     <nav aria-label="Consultas de facturación">{(['orders','history','receivables'] as const).map((key,i)=><button className={tab===key?'primary':'secondary'} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0)}}>{['Órdenes y facturas','Historial de cobros','Cuentas por cobrar'][i]}</button>)}</nav>
     <label>Buscar<input type="search" value={search} placeholder="Cliente o número de documento" onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
     {error&&<p role="alert" className="error">{error} <button onClick={()=>setVersion(v=>v+1)}>Actualizar</button></p>}
@@ -38,7 +38,7 @@ export function BillingPage({laundry,branch}:{laundry:Laundry;branch:string}){
     {list.history.map(r=><li key={r.id}><div><strong>{r.payment_number} · {r.customer}</strong><p>{new Date(r.paid_at).toLocaleString('es-DO')} · {r.methods} método(s) · {r.status==='voided'?'Anulado':'Confirmado'}</p></div><b>{money(r.amount,r.currency)}</b><button className="secondary" onClick={()=>void act(async()=>setReceipt(await api<Receipt>('receipt',{payment:r.id})))}>Ver recibo</button></li>)}
     {list.receivables.map(d=><li key={d.id}><div><strong>{d.customer_name_snapshot}</strong><p>{d.invoice_number} · {d.due_at??'Sin vencimiento'} · {d.overdue_days} días vencidos</p></div><b>{money(d.balance,d.currency)}</b><button className="secondary" onClick={()=>viewInvoice(d.id,d.order_id)}>Ver factura</button></li>)}</ul>
     <footer><button className="secondary" disabled={!page||loading} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>Página {page+1}</span><button className="secondary" disabled={list[tab].length<25||loading} onClick={()=>setPage(p=>p+1)}>Siguiente</button></footer>
-    {order&&<PaymentModal order={order} currency={laundry.currency} api={api} close={()=>{setOrder(undefined);setVersion(v=>v+1)}} done={r=>{setOrder(undefined);setReceipt(r);setVersion(v=>v+1)}}/>}
+    {order&&<PaymentModal order={order} currency={laundry.currency} api={api} close={()=>{setOrder(undefined);setVersion(v=>v+1)}} done={r=>{setOrder(undefined);setReceipt(r);setVersion(v=>v+1);onMovement?.()}}/>}
     {receipt&&<DocumentDialog title="Recibo" close={()=>setReceipt(undefined)}><PaymentReceipt receipt={receipt}/></DocumentDialog>}
     {invoice&&<DocumentDialog title="Factura" close={()=>setInvoice(undefined)}><InvoiceDocument invoice={invoice}/></DocumentDialog>}
     {confirmation}
