@@ -140,8 +140,8 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
           canCreate={scope.canWrite&&role!=='operator'} branchId={branchId} laundry={laundry} {...data} refresh={refresh} />}
 
         {tab === 'Delivery' && <Deliveries laundry={laundry} {...data} refresh={refresh} />}
-        {tab === 'Facturación' && (branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} initialInvoice={invoiceLink} onSales={(id,advance)=>{setSalesHistory(undefined);setSalesOrder({id,advance});setTab('Ventas')}} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
-        {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={branchId} laundry={laundry} branch={branchId} sales initialOrder={salesOrder} initialHistory={salesHistory} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
+        {tab === 'Facturación' && (branchId?<BillingPage key={'billing:'+branchId} laundry={laundry} branch={branchId} initialInvoice={invoiceLink} onSales={(id,advance)=>{setSalesHistory(undefined);setSalesOrder({id,advance});setTab('Ventas')}} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
+        {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={'sales:'+branchId} laundry={laundry} branch={branchId} sales initialOrder={salesOrder} initialHistory={salesHistory} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
         {tab === 'Reportes' && report}
         {tab === 'Gastos' && !overview && financialStatus}
         {tab === 'Gastos' && overview && <Expenses billing={overview} branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}

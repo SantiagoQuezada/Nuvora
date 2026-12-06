@@ -97,8 +97,8 @@ export function PreviewWorkspace() {
         advance={async(order,status)=>setOrders(current=>current.map(item=>item.id===order.id?{...item,status}:item))}
         />
     </div>
-    {path==='/app/billing'&&<BillingPage laundry={demoLaundry} branch="demo" apiOverride={billingDemo} onSales={()=>navigate('/app/sales')}/>}
-    {path==='/app/sales'&&<BillingPage laundry={demoLaundry} branch="demo" apiOverride={billingDemo} sales/>}
+    {path==='/app/billing'&&<BillingPage key="demo-billing" laundry={demoLaundry} branch="demo" apiOverride={billingDemo} onSales={()=>navigate('/app/sales')}/>}
+    {path==='/app/sales'&&<BillingPage key="demo-sales" laundry={demoLaundry} branch="demo" apiOverride={billingDemo} sales/>}
     {(path==='/app/delivery') && <section className="panel space-y-3">
       <h2>Pedidos de ejemplo</h2>
       {customers.slice(0,4).flatMap(customer=>exampleOrders(customer).filter(order=>path!=='/app/delivery'||order.movements.length).slice(0,1))

@@ -191,7 +191,7 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
     {correctionPaper&&<DocumentDialog title={correctionPaper.kind==='credit'?'Nota de crédito':'Devolución'} close={()=>setCorrectionPaper(undefined)}><CorrectionPaper document={correctionPaper}/></DocumentDialog>}
     {invoice&&<DocumentDialog title="Factura" close={()=>setInvoice(undefined)}><InvoiceDocument invoice={invoice}/></DocumentDialog>}
     {taxSettings&&<ServiceTaxSettings api={api} close={()=>{setTaxSettings(false);setVersion(v=>v+1)}}/>}
-    {correction&&<CorrectionDialog target={correction} api={api} close={()=>{setCorrection(undefined);setVersion(v=>v+1)}} done={(message,doc)=>{setCorrection(undefined);setNotice(message);setVersion(v=>v+1);onMovement?.();if(doc)viewCorrection(doc.kind,doc.id)}}/>}
+    {correction&&<CorrectionDialog target={correction} api={api} close={refresh=>{setCorrection(undefined);if(refresh)setVersion(v=>v+1)}} done={(message,doc)=>{setCorrection(undefined);setNotice(message);setVersion(v=>v+1);onMovement?.();if(doc)viewCorrection(doc.kind,doc.id)}}/>}
     {newDraft&&<CreateDraftDialog api={api} order={newDraft} currency={laundry.currency} canOfferCredit={canCorrect}
       close={()=>setNewDraft(undefined)} created={invoiceId=>{
         setDraft({...newDraft,invoice:invoiceId,status:'draft'})

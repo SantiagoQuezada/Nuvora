@@ -9,6 +9,9 @@ declare
   initial_receipt jsonb; advance_payment uuid; payment_count integer;
   other_owner uuid:=gen_random_uuid(); other_shop uuid; other_branch uuid; other_service uuid; other_contact uuid;
   scope_branch uuid; scope_invoice uuid; tenant_invoice uuid; currency_invoice uuid; invalid_target uuid;
+  history_customer uuid; first_day date:=date '2026-02-24'; third_day date:=date '2026-02-26';
+  first_history_invoice uuid; second_history_invoice uuid; other_history_invoice uuid; other_history_order uuid;
+  credit_limit numeric;
 begin
   insert into auth.users(id,email) values(owner_key,'batch-owner@example.invalid');
   perform set_config('request.jwt.claim.sub',owner_key::text,true);
@@ -179,6 +182,19 @@ begin
   if (result->>'total')::numeric is distinct from 100::numeric or jsonb_array_length(result->'lines')<>2 then
     raise exception 'La nota agrupada no contiene todos los conceptos';
   end if;
+  select id,total into strict line_key,credit_limit from public.invoice_items where invoice_id=iid and position=1;
+  begin
+    perform public.internal_billing(shop,branch,'credit_batch',payload||jsonb_build_object('key',gen_random_uuid(),
+      'lines',jsonb_build_array(jsonb_build_object('line',line_key,'amount',credit_limit-49.99))));
+    raise exception 'El acumulado del crédito superó el importe de la línea';
+  exception when raise_exception then
+    if sqlerrm<>'Un crédito supera el importe disponible del concepto' then raise; end if;
+  end;
+  perform public.internal_billing(shop,branch,'credit_batch',payload||jsonb_build_object('key',gen_random_uuid(),
+    'lines',jsonb_build_array(jsonb_build_object('line',line_key,'amount',credit_limit-50))));
+  if (select sum(total) from public.credit_note_items where invoice_item_id=line_key) is distinct from credit_limit then
+    raise exception 'El límite exacto de crédito de la línea no se conservó';
+  end if;
   update public.customers set archived=true where id=customer;
   if not exists(select from public.customer_account_directory(shop,branch,true,0) c
     where c.id=customer and c.archived and c.spent=14800 and c.amounts->0->>'currency'='DOP')
@@ -270,6 +286,43 @@ begin
   if (select count(*) from public.payments where laundry_id=shop)<>payment_count
     or exists(select from public.payment_allocations where invoice_id in (foreign_invoice,scope_invoice,tenant_invoice,currency_invoice)) then
     raise exception 'Un lote fuera de ámbito dejó un cobro o aplicación parcial';
+  end if;
+
+  insert into public.customers(laundry_id,name) values(shop,'Cliente histórico de dos sedes') returning id into history_customer;
+  for idx in 1..3 loop
+    ord:=public.create_branch_order(shop,case when idx=3 then scope_branch else branch end,history_customer,now()+interval '2 days',
+      'normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+    iid:=nuvora_private.prepare_invoice(shop,ord,0,'cash',null);
+    perform nuvora_private.issue_invoice(shop,ord,iid);
+    if idx=1 then first_history_invoice:=iid;
+    elsif idx=2 then second_history_invoice:=iid;
+    else other_history_invoice:=iid; other_history_order:=ord; end if;
+  end loop;
+  receipt:=public.internal_billing(shop,branch,'collect_batch',jsonb_build_object(
+    'key',gen_random_uuid(),'customer',history_customer,'currency','DOP','methods','[{"method":"cash","amount":200}]'::jsonb,
+    'targets',jsonb_build_array(jsonb_build_object('invoice',first_history_invoice,'amount',100,'balance',800),
+      jsonb_build_object('invoice',second_history_invoice,'amount',100,'balance',800))));
+  perform public.internal_billing(shop,scope_branch,'collect',jsonb_build_object(
+    'order',other_history_order,'invoice',other_history_invoice,'mode','partial','expected_revision',0,'balance',800,'key',gen_random_uuid(),
+    'methods','[{"method":"cash","amount":50}]'::jsonb));
+  if not exists(select from public.customer_account_directory(shop,null,true,0) where id=history_customer and spent=250 and orders_count=3)
+    or not exists(select from public.customer_account_directory(shop,branch,true,0) where id=history_customer and spent=200 and orders_count=2)
+    or not exists(select from public.customer_account_directory(shop,scope_branch,true,0) where id=history_customer and spent=50 and orders_count=1)
+    or jsonb_array_length(public.order_financial_statuses(shop,null,array[
+      (select order_id from public.invoices where id=first_history_invoice),
+      (select order_id from public.invoices where id=second_history_invoice),other_history_order])->'rows')<>3 then
+    raise exception 'El historial multisucursal duplicó u omitió movimientos';
+  end if;
+
+  -- Backdate isolated fixtures to exercise the Santo Domingo midnight boundary.
+  update public.invoices set issued_at='2026-02-25 03:59:59+00' where id=first_history_invoice;
+  update public.payments set paid_at='2026-02-26 04:00:00+00' where id=(receipt->>'id')::uuid;
+  result:=public.billing_overview(shop,branch,first_day,third_day)->'rows';
+  if jsonb_array_length(result)<>2 or (result->0->>'day')::date is distinct from first_day
+    or (result->0->>'billed')::numeric is distinct from 800::numeric or (result->0->>'received')::numeric is distinct from 0::numeric
+    or (result->1->>'day')::date is distinct from third_day or (result->1->>'received')::numeric is distinct from 200::numeric
+    or (result->1->>'billed')::numeric is distinct from 0::numeric or (result->1->>'payments')::integer is distinct from 1 then
+    raise exception 'El reporte no distinguió la fecha local de emisión del día de cobro';
   end if;
 end $$;
 rollback;

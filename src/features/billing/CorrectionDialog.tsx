@@ -17,7 +17,7 @@ const labels:Record<Operation,string>={
 }
 
 export function CorrectionDialog({target,api,close,done}:{
-  target:CorrectionTarget;api:BillingApi;close:()=>void;done:(message:string,doc?:{kind:'credit'|'refund';id:string})=>void
+  target:CorrectionTarget;api:BillingApi;close:(refresh:boolean)=>void;done:(message:string,doc?:{kind:'credit'|'refund';id:string})=>void
 }){
   const dialog=useRef<HTMLDialogElement>(null)
   const pending=useRef(false)
@@ -35,8 +35,9 @@ export function CorrectionDialog({target,api,close,done}:{
   const params=target.kind==='credit'?{invoice:target.invoice}:{payment:target.payment}
 
   useEffect(()=>{
-    dialog.current?.showModal()
-    return ()=>dialog.current?.close()
+    const node=dialog.current
+    node?.showModal()
+    return ()=>node?.close()
   },[])
   useEffect(()=>{
     let current=true
@@ -66,6 +67,12 @@ export function CorrectionDialog({target,api,close,done}:{
   const valid=!!options&&reason.trim().length>=3
     &&(usesAmount?(operation==='credit_batch'?creditValid:amountValid):!!options.canVoid)&&(operation!=='refund_item'||!!reference.trim())
 
+  function dismiss(){
+    if(pending.current)return
+    dialog.current?.close()
+    close(!!request.current&&!!error)
+  }
+
   async function submit(event:FormEvent){
     event.preventDefault()
     if(!valid||pending.current)return
@@ -89,7 +96,7 @@ export function CorrectionDialog({target,api,close,done}:{
   }
 
   return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="correction-title"
-    onCancel={e=>{e.preventDefault();if(!pending.current)close()}}>
+    onCancel={e=>{e.preventDefault();dismiss()}}>
     <header className="billing-dialog-title"><span className="billing-icon"><RotateCcw size={20}/></span><div><h2 id="correction-title">{target.kind==='credit'?'Nota de crédito':'Corregir cobro'}</h2>
     <p>{target.label}</p></div></header>
     {!options&&!error&&<p role="status">Consultando importes disponibles…</p>}
@@ -127,7 +134,7 @@ export function CorrectionDialog({target,api,close,done}:{
       {review&&<p role="status">Confirma {labels[operation].toLowerCase()}{usesAmount&&' por '+money(operation==='credit_batch'?creditTotal/100:Number(value),target.currency)}.</p>}
       {error&&<p className="billing-message is-error" role="alert">{error}</p>}
       <footer>
-        <button type="button" disabled={busy} className="secondary" onClick={close}>{error&&review?'Cerrar y actualizar':'Cerrar'}</button>
+        <button type="button" disabled={busy} className="secondary" onClick={dismiss}>{error&&review?'Cerrar y actualizar':'Cerrar'}</button>
         {review&&!request.current&&<button type="button" className="secondary" onClick={()=>setReview(false)}>Editar</button>}
         <button disabled={!valid||busy} className="primary">{busy?'Registrando…':error&&review?'Reintentar':review?'Confirmar':labels[operation]}</button>
       </footer>
