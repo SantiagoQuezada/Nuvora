@@ -6,6 +6,7 @@ declare
   val numeric; quote jsonb; targets jsonb:='[]'; payload jsonb; receipt jsonb; first_payment uuid;
   payment_key uuid; credit_key uuid:=gen_random_uuid(); reference_key uuid:=gen_random_uuid(); refund_key uuid:=gen_random_uuid();
   paging_branch uuid; void_key uuid:=gen_random_uuid(); result jsonb; recovery jsonb; grouped_lines jsonb; grouped_note uuid; case_key uuid:=gen_random_uuid();
+  initial_receipt jsonb; advance_payment uuid; payment_count integer;
 begin
   insert into auth.users(id,email) values(owner_key,'batch-owner@example.invalid');
   perform set_config('request.jwt.claim.sub',owner_key::text,true);
@@ -89,6 +90,7 @@ begin
   exception when sqlstate 'NV003' then null; end;
 
   receipt:=public.internal_billing(shop,branch,'collect_batch',payload||jsonb_build_object('key',gen_random_uuid()));
+  initial_receipt:=receipt;
   payment_key:=(receipt->>'id')::uuid;
   select id into line_key from public.invoice_items where invoice_id=third_invoice;
   perform public.internal_billing(shop,branch,'credit_line',jsonb_build_object(
@@ -126,6 +128,11 @@ begin
   result:=public.internal_billing(shop,branch,'refund_documents',jsonb_build_object('payment',payment_key))->0;
   if result->>'number' not like 'DEV-%' or (result->>'total')::numeric<>200
     or result->>'reference_suffix' is distinct from 'UEBA' then raise exception 'El documento de devolución no coincide'; end if;
+  result:=public.internal_billing(shop,branch,'receipt',jsonb_build_object('payment',payment_key));
+  if result->>'status' is distinct from 'confirmed'
+    or (result-'voided_at'-'void_reason') is distinct from initial_receipt then
+    raise exception 'La reimpresión modificó el recibo después de devolver y volver a aplicar fondos';
+  end if;
   if (select count(*) from public.billing_events where laundry_id=shop) is distinct from
     (select count(*) from public.audit_log where laundry_id=shop and billing_event_id is not null) then
     raise exception 'Eventos financieros duplicados o ausentes en actividad';
@@ -140,6 +147,14 @@ begin
   select jsonb_agg(jsonb_build_object('line',id,'amount','50.00')) into grouped_lines
     from public.invoice_items where invoice_id=iid;
   payload:=jsonb_build_object('invoice',iid,'lines',grouped_lines,'reason','Ajuste conjunto','key',gen_random_uuid());
+  begin
+    perform public.internal_billing(shop,branch,'credit_batch',payload||jsonb_build_object('lines',
+      jsonb_set(grouped_lines,'{1,amount}','"999999.00"')));
+    raise exception 'La nota agrupada excedente fue aceptada';
+  exception when raise_exception then
+    if sqlerrm<>'Un crédito supera el importe disponible del concepto' then raise; end if;
+  end;
+  if exists(select from public.credit_notes where invoice_id=iid) then raise exception 'La nota inválida dejó movimientos'; end if;
   grouped_note:=(public.internal_billing(shop,branch,'credit_batch',payload)#>>'{}')::uuid;
   if (public.internal_billing(shop,branch,'credit_batch',payload)#>>'{}')::uuid is distinct from grouped_note then
     raise exception 'La nota agrupada no fue idempotente';
@@ -168,6 +183,31 @@ begin
     or jsonb_array_length(public.internal_billing(shop,paging_branch,'sales_advance','{"page":2}'))<>0
     or (public.internal_billing(shop,paging_branch,'sales_metrics','{}')->'currencies'->0->>'pending')::int<>50 then
     raise exception 'La paginación o el total de 50 órdenes no concilia';
+  end if;
+
+  ord:=public.create_branch_order(shop,branch,another_customer,now()+interval '2 days','normal','',
+    jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+  receipt:=public.internal_billing(shop,branch,'collect',jsonb_build_object('order',ord,'expected_revision',0,'balance','800.00',
+    'mode','partial','key',gen_random_uuid(),'methods','[{"method":"cash","amount":"100"}]'::jsonb));
+  advance_payment:=(receipt->>'id')::uuid;
+  iid:=(public.internal_billing(shop,branch,'draft',jsonb_build_object('order',ord,'revision',0,'condition','cash'))#>>'{}')::uuid;
+  quote:=public.internal_billing(shop,branch,'draft_discount',jsonb_build_object('order',ord,'invoice',iid,
+    'kind','percent','value','100','reason','Cortesía total de prueba'));
+  begin
+    perform public.internal_billing(shop,branch,'issue',jsonb_build_object('order',ord,'invoice',iid,'review',quote->>'review'));
+    raise exception 'Se emitió con un anticipo superior al total';
+  exception when raise_exception then
+    if sqlerrm='Se emitió con un anticipo superior al total' then raise; end if;
+  end;
+  select id into strict line_key from public.payment_items where payment_id=advance_payment;
+  perform public.internal_billing(shop,branch,'refund_item',jsonb_build_object('payment',advance_payment,'line',line_key,'amount','100',
+    'reason','Devolución de anticipo excedente','reference','REF-ANTICIPO','key',gen_random_uuid()));
+  quote:=public.internal_billing(shop,branch,'draft_review',jsonb_build_object('order',ord,'invoice',iid));
+  select count(*) into payment_count from public.payments where laundry_id=shop;
+  perform public.internal_billing(shop,branch,'issue',jsonb_build_object('order',ord,'invoice',iid,'review',quote->>'review'));
+  if not exists(select from public.invoices where id=iid and status='issued' and total=0)
+    or (select count(*) from public.payments where laundry_id=shop)<>payment_count then
+    raise exception 'Emitir una factura de cero creó un cobro o dejó el borrador sin emitir';
   end if;
 end $$;
 rollback;

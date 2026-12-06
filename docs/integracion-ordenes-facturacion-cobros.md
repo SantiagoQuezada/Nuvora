@@ -9,9 +9,9 @@ Base de revisión `d0852cd4e7031571e2a3d3e9f1521435d7655dab` de `facturacion-int
 | `Workspace`, `Orders`, `OrdersPage`, `OrderActions`, `OrderEditor` | Las órdenes operativas se consultan como antes. El RPC `order_financial_statuses` decide saldos, estados y restricciones por lote. `paid_at` en la interfaz se usa en modo legado confirmado y en la demo antigua. |
 | `BillingPage`, `BillingList`, `PaymentModal`, `DraftReview`, `CorrectionDialog` | `internal_billing` enruta los cobros revisados, la emisión previa revisión y las correcciones existentes. El listado de órdenes de Facturación incluye el mismo resumen que Órdenes. |
 | `PaymentRegister`, `SalesDesk`, `SalesPanel` | `record_reviewed_payment`, `daily_sales` y `branch_daily_sales` son compatibilidad de lavanderías con el registro deshabilitado. La demo de Ventas sigue usando sus datos locales. |
-| `Customers`, `Directory`, `CustomerHistory`, `OrderHistoryCard` | `customer_billing_totals` y `order_billing_summaries` agregan el registro. Aún está pendiente migrar todo el historial de cliente a un contrato compartido y cerrar sus caminos de compatibilidad. |
+| `Customers`, `Directory`, `CustomerHistory`, `OrderHistoryCard` | El directorio y el historial consultan el registro financiero habilitado. El historial incluye clientes archivados y toma los estados de la misma fuente que Órdenes. |
 | `BillingReport`, `Expenses`, indicadores de Workspace | `billing_overview` agrega por moneda. El reporte se vuelve a cargar tras un movimiento. Los gastos consultan órdenes pagadas solo para modo legado. |
-| `StaffActivity`, `UsersLayout`, `moduleRoutes`, `App` | Conservan navegación, roles y sucursales. `staff_activity_totals` y el mapa entre `audit_log` y `billing_events` requieren integración posterior. |
+| `StaffActivity`, `UsersLayout`, `moduleRoutes`, `App` | La actividad y las métricas de personal integran los movimientos financieros. El identificador del evento evita duplicar registros en la auditoría. |
 | Delivery y configuración | Las ramas y transiciones operativas permanecen en sus RPC actuales. Los impuestos preservan los snapshots de documentos. |
 
 ## Migraciones
@@ -61,3 +61,5 @@ La [matriz de aceptación](aceptacion-ordenes-facturacion-cobros.md) enumera la 
 Las migraciones `20261206002500` y `20261206002600` añaden razón social y logo inmutable por documento, y un directorio autorizado para el historial de clientes archivados. Un cliente archivado conserva consultas sobre sus documentos previos. El alta de órdenes sigue rechazando un cliente archivado. Los totales por cliente se calculan una vez por cabecera y se separan por moneda.
 
 La actualización de aplicación y las migraciones deben coordinarse porque las pantallas nuevas consultan RPC que aún no existen en la versión anterior. Si el despliegue de la interfaz falla después de aceptar cobros, conservar el registro y la protección de escritura antigua, detener los cobros y corregir hacia delante. No revertir pagos mediante el despliegue de una aplicación anterior.
+
+La demo usa una cartera en memoria compartida entre Facturación y Ventas. Los fondos liberados por una nota de crédito pueden devolverse o aplicarse a otra factura del cliente de ejemplo. Reaplicar fondos conserva el cobro original. Recargar la demo restablece los datos de ejemplo.

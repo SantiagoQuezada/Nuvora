@@ -13,12 +13,12 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | 25, 27 | PASS | Brave recuperó el recibo de un lote tras recargar. PostgreSQL 17 confirmó el bloqueo del segundo cobro y del abono excedente. |
 | 28 | NO EJECUTADA | Se probó la devolución en paralelo con una reaplicación de fondos. Quedan combinaciones de emisión y crédito. |
 | 29–34 | PASS | Estado sin pago por nota parcial, compensación total, liberación, devolución, reaplicación y rechazo de una segunda devolución. |
-| 35 | NO EJECUTADA | Pruebas completas de crédito incorrecto sobre todos los límites de una nota agrupada. |
+| 35 | NO EJECUTADA | Una nota agrupada con una línea excedente se rechazó íntegramente. Faltan las demás variantes de límites. |
 | 36–37 | PASS | Rechazo de exceder fondos y reversión de aplicaciones con recibo de origen. |
 | 38 | PASS | Repetición de anulación del mismo lote, una sola anulación y rechazo con una devolución incompatible. |
 | 39, 41–42 | PASS | Lote real con tres destinos, rechazo atómico por saldo y restauración de saldos al anular. |
 | 40 | NO EJECUTADA | Se probó cliente distinto. Falta automatizar los casos de moneda, sucursal y lavandería distintas dentro del mismo lote. |
-| 43–44 | NO EJECUTADA | Factura de cero y recorrido completo para devolver el exceso de un anticipo antes de emitir. |
+| 43–44 | PASS | PostgreSQL bloqueó la emisión con el anticipo excedente. Tras devolverlo, emitió una factura de cero sin crear un cobro. |
 | 45–47 | PASS | Pruebas de cálculo, descuentos y revisión tributaria del registro existente. |
 | 48–50 | NO EJECUTADA | Matriz operativa completa y bloqueo de operaciones incompatibles. |
 | 51 | PASS | El directorio de historial conserva el cliente archivado y sus cobros. |
@@ -26,18 +26,19 @@ PASS indica evidencia local automatizada. NO EJECUTADA incluye casos parciales, 
 | 59 | PASS | Copia restaurada, importación repetida, importes conciliados e historial protegido. |
 | 60, 64–66 | NO EJECUTADA | Fechas distintas, historia multisucursal, cambio rápido de ámbito y actualización en cada módulo. |
 | 61–63 | PASS | Emisión con anticipo, eventos separados y agregación sin duplicar cobros por método o destino. |
-| 67 | NO EJECUTADA | Reimpresión del primer recibo después de los pagos posteriores. |
+| 67 | PASS | La reimpresión conservó íntegro el recibo original tras movimientos posteriores de devolución y reaplicación. |
 | 68 | PASS | Brave descargó factura, recibo, nota de crédito y devolución como archivos PDF con datos sintéticos. |
 | 69 | PASS | Brave generó A4 y térmico con una factura de 64 filas y controles excluidos. |
-| 70–72, 75 | NO EJECUTADA | Cobertura parcial de pantallas, teclado, modo oscuro y demo. Falta la demostración integral de correcciones. |
+| 70–72 | NO EJECUTADA | Ventas se comprobó de 320 a 1440 px. Hay cobertura parcial del teclado, modo oscuro y otras pantallas. |
+| 75 | NO EJECUTADA | Demo aislada con emisión, abonos, cobro múltiple y correcciones. Aún faltan los recorridos con el historial de clientes y recuperación tras cerrar la demo. |
 | 73–74 | PASS | PostgreSQL verificó fecha, método, estado y el límite de paginación con conjuntos de 25 y 50 órdenes. |
 | 76–77 | PASS | Proyección de auditoría sin duplicados y regresión de retiros, entregas y códigos. |
 | 78 | NO EJECUTADA | Regresión integral de usuarios, servicios, clientes, gastos y sucursales en un entorno Supabase aislado. |
 | 79 | PASS | Reconstrucción con PostgreSQL 17 y actualización de la copia restaurada. |
-| 80 | NO EJECUTADA | Ensayo de recuperación tras interrumpir la aplicación con nuevos cobros ya registrados. |
+| 80 | NO EJECUTADA | Una actualización conservó el recibo de un cobro anterior, su saldo y una sola entrada de auditoría. Falta ensayar la interrupción con la aplicación en funcionamiento. |
 
 ## Pendientes de implementación
 
-La configuración permite guardar razón social y logo para documentos nuevos. El perfil fiscal avanzado y los cargos opcionales siguen pendientes. La demo usa una memoria aislada y demuestra emisión, abonos y cobro múltiple. Las correcciones y la recuperación después de cerrar el navegador requieren ampliar esa demo. La recuperación real funciona dentro del navegador que inició el cobro y no descubre automáticamente intentos de otro dispositivo.
+La configuración permite guardar razón social y logo para documentos nuevos. El perfil fiscal avanzado y los cargos opcionales siguen pendientes. La demo usa memoria aislada y permite emitir facturas, registrar abonos y cobros múltiples, emitir notas de crédito, devolver, anular y reaplicar fondos. La demo se reinicia al recargar. La recuperación real funciona dentro del navegador que inició el cobro y no descubre automáticamente intentos de otro dispositivo.
 
 La facturación fiscal, la pasarela y los cargos de delivery sin una tarifa registrada quedan fuera de este alcance contable interno.

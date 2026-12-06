@@ -199,7 +199,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
             style={{ color: darkMode ? '#64748B' : '#94A3B8' }}
             onMouseEnter={e => { e.currentTarget.style.background = darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9'; }}
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
-            onClick={() => setSidebarOpen(true)}>
+            onClick={() => setSidebarOpen(true)} aria-label="Abrir menú" aria-expanded={sidebarOpen}>
             <Menu size={18} />
           </button>
 
@@ -230,7 +230,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           <div className="flex items-center gap-2 ml-auto">
             {/* Dark mode */}
             <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-              onClick={toggleDarkMode}
+              onClick={toggleDarkMode} aria-label={darkMode?'Activar tema claro':'Activar tema oscuro'}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors duration-200"
               style={{ background: darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', color: darkMode ? '#F59E0B' : '#64748B' }}>
               {darkMode ? <Sun size={15} /> : <Moon size={15} />}

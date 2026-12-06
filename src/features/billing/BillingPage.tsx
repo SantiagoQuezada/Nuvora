@@ -88,7 +88,6 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
   const activeTab=billingTabs.find(item=>item.key===tab)!
   const tabs=billingTabs.filter(item=>sales?item.key!=='orders'&&item.key!=='receivables'&&item.key!=='credit_notes':
     item.key!=='pending'&&item.key!=='advances'&&item.key!=='history'&&item.key!=='funds'&&item.key!=='refund_documents')
-    .filter(item=>!apiOverride||(item.key!=='credit_notes'&&item.key!=='refund_documents'))
   const count=list[tab].length
   return <section className="bill-page">
     <BillingToolbar sales={sales} canSetTax={canSetTax} onTax={()=>setTaxSettings(true)}/>
