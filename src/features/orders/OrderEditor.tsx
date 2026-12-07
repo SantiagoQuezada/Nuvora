@@ -9,9 +9,10 @@ export type OrderDraft={
   customerId:string; due:string; priority:'normal'|'urgent'; notes:string
   lines:{original_position?:number;service_id:string; quantity:number; article:string}[]
 }
-export const categories=['Básico','Especializado','Hogar','Tratamientos','Extras']
 const articles=['Ropa variada','Camisa','Camiseta','Pantalón','Saco','Vestido','Abrigo','Tenis','Zapatos','Colcha','Cubrecama','Edredón','Manta','Sábana','Toalla','Cortina','Alfombra']
 type DraftLine={position?:number;key:string; service:Service; quantity:string; article:string}
+
+const precision=(service:Service)=>service.quantity_precision??(service.unit==='kg'?2:0)
 
 export function OrderEditor({customers,services,currency,close,save,order,discardDraftOnSave=false}:{
   discardDraftOnSave?:boolean;order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>
@@ -20,19 +21,25 @@ export function OrderEditor({customers,services,currency,close,save,order,discar
   const dialog=useRef<HTMLDialogElement>(null)
   const [customerId,setCustomerId]=useState(order?.customer_id??'')
   const originalDay=order?.due_at?localDay(new Date(order.due_at)):''
-  const [category,setCategory]=useState(categories[0])
+  const [category,setCategory]=useState('')
   const [lines,setLines]=useState<DraftLine[]>(()=>{
     if(!order)return []
-    const original=order.order_items?.length?order.order_items:[{position:1,service_id:order.service_id,service_name:order.service_name,unit_price:order.unit_price??order.total/order.quantity,unit:undefined,quantity:order.quantity,article:''}]
+    const original=order.order_items?.length?order.order_items:[{position:1,service_id:order.service_id,service_name:order.service_name,unit_price:order.unit_price??order.total/order.quantity,unit:undefined,quantity:order.quantity,article:'',quantity_precision:null}]
     return [...original].sort((a,b)=>a.position-b.position).map(item=>{
       const id=item.service_id??services.find(s=>s.name===item.service_name)?.id??order.service_id
       const catalogItem=services.find(s=>s.id===id)
-      return {key:crypto.randomUUID(),position:item.position,article:item.article??'',quantity:String(item.quantity),service:{id,name:item.service_name??catalogItem?.name??'Servicio',unit:item.unit??catalogItem?.unit??'pieza',price:item.unit_price,active:catalogItem?.active??false}}
+      const unit=item.unit??catalogItem?.initial_unit??catalogItem?.unit??'pieza'
+      return {key:crypto.randomUUID(),position:item.position,article:item.article??'',quantity:String(item.quantity),
+        service:{id,name:item.service_name??catalogItem?.name??'Servicio',unit,quantity_precision:item.quantity_precision??(unit==='kg'?2:0),price:item.unit_price,active:catalogItem?.active??false}}
     })
   })
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
-  const catalog=services.filter(service=>service.active&&(service.category??'Básico')===category)
+  const activeServices=services.filter(service=>service.active)
+  const categories=[...new Map(activeServices.map(service=>[service.category??'Básico',service.catalog_category?.sort_order??0])).entries()]
+    .sort(([nameA,sortA],[nameB,sortB])=>sortA-sortB||nameA.localeCompare(nameB,'es')).map(([name])=>name)
+  const selectedCategory=categories.includes(category)?category:categories[0]
+  const catalog=activeServices.filter(service=>(service.category??'Básico')===selectedCategory)
   const total=lines.reduce((sum,line)=>sum+Math.round(Number(line.quantity)*Math.round(line.service.price*100)),0)/100
   useEffect(()=>{dialog.current?.showModal()},[])
   function append(service:Service){
@@ -49,9 +56,9 @@ export function OrderEditor({customers,services,currency,close,save,order,discar
     const date=String(form.get('due')??'')
     const due=new Date(date===originalDay&&order?.due_at?order.due_at:date+'T23:59:59')
     if(!customers.some(customer=>customer.id===customerId&&!customer.archived)){setMessage('Selecciona un cliente activo.');return}
-    if(!lines.length || lines.some(line=>{const n=Number(line.quantity);return !Number.isFinite(n)||n<.01||n>9999||
-      (line.service.unit==='kg'?!/^\d+(\.\d{1,2})?$/.test(line.quantity):!Number.isInteger(n))})){
-      setMessage('Añade servicios y revisa sus cantidades. Usa decimales solo para kilos.');return
+    if(!lines.length || lines.some(line=>{const value=Number(line.quantity),parts=line.quantity.split('.');return !/^\d+(\.\d+)?$/.test(line.quantity)||
+      value<.01||value>9999||(parts[1]?.length??0)>precision(line.service)})){
+      setMessage('Añade servicios y revisa la precisión permitida por cada unidad.');return
     }
     if(!date||!Number.isFinite(due.getTime())||(date!==originalDay&&due.getTime()<Date.now())){setMessage('Selecciona una fecha estimada válida.');return}
     if(order&&!await ask({title:'Editar orden',message:'¿Guardar las correcciones con un total de '+money(total,currency)+'?'+(discardDraftOnSave?' Se descartarán el borrador y sus descuentos.':''),action:'Guardar cambios'}))return
@@ -74,7 +81,7 @@ export function OrderEditor({customers,services,currency,close,save,order,discar
         <section aria-label="Catálogo de servicios">
           <h3 className="text-sm font-semibold">Servicios ({lines.length} seleccionados)</h3>
           <div className="my-2 flex flex-wrap gap-2">{categories.map(name=><button type="button" key={name}
-            aria-pressed={category===name} className="order-pill" onClick={()=>setCategory(name)}>{name}</button>)}</div>
+            aria-pressed={selectedCategory===name} className="order-pill" onClick={()=>setCategory(name)}>{name}</button>)}</div>
           <div className="order-catalog">{catalog.map(service=><button type="button" className="order-service" key={service.id} onClick={()=>append(service)}>
             <span><strong>{service.name}</strong><small>{money(service.price,currency)} / {service.unit}</small></span><Plus size={15}/>
           </button>)}</div>
@@ -85,7 +92,7 @@ export function OrderEditor({customers,services,currency,close,save,order,discar
           {lines.map((line,index)=><div key={line.key} className="order-line">
             <strong>{line.service.name}</strong>
             <label>Artículo<input aria-label={'Artículo '+(index+1)} list="order-articles" maxLength={120} placeholder="Ej. saco azul" value={line.article} onChange={e=>edit(line.key,{article:e.target.value})}/></label>
-            <label>Cantidad ({line.service.unit})<input aria-label={'Cantidad '+(index+1)} type="number" required min={line.service.unit==='kg'?'.01':'1'} max="9999" step={line.service.unit==='kg'?'.01':'1'} value={line.quantity} onChange={e=>edit(line.key,{quantity:e.target.value})}/></label>
+            <label>Cantidad ({line.service.unit})<input aria-label={'Cantidad '+(index+1)} type="number" required min={10**-precision(line.service)} max="9999" step={10**-precision(line.service)} value={line.quantity} onChange={e=>edit(line.key,{quantity:e.target.value})}/></label>
             <button type="button" data-action="delete" aria-label={'Quitar renglón '+(index+1)} onClick={()=>setLines(prev=>prev.filter(item=>item.key!==line.key))}><Trash2 size={16}/></button>
           </div>)}
         </section>}

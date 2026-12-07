@@ -12,7 +12,9 @@ begin
   perform public.assign_staff(shop,manager_id,'manager');
   second_branch:=public.open_branch(shop,'Santiago','Calle de prueba',null,null,manager_id);
   insert into public.customers(laundry_id,name) values(shop,'Cliente de todas las sedes') returning id into customer;
-  insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','kg',25) returning id into service;
+  service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','25',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='kg')));
   ticket:=public.create_branch_order(shop,second_branch,customer,now()+interval '1 day','normal','',
     jsonb_build_array(jsonb_build_object('service_id',service,'quantity',2)));
   if (select branch_id from public.orders where id=ticket) is distinct from second_branch then raise exception 'Orden asignada a sede incorrecta'; end if;

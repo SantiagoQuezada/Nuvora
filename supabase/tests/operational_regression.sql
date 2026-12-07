@@ -13,8 +13,9 @@ begin
   second_branch:=public.open_branch(shop,'Sede de pruebas','Calle de prueba',null,null,null);
   insert into public.customers(laundry_id,name,document_type,document_no,phone)
     values(shop,'Cliente inicial','passport','PRUEBA123','8090000000') returning id into customer;
-  insert into public.services(laundry_id,name,unit,price)
-    values(shop,'Lavado de prueba','pieza',100) returning id into service;
+  service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado de prueba','price','100',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='pieza')));
   insert into public.expenses(laundry_id,branch_id,category,description,amount,spent_on)
     values(shop,second_branch,'otros','Gasto temporal',75,current_date) returning id into expense;
   if not exists(select from public.expenses where id=expense and amount=75 and branch_id=second_branch) then
@@ -25,10 +26,11 @@ begin
   update public.customers set name='Cliente actualizado' where id=customer;
   items:=jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1));
   first_order:=public.create_branch_order(shop,principal,customer,now()+interval '1 day','normal','',items);
-  update public.services set active=false where id=service;
+  perform public.save_commercial_catalog(shop,'services',service,'toggle','{"active":false}');
   if not exists(select from public.services where id=service and not active) then raise exception 'El servicio no se desactivó'; end if;
-  insert into public.services(laundry_id,name,unit,price)
-    values(shop,'Lavado actualizado','pieza',120) returning id into service;
+  service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado actualizado','price','120',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='pieza')));
   items:=jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1));
   second_order:=public.create_branch_order(shop,second_branch,customer,now()+interval '2 days','normal','',items);
   if not exists(select from public.orders where id=first_order and total=100 and branch_id=principal)

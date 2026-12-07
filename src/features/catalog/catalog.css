@@ -1,0 +1,60 @@
+.catalog-page{min-width:0}
+.catalog-page .management-page{width:100%}
+.catalog-heading,.catalog-heading-copy,.catalog-results>header{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.catalog-heading-copy{justify-content:flex-start}
+.catalog-heading h2,.catalog-heading p{margin:0}
+.catalog-heading p{margin-top:4px}
+.catalog-heading button,.catalog-tabs button,.catalog-results h3,.catalog-actions button{display:inline-flex;align-items:center;gap:7px}
+.catalog-heading button{flex-shrink:0}
+.catalog-tabs{display:flex;gap:7px;flex-wrap:wrap;padding:8px}
+.catalog-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+.catalog-metrics .panel{padding:12px 16px}
+.catalog-metrics dt,.catalog-results small,.catalog-filters label{font-size:.82rem}
+.catalog-metrics dd{margin:3px 0 0;font-size:1.3rem;font-weight:700}
+.catalog-results{padding:0;min-width:0}
+.catalog-results>header{justify-content:flex-start;padding:15px 18px}
+.catalog-results h3{margin:0;font-size:1rem}
+.catalog-filters{display:grid;grid-template-columns:minmax(180px,1.6fr) repeat(4,minmax(110px,1fr));gap:10px;padding:0 18px 15px;align-items:end}
+.catalog-filters label{display:grid;gap:5px;font-weight:600;min-width:0}
+.catalog-search span{position:relative;display:block}
+.catalog-search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted,#64748b)}
+.catalog-search input{width:100%;padding-inline-start:33px}
+.catalog-filters select{width:100%}
+.catalog-table{overflow-x:auto}
+.catalog-table th,.catalog-table td{padding:11px 14px;vertical-align:middle;font-size:.86rem}
+.catalog-table td,.catalog-table th{border-color:var(--management-line)}
+.catalog-filters input{background:var(--management-field);border-color:var(--management-line);color:var(--management-text)}
+.catalog-page .muted{color:var(--management-muted)}
+.catalog-table small{display:block;margin:4px 0;max-width:34ch;overflow-wrap:anywhere}
+.catalog-code{color:var(--primary,#2563eb);white-space:nowrap}
+[data-theme=dark] .catalog-code{color:#a5c3ff}
+.catalog-price{font-weight:700;white-space:nowrap}
+.catalog-status{display:inline-block;padding:3px 8px;border-radius:20px;font-size:.76rem;background:#eef2f7;color:#43516a}
+.catalog-status[data-active=true]{background:#d9f7e9;color:#146544}
+[data-theme=dark] .catalog-status{background:#334155;color:#e2e8f0}
+[data-theme=dark] .catalog-status[data-active=true]{background:#174637;color:#bdffe0}
+.catalog-actions summary{display:grid;place-items:center;width:34px;height:32px;cursor:pointer;border:1px solid var(--management-line);border-radius:8px}
+.catalog-actions summary::-webkit-details-marker{display:none}
+.catalog-actions div{display:grid;gap:5px;margin-top:6px}
+.catalog-actions button{justify-content:flex-start;padding:5px 8px;font-size:.8rem;white-space:nowrap}
+.catalog-pages{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:12px 18px}
+.catalog-empty,.catalog-results>.management-alert{margin:0;padding:18px}
+.catalog-editor textarea{min-height:65px;resize:vertical}
+.catalog-service-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;padding:9px 0;font-size:.78rem}
+.catalog-service-meta dt{color:var(--muted,#64748b)}
+.catalog-service-meta dd{margin:2px 0 0;overflow-wrap:anywhere}
+@media(max-width:1040px){.catalog-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.catalog-search{grid-column:span 2}}
+@media(max-width:680px){
+  .catalog-heading{align-items:flex-start;flex-direction:column}
+  .catalog-metrics{gap:7px}
+  .catalog-metrics .panel{padding:9px}
+  .catalog-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:12px}
+  .catalog-table table,.catalog-table tbody{display:block;width:100%}
+  .catalog-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .catalog-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:12px;border-top:1px solid var(--management-line)}
+  .catalog-table td{display:block;border:0;padding:0;white-space:normal;overflow-wrap:anywhere}
+  .catalog-table td::before{display:block;content:attr(data-label);font-size:.72rem;color:var(--management-muted);margin-bottom:2px}
+  .catalog-table td[data-label="Nombre"]{grid-column:1/-1;grid-row:1}
+  .catalog-table td[data-label="Acciones"]{grid-column:1/-1}
+  .catalog-actions div{display:flex;flex-wrap:wrap}
+}

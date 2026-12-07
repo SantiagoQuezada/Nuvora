@@ -11,7 +11,9 @@ begin
   insert into public.expenses(laundry_id,category,description,amount,spent_on) values(shop,'otros','Gasto sintético',10,current_date);
   perform public.assign_staff(shop,'00a60001-0000-4000-8000-000000000002','courier');
   insert into public.customers(laundry_id,name) values(shop,'Cliente sintético') returning id into c;
-  insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','kg',10) returning id into s;
+  s:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','10',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='kg')));
   insert into public.orders(laundry_id,customer_id,service_id,quantity) values(shop,c,s,1) returning id into o;
   insert into public.deliveries(laundry_id,order_id,courier_id,direction,contact_name,address,scheduled_at)
     values(shop,o,'00a60001-0000-4000-8000-000000000002','dropoff','Cliente sintético','Calle sintética 1',now()) returning id into d;

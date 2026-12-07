@@ -10,8 +10,12 @@ begin
     values(shop,'Cliente pasaporte','passport','TEST12345') returning id into customer;
   insert into public.customers(laundry_id,name,document_type,document_no) values(shop,'Cliente cédula','cedula','TEST12345');
   if not exists(select 1 from public.client_directory(shop) where id=customer and document_type='passport') then raise exception 'document not returned'; end if;
-  insert into public.services(laundry_id,name,unit,category,price) values(shop,'Lavado','kg','Básico',10.25) returning id into weight;
-  insert into public.services(laundry_id,name,unit,category,price) values(shop,'Tenis','par','Extras',12) returning id into pairs;
+  weight:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','10.25',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='kg')));
+  pairs:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Tenis','price','12',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Extras'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='par')));
   items := jsonb_build_array(jsonb_build_object('service_id',weight,'quantity',2.35,'article','Colcha'),
     jsonb_build_object('service_id',pairs,'quantity',2,'article','Tenis'));
   ticket := public.create_item_order(shop,customer,now()+interval '1 day','urgent','Separar colores',items);
