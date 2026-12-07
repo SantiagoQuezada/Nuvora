@@ -135,8 +135,8 @@ export function CorrectionDialog({target,api,close,done}:{
       {error&&<p className="billing-message is-error" role="alert">{error}</p>}
       <footer>
         <button type="button" disabled={busy} className="secondary" onClick={dismiss}>{error&&review?'Cerrar y actualizar':'Cerrar'}</button>
-        {review&&!request.current&&<button type="button" className="secondary" onClick={()=>setReview(false)}>Editar</button>}
-        <button disabled={!valid||busy} className="primary">{busy?'Registrando…':error&&review?'Reintentar':review?'Confirmar':labels[operation]}</button>
+        {review&&!request.current&&<button type="button" data-action="edit" className="secondary" onClick={()=>setReview(false)}>Editar</button>}
+        <button data-action={operation==='void_payment'?'delete':operation==='refund_item'?'payment':'edit'} disabled={!valid||busy} className="primary">{busy?'Registrando…':error&&review?'Reintentar':review?'Confirmar':labels[operation]}</button>
       </footer>
     </form>
   </dialog>

@@ -67,7 +67,7 @@ export function BranchControls({shop,role,scope,manageRetirement=false}:{shop:st
           setFailure('Actualiza la página para ver el nuevo estado de la sucursal.')
         }
       }}/>}
-      {showAdd&&<button className="secondary branch-add" disabled={opening} onClick={()=>void start()}><Plus size={16}/> {opening?'Cargando…':'Agregar sucursal'}</button>}
+      {showAdd&&<button data-action="create" className="secondary branch-add" disabled={opening} onClick={()=>void start()}><Plus size={16}/> {opening?'Cargando…':'Agregar sucursal'}</button>}
       </div>
     </section>}
     {failure&&<p role="alert" className="management-alert">{failure}</p>}

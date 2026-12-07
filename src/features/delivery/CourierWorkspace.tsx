@@ -28,12 +28,14 @@ export function CourierWorkspace({ laundry, deliveries, refresh }: {
           <h2>{item.contact_name}</h2>
           <p>{item.address}</p>
           {phone && /^\+?\d{5,20}$/.test(phone) && <a className="secondary contact" href={'tel:' + phone}>Llamar al contacto</a>}
-          {item.status === 'scheduled' ? <ActionForm label="Iniciar recorrido" onSubmit={async () => {
+          {item.status === 'scheduled' ? <ActionForm label="Iniciar recorrido" tone="advance" success="Recorrido iniciado correctamente."
+            confirm={{title:'Iniciar recorrido',message:'¿Confirmas que ya estás en camino para este servicio?',action:'Iniciar recorrido',tone:'advance'}} onSubmit={async () => {
             await result(client().from('deliveries').update({ status: 'in_transit' })
               .eq('laundry_id',laundry.id).eq('id',item.id).eq('status','scheduled').select('id').single())
             await refresh()
           }}>{null}</ActionForm> : <>
-            <ActionForm label="Confirmar con código" onSubmit={async data => {
+            <ActionForm label="Confirmar con código" tone="advance" success="Servicio de delivery completado correctamente."
+              confirm={{title:'Completar servicio',message:'¿Confirmas que realizaste este servicio y deseas validar el código?',action:'Validar código',tone:'advance'}} onSubmit={async data => {
               const ok = await result(client().rpc('complete_delivery',{
                 p_laundry: laundry.id, p_delivery: item.id, p_code: field(data,'code'),
               }))
@@ -43,7 +45,8 @@ export function CourierWorkspace({ laundry, deliveries, refresh }: {
               <label>Código del cliente<input name="code" inputMode="numeric" autoComplete="off" pattern="[0-9]{8}" maxLength={8} required /></label>
             </ActionForm>
             <details><summary>No pude completar el movimiento</summary>
-              <ActionForm label="Registrar intento fallido" onSubmit={async () => {
+              <ActionForm label="Registrar intento fallido" tone="edit" success="Intento fallido registrado correctamente."
+                confirm={{title:'Registrar intento fallido',message:'¿Confirmas que no se pudo completar este servicio?',action:'Registrar intento'}} onSubmit={async () => {
                 await result(client().from('deliveries').update({ status: 'failed' })
                   .eq('laundry_id',laundry.id).eq('id',item.id).eq('status','in_transit').select('id').single())
                 await refresh()

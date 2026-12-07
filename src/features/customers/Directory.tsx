@@ -1,4 +1,5 @@
 import {useConfirmation} from '../../components/useConfirmation'
+import {useActionSuccess} from '../../components/ActionFeedback'
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { IdCard, Search, Plus, Edit2, Eye, Trash2, X, User, Phone, Mail, MapPin, Users } from 'lucide-react';
@@ -96,6 +97,7 @@ function InputField({ label, value, onChange, type = 'text', placeholder, icon: 
 
 export function Directory({customers,currency,darkMode,canArchive,save,archive,history,openHistory}:Props) {
   const {ask,confirmation}=useConfirmation();
+  const success=useActionSuccess()
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -137,14 +139,14 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
     if(data.document_no && customers.some(c=>c.id!==editing?.id && c.document_no===data.document_no && (c.document_type??"cedula")===data.document_type)){setError('Ya hay un cliente con ese documento.');return}
     if(editing && !await ask({title:'Editar cliente',message:'¿Guardar los cambios en la ficha de '+editing.name+'?',action:'Guardar cambios'}))return;
     setBusy(true);setError('');
-    try{await save(data,editing);setShowModal(false);setMessage(editing?'Cambios guardados.':'Cliente creado.')}
+    try{await save(data,editing);setShowModal(false);success(editing?'Cliente actualizado correctamente.':'Cliente creado correctamente.')}
     catch{setError('No se pudo guardar. Comprueba los datos y si el documento está registrado.')}
     finally{setBusy(false)}
   }
   async function remove(c:Customer){
     if(!await ask({title:'Retirar cliente',message:'¿Retirar a '+c.name+' del directorio? Se conservarán todas sus órdenes.',action:'Retirar cliente',danger:true}))return;
     setBusy(true);
-    try{await archive(c);setMessage('Cliente retirado del directorio. Sus órdenes se conservaron.')}
+    try{await archive(c);success('Cliente retirado correctamente. Se conservó su historial.')}
     catch{setMessage('No se pudo retirar el cliente. Actualiza el directorio y verifica tus permisos.')}
     finally{setBusy(false)}
   }
@@ -178,11 +180,11 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
           </div>
         </div>
         <motion.button
-          whileHover={{ scale: 1.02, boxShadow: '0 8px 20px rgba(37,99,235,0.35)' }}
+          data-action="create"
+          whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}
           onClick={openAdd}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white"
-          style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)', boxShadow: '0 4px 12px rgba(37,99,235,0.3)' }}
         >
           <Plus size={16} /> Nuevo Cliente
         </motion.button>
@@ -265,30 +267,21 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-1">
                         <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-                          aria-label={"Historial de "+c.name} onClick={() => {if(openHistory)openHistory(c.id);else {setPage(0);setShowHistory(c)}}}
+                          data-action="view" aria-label={"Historial de "+c.name} onClick={() => {if(openHistory)openHistory(c.id);else {setPage(0);setShowHistory(c)}}}
                           className="h-7 rounded-lg flex items-center gap-1 px-2 text-xs font-medium transition-colors duration-150"
-                          style={{ color: '#10B981' }}
-                          onMouseEnter={e => { e.currentTarget.style.background = '#DCFCE7'; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
                           title="Ver historial">
                           <Eye size={13} />
                           <span>Historial</span>
                         </motion.button>
                         <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-                          aria-label={"Editar a "+c.name} onClick={() => openEdit(c)}
+                          data-action="edit" aria-label={"Editar a "+c.name} onClick={() => openEdit(c)}
                           className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150"
-                          style={{ color: '#2563EB' }}
-                          onMouseEnter={e => { e.currentTarget.style.background = '#EFF6FF'; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
                           title="Editar">
                           <Edit2 size={13} />
                         </motion.button>
                         <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-                          aria-label={"Eliminar a "+c.name} disabled={busy || !canArchive} onClick={() => remove(c)}
+                          data-action="delete" aria-label={"Eliminar a "+c.name} disabled={busy || !canArchive} onClick={() => remove(c)}
                           className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150"
-                          style={{ color: '#EF4444' }}
-                          onMouseEnter={e => { e.currentTarget.style.background = '#FEE2E2'; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
                           title="Eliminar">
                           <Trash2 size={13} />
                         </motion.button>
@@ -327,7 +320,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
             </button>
             <motion.button disabled={busy} type="submit" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
               className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white"
-              style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)' }}>
+              data-action={editing?'edit':'create'}>
               {editing ? 'Guardar cambios' : 'Crear cliente'}
             </motion.button>
           </div>

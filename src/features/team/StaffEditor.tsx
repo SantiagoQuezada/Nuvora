@@ -3,6 +3,7 @@ import {documentInput} from '../../lib/documentInput'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {UserRound,Check,Copy,KeyRound,X} from 'lucide-react'
 import {useConfirmation} from '../../components/useConfirmation'
+import {useActionSuccess} from '../../components/ActionFeedback'
 import {localDay} from '../../lib/supabase'
 import type {AppUser,UserInput,UserRole} from './Users'
 import {StaffWorkFields} from './StaffWorkFields'
@@ -24,6 +25,7 @@ export function StaffEditor({editing,close,save,shop,payCurrency,manager=false}:
   const [payLoading,setPayLoading]=useState(false)
   const existingPhoto=useStaffPhoto(shop,editing?.id)
   const {ask,confirmation}=useConfirmation()
+  const success=useActionSuccess()
   useEffect(()=>{dialog.current?.showModal()},[])
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(busy||payLoading)return
@@ -47,7 +49,8 @@ export function StaffEditor({editing,close,save,shop,payCurrency,manager=false}:
     try{
       const photo=photoDraft?await cropStaffPhoto(photoDraft):removePhoto?null:undefined
       const credential=await save({first,last,name,email:email.trim(),kind,document,birth,role,status,work,photo,pay})
-      if(credential)setPassword(credential);else close()
+      if(credential)setPassword(credential)
+      else{close();success(editing?'Usuario actualizado correctamente.':'Usuario creado correctamente.')}
     }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar el usuario.')}
     finally{setBusy(false)}
   }
@@ -75,7 +78,7 @@ export function StaffEditor({editing,close,save,shop,payCurrency,manager=false}:
     </fieldset>
     {!editing&&<p className="staff-key"><KeyRound size={16}/> Al crear la cuenta recibirás su contraseña inicial.</p>}
     {error&&<p role="alert" className="error">{error}</p>}
-    <div className="staff-footer grid grid-cols-2 gap-2"><button className="secondary" type="button" onClick={close} disabled={busy}>Cancelar</button><button className="primary" disabled={busy||payLoading}>{busy?'Guardando…':editing?'Guardar cambios':'Crear usuario'}</button></div></form>}
+    <div className="staff-footer grid grid-cols-2 gap-2"><button className="secondary" type="button" onClick={close} disabled={busy}>Cancelar</button><button data-action={editing?'edit':'create'} className="primary" disabled={busy||payLoading}>{busy?'Guardando…':editing?'Guardar cambios':'Crear usuario'}</button></div></form>}
     {confirmation}
   </dialog>
 }

@@ -101,7 +101,7 @@ export function PaymentModal({order,batch,currency,api,close,done,tracker}:Payme
               <small>Evita incluir números completos de tarjetas o cuentas.</small>
               {referenceError&&<small className="billing-field-error" id={'ref-error-'+i}>Escribe la referencia de la transferencia.</small>}
             </label>}
-            {lines.length>1&&<button type="button" className="secondary" onClick={()=>{setTouched({});setLines(rows=>rows.filter((_,j)=>i!==j))}}>Quitar método {i+1}</button>}
+            {lines.length>1&&<button type="button" data-action="delete" className="secondary" onClick={()=>{setTouched({});setLines(rows=>rows.filter((_,j)=>i!==j))}}>Quitar método {i+1}</button>}
           </div>
         })}
         <button type="button" className="secondary billing-add" disabled={lines.length>=12} onClick={()=>setLines([...lines,cashLine()])}><Plus size={16}/> Agregar otro método</button>
@@ -115,7 +115,7 @@ export function PaymentModal({order,batch,currency,api,close,done,tracker}:Payme
       {error&&<div className="billing-message is-error" role="alert">{error}{retry&&<p>Reintenta para verificar el mismo cobro sin duplicarlo.</p>}</div>}
       <footer>
         <button type="button" disabled={busy||(retry&&!tracker)} className="secondary" onClick={close}>{stale?'Volver y actualizar':retry?'Salir y conservar recuperación':'Cancelar'}</button>
-        {!stale&&<button disabled={!valid||busy} className="primary">{busy?'Registrando…':retry?'Verificar y reintentar':'Confirmar cobro'}</button>}
+        {!stale&&<button data-action="payment" disabled={!valid||busy} className="primary">{busy?'Registrando…':retry?'Verificar y reintentar':'Confirmar cobro'}</button>}
       </footer>
     </form>
   </dialog>

@@ -33,6 +33,6 @@ export function OrderActions({order,currency,onClose,cancel,edit,payment,finance
         {payment.lock_reason&&<p>{payment.lock_reason}</p>}
         {payment.document_status==='draft'&&payment.can_edit&&<p>Al editar esta orden se descartará el borrador actual.</p>}
       </section>:<p>{financeMode==='legacy'?(order.paid_at?'Pagado':'Pendiente de pago'):'Saldo sin verificar'}</p>}
-      {order.notes&&<p>{order.notes}</p>}{edit&&<button className="primary" onClick={edit}>Editar orden</button>}{cancel&&<button className="cancel-order" onClick={cancel}>Cancelar orden</button>}</div>
+      {order.notes&&<p>{order.notes}</p>}{edit&&<button data-action="edit" className="primary" onClick={edit}>Editar orden</button>}{cancel&&<button data-action="delete" className="cancel-order" onClick={cancel}>Cancelar orden</button>}</div>
   </dialog>
 }

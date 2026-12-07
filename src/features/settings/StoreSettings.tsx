@@ -25,7 +25,9 @@ export function StoreSettings({ laundry }: { laundry: Laundry }) {
   return <section className="panel"><h2>Datos del negocio</h2>
     <p className="muted">{laundry.name} · {laundry.currency}</p>
     {error ? <p role="alert" className="error">{error}</p> : !store ? <p role="status">Cargando…</p> :
-      <ActionForm key={JSON.stringify(store)} label="Guardar datos" onSubmit={async data => {
+      <ActionForm key={JSON.stringify(store)} label="Guardar datos" tone="edit"
+        confirm={{title:'Actualizar datos de la lavandería',message:'¿Guardar los cambios de configuración de '+laundry.name+'?',action:'Guardar cambios'}}
+        success="Datos de la lavandería actualizados correctamente." onSubmit={async data => {
         const file=data.get('invoice_logo')
         const name=field(data,'legal_name')
         if(name&&name.length<2)throw Error('La razón social necesita al menos dos caracteres.')

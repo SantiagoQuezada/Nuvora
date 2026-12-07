@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react'
 import {ArchiveRestore,Trash2} from 'lucide-react'
 import {useConfirmation} from '../../components/useConfirmation'
+import {useActionSuccess} from '../../components/ActionFeedback'
 import {client} from '../../lib/supabase'
 
 type BranchSummary={id:string;name:string;active:boolean}
@@ -8,7 +9,7 @@ type Usage={history:boolean;assigned:boolean;pending:boolean}
 type Action='delete'|'archive'|'restore'
 
 const changes:Record<Action,{title:string;label:string;success:string}> = {
-  delete:{title:'Eliminar sucursal',label:'Eliminar definitivamente',success:'Sucursal eliminada.'},
+  delete:{title:'Eliminar sucursal',label:'Eliminar definitivamente',success:'Sucursal eliminada correctamente.'},
   archive:{title:'Archivar sucursal',label:'Archivar sucursal',success:'Sucursal archivada. Su historial sigue disponible.'},
   restore:{title:'Reactivar sucursal',label:'Reactivar sucursal',success:'Sucursal reactivada.'},
 }
@@ -17,6 +18,7 @@ export function BranchRetirement({shop,branch,onChanged}:{
   shop:string;branch:BranchSummary;onChanged:(message:string,action:Action)=>Promise<void>
 }){
   const {ask,confirmation}=useConfirmation()
+  const success=useActionSuccess()
   const pending=useRef(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -54,6 +56,7 @@ export function BranchRetirement({shop,branch,onChanged}:{
       const copy=changes[action]
       if(await ask({title:copy.title,message:branch.name+'. '+detail,action:copy.label,danger:action!=='restore'})){
         await request(action)
+        success(copy.success)
         await onChanged(copy.success,action)
       }
     }catch(e){
@@ -65,7 +68,7 @@ export function BranchRetirement({shop,branch,onChanged}:{
   }
 
   return <>
-    <button type="button" className={branch.active?'secondary branch-remove':'secondary'} disabled={busy} onClick={()=>void change()}>
+    <button type="button" data-action={branch.active?'delete':'advance'} className="secondary" disabled={busy} onClick={()=>void change()}>
       {branch.active?<Trash2 size={16}/>:<ArchiveRestore size={16}/>} {busy?'Comprobando…':branch.active?'Eliminar sucursal':'Reactivar sucursal'}
     </button>
     {error&&<p className="management-alert branch-retirement-error" role="alert">{error}</p>}

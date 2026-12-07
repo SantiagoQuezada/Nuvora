@@ -1,0 +1,21 @@
+button[data-action="delete"]{--action-bg:#fff0f1;--action-text:#9f1f32;--action-border:#f2a4ae;--action-hover:#fcd9df}
+button[data-action="edit"]{--action-bg:#fff4c5;--action-text:#633a00;--action-border:#edc867;--action-hover:#ffeba0}
+button[data-action="create"]{--action-bg:#126342;--action-text:#fff;--action-border:#126342;--action-hover:#0b4d32}
+button[data-action="view"]{--action-bg:#f2ebff;--action-text:#5833a1;--action-border:#dfcef9;--action-hover:#e9dcff}
+button[data-action="advance"]{--action-bg:#e0f5ff;--action-text:#075474;--action-border:#a8d9ec;--action-hover:#c7ebfa}
+button[data-action="payment"]{--action-bg:#156664;--action-text:#fff;--action-border:#156664;--action-hover:#104e4d}
+[data-theme="dark"] button[data-action="delete"]{--action-bg:#482331;--action-text:#ffd0d7;--action-border:#914456;--action-hover:#612d40}
+[data-theme="dark"] button[data-action="edit"]{--action-bg:#483719;--action-text:#ffe397;--action-border:#927036;--action-hover:#5d4721}
+[data-theme="dark"] button[data-action="view"]{--action-bg:#37294f;--action-text:#e8d7ff;--action-border:#6f5794;--action-hover:#473462}
+[data-theme="dark"] button[data-action="advance"]{--action-bg:#1b3b4c;--action-text:#baedff;--action-border:#426879;--action-hover:#254d61}
+:root button[data-action]{background:var(--action-bg);color:var(--action-text);border:1px solid var(--action-border)}
+:root button[data-action]:not(:disabled):hover{background:var(--action-hover);color:var(--action-text);border-color:var(--action-border)}
+button[data-action]:focus-visible{outline:2px solid #285dd3;outline-offset:2px}
+[data-theme="dark"] button[data-action]:focus-visible{outline-color:#b2c9ff}
+button[data-action]:disabled{opacity:.65;cursor:not-allowed}
+.nuvora-confirm button[data-action="delete"]{--action-bg:#ad263a;--action-text:white;--action-border:#ad263a;--action-hover:#8d1d30}
+.nuvora-confirm.action-success{padding:24px;text-align:center}
+.nuvora-confirm.action-success[data-theme="dark"]{background:#1f2d41;color:#edf5ff;border-color:#42536a}
+.action-success .action-success-icon{display:block;margin:0 auto 12px;padding:10px;box-sizing:content-box;border-radius:50%;background:#e1f5ea;color:#126342}
+.action-success h2{display:block;margin:0 0 18px;font-size:1rem}
+.action-success button{width:100%}

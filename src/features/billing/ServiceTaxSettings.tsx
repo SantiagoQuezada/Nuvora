@@ -1,6 +1,8 @@
 import {Settings2} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import type {BillingApi} from './billingApi'
+import {useActionSuccess} from '../../components/ActionFeedback'
+import {useConfirmation} from '../../components/useConfirmation'
 
 type Rule={
   id:string;name:string;classification:'taxable'|'exempt'|'not_subject'|null
@@ -14,7 +16,8 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
   const [rate,setRate]=useState('')
   const [pending,setPending]=useState(false)
   const [error,setError]=useState('')
-  const [saved,setSaved]=useState(false)
+  const success=useActionSuccess()
+  const {ask,confirmation}=useConfirmation()
   const saving=useRef(false)
   const taxable=rule?.classification==='taxable'
   const rateValue=rate.replace(',','.')
@@ -24,7 +27,6 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
   function select(service?:Rule){
     setRule(service)
     setRate(service?.rate==null?'':String(service.rate))
-    setSaved(false)
   }
 
   useEffect(()=>{
@@ -41,16 +43,16 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
     saving.current=true
     setPending(true)
     setError('')
-    setSaved(false)
     try{
+      if(!await ask({title:'Actualizar impuesto',message:'¿Guardar los cambios de impuestos para '+rule.name+'?',action:'Guardar impuesto'}))return
       await api('tax_save',{
         service:rule.id,classification:rule.classification,included:rule.included,
         name:rule.taxName,code:rule.code,rate:rateValue,
       })
+      success('Impuesto actualizado correctamente.')
       const updated=await api<Rule[]>('tax_services',{})
       setServices(updated)
       select(updated.find(service=>service.id===rule.id))
-      setSaved(true)
     }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar la configuración.')}
     finally{saving.current=false;setPending(false)}
   }
@@ -66,7 +68,7 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
         <label>Servicio<select value={rule.id} onChange={e=>select(services?.find(service=>service.id===e.target.value))}>
           {services?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
         </select></label>
-        <label>Tratamiento<select value={rule.classification??''} onChange={e=>{setSaved(false);setRule({...rule,classification:e.target.value as Rule['classification']})}}>
+        <label>Tratamiento<select value={rule.classification??''} onChange={e=>setRule({...rule,classification:e.target.value as Rule['classification']})}>
           <option value="" disabled>Selecciona el tratamiento</option>
           <option value="taxable">Gravado</option><option value="exempt">Exento</option><option value="not_subject">No sujeto</option>
         </select></label>
@@ -80,9 +82,9 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
         </>}
       </fieldset>}
       {error&&<p className="billing-message is-error" role="alert">{error}</p>}
-      {saved&&<p className="billing-message is-success" role="status">Configuración guardada.</p>}
       <footer><button type="button" disabled={pending} className="secondary" onClick={close}>Cerrar</button>
-        <button className="primary" disabled={!valid||pending}>{pending?'Guardando…':'Guardar impuesto'}</button></footer>
+        <button data-action="edit" className="primary" disabled={!valid||pending}>{pending?'Guardando…':'Guardar impuesto'}</button></footer>
     </form>
+    {confirmation}
   </dialog>
 }

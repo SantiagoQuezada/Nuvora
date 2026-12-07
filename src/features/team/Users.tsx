@@ -3,6 +3,7 @@ import {StaffAvatar} from './StaffAvatar'
 import type {StaffWorkProfile} from './StaffWorkFields'
 import type {PayTerms} from './StaffPayFields'
 import {useConfirmation} from '../../components/useConfirmation'
+import {useActionSuccess} from '../../components/ActionFeedback'
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Activity, Plus, X, Building2, Edit2, KeyRound, Power, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
@@ -21,12 +22,13 @@ function relativeLogin(timestamp:string){
 
 export function Users({users,save,darkMode,demo=false,recover,assign,activity,toggleActive,shop,photoVersion,payCurrency,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;shop?:string;photoVersion?:number;payCurrency?:string;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void;activity?:(user:AppUser)=>void;toggleActive?:(user:AppUser,enabled:boolean)=>Promise<void>}) {
   const {ask,confirmation}=useConfirmation()
+  const success=useActionSuccess()
   const [sending,setSending]=useState(false)
   const [recoveryStatus,setRecoveryStatus]=useState('')
   async function sendRecovery(user:AppUser){
     if(sending||!recover||!await ask({title:'Recuperar acceso',message:'¿Enviar el enlace de recuperación a '+user.name+'?',action:'Enviar enlace'}))return
     setSending(true);setRecoveryStatus('')
-    try{await recover(user);setRecoveryStatus('Se solicitó el envío del enlace de recuperación.')}
+    try{await recover(user);success('Se solicitó el envío del enlace de recuperación.')}
     catch(error){setRecoveryStatus(error instanceof Error?error.message:'No se pudo enviar el enlace.')}
     finally{setSending(false)}
   }
@@ -35,7 +37,7 @@ export function Users({users,save,darkMode,demo=false,recover,assign,activity,to
     const enabled=user.status!=='Activo',action=enabled?'Activar usuario':'Desactivar usuario'
     if(!await ask({title:action,message:enabled?'¿Activar a '+user.name+'?':'¿Desactivar a '+user.name+'? Se conservará su historial.',action,danger:!enabled}))return
     setSending(true);setRecoveryStatus('')
-    try{await toggleActive(user,enabled);setRecoveryStatus(enabled?'Usuario activado.':'Usuario desactivado.')}
+    try{await toggleActive(user,enabled);success(enabled?'Usuario activado correctamente.':'Usuario desactivado correctamente.')}
     catch{setRecoveryStatus('No se pudo cambiar el estado. Comprueba el alcance de la cuenta.')}
     finally{setSending(false)}
   }
@@ -92,10 +94,9 @@ export function Users({users,save,darkMode,demo=false,recover,assign,activity,to
 
       {/* Toolbar */}
       <div className="flex justify-end">
-        <motion.button whileHover={{ scale: 1.02, boxShadow: '0 8px 20px rgba(37,99,235,0.35)' }} whileTap={{ scale: 0.97 }}
+        <motion.button data-action="create" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
           disabled={!canCreate} onClick={openAdd}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white"
-          style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)', boxShadow: '0 4px 12px rgba(37,99,235,0.3)' }}>
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white">
           <Plus size={16} /> Nuevo usuario
         </motion.button>
       </div>
@@ -156,18 +157,15 @@ export function Users({users,save,darkMode,demo=false,recover,assign,activity,to
                   </div>
                   <div className="text-xs mt-2" style={{ color: textMuted }}>Último acceso: {user.lastLoginAt?relativeLogin(user.lastLoginAt)+' · ':''}{user.lastLogin}</div>
                 </div>
-                {activity&&<button type="button" className="row-action" aria-label={'Ver actividad de '+user.name} onClick={()=>activity(user)}><Activity size={14}/></button>}
-                {toggleActive&&!user.owner&&<button type="button" className="row-action" disabled={sending}
+                {activity&&<button type="button" data-action="view" className="row-action" aria-label={'Ver actividad de '+user.name} onClick={()=>activity(user)}><Activity size={14}/></button>}
+                {toggleActive&&!user.owner&&<button type="button" data-action={user.status==='Activo'?'delete':'advance'} className="row-action" disabled={sending}
                   aria-label={(user.status==='Activo'?'Desactivar a ':'Activar a ')+user.name} onClick={()=>void changeActive(user)}><Power size={14}/></button>}
-                {assign&&!user.owner&&<button type="button" className="row-action" aria-label={'Asignar sucursales a '+user.name} onClick={()=>assign(user)}><Building2 size={14}/></button>}
+                {assign&&!user.owner&&<button type="button" data-action="edit" className="row-action" aria-label={'Asignar sucursales a '+user.name} onClick={()=>assign(user)}><Building2 size={14}/></button>}
                 {recover&&!user.owner&&user.status==='Activo'&&<button type="button" className="row-action" disabled={sending}
                   aria-label={'Recuperar acceso de '+user.name} title="Enviar enlace de recuperación" onClick={()=>void sendRecovery(user)}><KeyRound size={14}/></button>}
                 <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-                  aria-label={"Editar a "+user.name} onClick={() => openEdit(user)}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150 flex-shrink-0"
-                  style={{ color: '#2563EB' }}
-                  onMouseEnter={e => { e.currentTarget.style.background = '#EFF6FF'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
+                  data-action="edit" aria-label={"Editar a "+user.name} onClick={() => openEdit(user)}
+                  className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150 flex-shrink-0">
                   <Edit2 size={13} />
                 </motion.button>
               </div>

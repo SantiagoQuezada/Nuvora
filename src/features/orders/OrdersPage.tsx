@@ -1,4 +1,5 @@
 import {useConfirmation} from '../../components/useConfirmation'
+import {useActionSuccess} from '../../components/ActionFeedback'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
 import {OrderActions} from './OrderActions'
 import {useEffect,useState} from 'react'
@@ -18,6 +19,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
   save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>
 }){
   const {ask,confirmation}=useConfirmation()
+  const success=useActionSuccess()
   const [detail,setDetail]=useState<Order|null>(null)
   const [editing,setEditing]=useState<Order>()
   const [modal,setModal]=useState(false)
@@ -54,7 +56,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
     const cancelling=state==='cancelled'
     if(!await ask({title:cancelling?'Cancelar orden':'Cambiar estado',message:orderLabel(order)+' — '+(customerById.get(order.customer_id)?.name??'Cliente'),stateLabel:titles[state],action:cancelling?'Sí, cancelar orden':'Confirmar',danger:cancelling}))return
     setBusy(true);setStatus('')
-    try{await advance(order,state);setStatus('Estado actualizado.')}
+    try{await advance(order,state);success(cancelling?'Orden cancelada correctamente.':'Estado de la orden actualizado correctamente.')}
     catch{setStatus('No se pudo actualizar la orden. Actualiza la lista y vuelve a intentarlo.')}
     finally{setBusy(false)}
   }
@@ -69,7 +71,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
       <label className="directory-search"><Search size={17}/>
         <input type="search" className="pl-9" aria-label="Buscar órdenes" placeholder="Buscar por número de orden, cliente, documento o teléfono…" value={query} onChange={e=>setQuery(e.target.value)}/>
       </label>
-      {canCreate&&<button className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>}
+      {canCreate&&<button data-action="create" className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>}
     </div>
     <fieldset className="order-list-filters panel">
       <legend>Filtrar órdenes</legend>
@@ -109,7 +111,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
               {payment.invoice_number&&<small>{payment.invoice_number}</small>}
             </>:finance.kind==='legacy'?<span className={'order-status '+(order.paid_at?'ready':'washing')}>{order.paid_at?'Pagado':'Pendiente'}</span>
               :<small>{finance.kind==='pending'?'Consultando…':'Saldo sin verificar'}</small>}</td>
-            <td className="orders-card-actions"><div className="row-actions">{following?<button className="row-action advance" disabled={busy} onClick={()=>change(order,following)}>Avanzar <ChevronRight size={14}/></button>
+            <td className="orders-card-actions"><div className="row-actions">{following?<button data-action="advance" className="row-action advance" disabled={busy} onClick={()=>change(order,following)}>Avanzar <ChevronRight size={14}/></button>
               :<span className="row-end"><Check size={14}/>{titles[order.status]}</span>}
               <button className="row-action" onClick={()=>setDetail(order)}><Ellipsis size={14}/> Más acciones</button>
             </div></td>
@@ -128,6 +130,6 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
       openPayments={openPayments&&detailFinance&&(detailFinance.applied>0||detailFinance.received>0)
         ?()=>openPayments(detailFinance.invoice_number??detailFinance.order_number):undefined} financeMode={finance.kind} currency={currency} onClose={()=>setDetail(null)} edit={(detailFinance?.can_edit||legacyEdit)&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={(detailFinance?.can_cancel||legacyEdit)&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
     {confirmation}
-    {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus(editing?'Orden actualizada.':'Orden creada.')}}/>}
+    {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus('');success(editing?'Orden actualizada correctamente.':'Orden creada correctamente.')}}/>}
   </div>
 }

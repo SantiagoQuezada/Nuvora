@@ -10,7 +10,7 @@ export function BranchEditor({shop,names,people,close,created}:{shop:string;name
   function dismiss(){if(!dialog.current?.querySelector('fieldset:disabled'))close()}
   return <dialog ref={dialog} className="order-editor management-dialog" aria-labelledby="branch-title" onCancel={event=>{event.preventDefault();dismiss()}}>
     <header className="management-heading"><div className="management-icon"><Building2 size={20}/></div><div><h2 id="branch-title">Nueva sucursal</h2><p>Completa los datos de la sede que vas a abrir.</p></div><button type="button" aria-label="Cerrar" onClick={dismiss}><X size={19}/></button></header>
-    <ManagementForm validate={data=>{
+    <ManagementForm success="Sucursal creada correctamente." validate={data=>{
       const errors:Record<string,string>={}
       const name=field(data,'name'),phone=field(data,'phone'),manager=field(data,'manager')
       if(name.length<2||name.length>100)errors.name='Escribe un nombre de 2 a 100 caracteres.'
@@ -35,7 +35,7 @@ export function BranchEditor({shop,names,people,close,created}:{shop:string;name
       <label>Horario<input name="hours" maxLength={160} placeholder="Lun. a sáb. · 8:00 a. m. – 6:00 p. m." aria-invalid={!!errors.hours} aria-describedby={errors.hours?'branch-hours-error':undefined}/><FieldError id="branch-hours-error" message={errors.hours}/></label>
       <label className="management-wide">Administrador inicial<ManagementSelect name="manager" aria-invalid={!!errors.manager} aria-describedby={errors.manager?'branch-manager-error':undefined} defaultValue=""><option value="">Propietario de la lavandería</option>
         {people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</ManagementSelect><FieldError id="branch-manager-error" message={errors.manager}/></label>
-      <div className="management-actions"><button type="button" className="secondary" onClick={close}>Cancelar</button><button className="primary">Crear sucursal</button></div>
+      <div className="management-actions"><button type="button" className="secondary" onClick={close}>Cancelar</button><button data-action="create" className="primary">Crear sucursal</button></div>
     </>}</ManagementForm>
   </dialog>
 }

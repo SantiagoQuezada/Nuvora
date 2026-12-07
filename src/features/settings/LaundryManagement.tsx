@@ -14,7 +14,7 @@ export function LaundryManagement({memberships,activeId,select,create}:{membersh
     <header className="management-heading">
       <span className="management-icon"><Building2 size={20}/></span>
       <div><h1 id="laundry-title">{activeId?'Lavanderías':'Configura tu lavandería'}</h1><p>Administra las lavanderías a las que tienes acceso.</p></div>
-      {activeId&&!adding&&<button type="button" className="primary" onClick={()=>{setNotice('');setAdding(true)}}><Plus size={16}/> Nueva lavandería</button>}
+      {activeId&&!adding&&<button type="button" data-action="create" className="primary" onClick={()=>{setNotice('');setAdding(true)}}><Plus size={16}/> Nueva lavandería</button>}
     </header>
     {notice&&<p role="status" className="management-success">{notice}</p>}
     {memberships.length>0&&<ul className="laundry-list">
@@ -25,7 +25,7 @@ export function LaundryManagement({memberships,activeId,select,create}:{membersh
     </ul>}
     {adding&&<section className="laundry-create" aria-label="Nueva lavandería">
       {activeId&&<h2>Nueva lavandería</h2>}
-      <ManagementForm validate={data=>{
+      <ManagementForm success="Lavandería creada correctamente." validate={data=>{
         const name=field(data,'name')
         const errors:Record<string,string>={}
         if(name.length<2||name.length>100)errors.name='Escribe un nombre de 2 a 100 caracteres.'
@@ -35,7 +35,7 @@ export function LaundryManagement({memberships,activeId,select,create}:{membersh
       }} save={async data=>{await create(field(data,'name'),field(data,'currency'));setAdding(false);setNotice('Lavandería registrada correctamente.')}}>{errors=><>
         <label>Nombre de la lavandería *<input name="name" required maxLength={100} placeholder="Ej. Nuvora Lavandería" aria-invalid={!!errors.name} aria-describedby={errors.name?'laundry-name-error':undefined}/><FieldError id="laundry-name-error" message={errors.name}/></label>
         <label>Moneda *<ManagementSelect name="currency" required defaultValue="DOP" aria-invalid={!!errors.currency} aria-describedby={errors.currency?'laundry-currency-error':undefined}>{currencies.map(code=><option value={code} key={code}>{code} · {currencyNames.of(code)}</option>)}</ManagementSelect><FieldError id="laundry-currency-error" message={errors.currency}/></label>
-        <div className="management-actions">{activeId&&<button type="button" className="secondary" onClick={()=>setAdding(false)}>Cancelar</button>}<button type="submit" className="primary">Crear lavandería</button></div>
+        <div className="management-actions">{activeId&&<button type="button" className="secondary" onClick={()=>setAdding(false)}>Cancelar</button>}<button data-action="create" type="submit" className="primary">Crear lavandería</button></div>
       </>}</ManagementForm>
     </section>}
   </section>

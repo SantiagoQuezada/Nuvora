@@ -14,7 +14,7 @@ export function Deliveries({ laundry, deliveries, orders, customers, refresh }: 
   const visible = deliveries.filter(item => !filter || item.status === filter)
   return <div className="stack">
     <section className="panel"><h2>Programar retiro o entrega</h2>
-      {eligible.length ? <ActionForm label="Programar" onSubmit={async data => {
+      {eligible.length ? <ActionForm label="Programar" tone="create" success="Servicio de delivery programado correctamente." onSubmit={async data => {
         const order = eligible.find(item => item.id === field(data,'order'))
         const customer = customers.find(item => item.id === order?.customer_id)
         if (!order || !customer) throw new Error('Selecciona un pedido con cliente.')
@@ -43,7 +43,8 @@ export function Deliveries({ laundry, deliveries, orders, customers, refresh }: 
         </div>
         {item.courier_id && (item.status === 'scheduled' || item.status === 'in_transit') &&
           <IssueDeliveryCode key={item.courier_id} laundryId={laundry.id} deliveryId={item.id} />}
-        {item.status !== 'delivered' && <ActionForm label="Actualizar" onSubmit={async data => {
+        {item.status !== 'delivered' && <ActionForm label="Actualizar" tone="edit" success="Servicio de delivery actualizado correctamente."
+          confirm={{title:'Actualizar delivery',message:'¿Guardar los cambios de este servicio de delivery?',action:'Guardar cambios'}} onSubmit={async data => {
           const status = field(data,'status')
           const courierId = field(data,'courier')
           const schedule = field(data,'schedule')

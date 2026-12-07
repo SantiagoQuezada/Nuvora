@@ -6,7 +6,8 @@ export function InitialPassword(){
   return <main className="gate"><section className="panel">
     <h1>Cambia tu contraseña inicial</h1>
     <p className="muted">Elige una contraseña nueva de al menos 12 caracteres para entrar a Nuvora.</p>
-    <ActionForm label="Guardar contraseña" onSubmit={async form=>{
+    <ActionForm label="Guardar contraseña" tone="edit" success="Contraseña actualizada correctamente."
+      confirm={{title:'Actualizar contraseña',message:'¿Guardar la nueva contraseña de tu cuenta?',action:'Guardar contraseña'}} onSubmit={async form=>{
       const password=String(form.get('password')??'')
       if(password!==form.get('confirmation'))throw Error('Las contraseñas no coinciden.')
       const {data,error}=await client().functions.invoke('create-staff',{body:{action:'change-initial-password',password}})

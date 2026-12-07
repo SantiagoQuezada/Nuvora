@@ -71,7 +71,7 @@ export function CreateDraftDialog({api,order,currency,canOfferCredit,close,creat
       <fieldset disabled={busy} className="bill-fields"><InvoiceTermsFields terms={terms} change={setTerms} canOfferCredit={canOfferCredit}/></fieldset>
       {error&&<p className="billing-message is-error" role="alert">{error}</p>}
       <footer><button type="button" className="secondary" disabled={busy} onClick={close}>Cancelar</button>
-        <button className="primary" disabled={busy}>{busy?'Preparando…':'Crear y revisar borrador'}</button></footer>
+        <button className="primary" data-action="create" disabled={busy}>{busy?'Preparando…':'Crear y revisar borrador'}</button></footer>
     </form>
   </dialog>
 }

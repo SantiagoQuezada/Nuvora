@@ -46,7 +46,7 @@ export function StaffPhotoEditor({draft,change,existing,removed,remove}:{draft?:
         }
         setError('');change({file,zoom:1,x:.5,y:.5})
       }}/></label>
-      {(draft||source)&&<button type="button" className="secondary" onClick={()=>{setError('');remove()}}>Quitar foto</button>}
+      {(draft||source)&&<button type="button" data-action="delete" className="secondary" onClick={()=>{setError('');remove()}}>Quitar foto</button>}
     </div>
     {draft&&<div className="grid gap-2 sm:grid-cols-2">
       <label>Zoom<input type="range" min={1} max={3} step={.05} value={draft.zoom} onChange={e=>change({...draft,zoom:+e.target.value})}/></label>

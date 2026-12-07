@@ -5,6 +5,7 @@ import {Banknote,CreditCard,ArrowRight,CheckCircle,Search,Receipt,Printer} from 
 import type {Customer,Order,Service} from '../../lib/models'
 import {localDay,money} from '../../lib/supabase'
 import './sales.css'
+import {useActionSuccess} from '../../components/ActionFeedback'
 
 const methods=[{id:'cash',label:'Efectivo',hint:'Pago en físico',Icon:Banknote},{id:'debit',label:'Tarjeta de débito',hint:'Débito bancario',Icon:CreditCard},{id:'credit',label:'Tarjeta de crédito',hint:'Crédito bancario',Icon:CreditCard},{id:'transfer',label:'Transferencia',hint:'Transferencia bancaria',Icon:ArrowRight}]
 const statuses={ready:'Listo',received:'Recibido',completed:'Entregado',washing:'En proceso',cancelled:'Cancelado'}
@@ -16,6 +17,7 @@ function lines(o:Order,services:Service[]){
 }
 type Data={orders:Order[];customers:Customer[];services:Service[];currency:string;brand:string;pay:(o:Order,m:string)=>Promise<Order>}
 export function SalesDesk({orders,customers,services,currency,brand,pay}:Data){
+  const success=useActionSuccess()
   const [filter,setFilter]=useState('current')
   const [page,setPage]=useState(0)
   const [search,setSearch]=useState('')
@@ -40,7 +42,7 @@ export function SalesDesk({orders,customers,services,currency,brand,pay}:Data){
   async function collect(){
     if(!active||active.paid_at||!method||busy)return
     setBusy(true);setError('')
-    try{setActive(await pay(active,method))}
+    try{setActive(await pay(active,method));success('Cobro registrado correctamente.')}
     catch{setError('No se pudo confirmar el pago. Revisa los cobros registrados antes de volver a intentarlo.')}
     finally{setBusy(false)}
   }
@@ -56,7 +58,7 @@ export function SalesDesk({orders,customers,services,currency,brand,pay}:Data){
         <option value="paid">Cobros registrados · todas las fechas</option></select></div>
     {(filter==='paid'?[true]:filter==='current'?[false,true]:[false]).map(history=>{const rows=findRows(history);const paged=history&&filter==='paid';const currentPage=Math.min(page,Math.max(0,Math.ceil(rows.length/25)-1));return <section className="sale-list panel" key={String(history)}><header><h2>{history?(filter==='paid'?'Cobros registrados':'Cobros registrados hoy'):'Órdenes pendientes de pago'}</h2><small>{rows.length} {history?'pagos registrados':'órdenes por cobrar'}</small></header>
       {(paged?rows.slice(currentPage*25,currentPage*25+25):rows).map(o=><div className="sale-row" key={o.id}><span className={'sale-icon '+o.status}><Receipt size={17}/></span><div className="sale-person"><b>{number(o)}</b> <span className={'order-status '+o.status}>{statuses[o.status]}</span><p>{customer(o)}</p>{o.branchName&&<small>{o.branchName}</small>}<small>{lines(o,services).map(l=>(l.article||l.service_name)+' ×'+l.quantity).join(' · ')}</small></div>
-      <div className="sale-price"><strong>{money(o.total,currency)}</strong><small>{(history?o.paid_at:o.due_at)?.slice(0,10)}</small></div><button className="primary" onClick={()=>open(o)}>{history?<Receipt size={15}/>:<CreditCard size={15}/>} {history?'Ver factura':'Cobrar'}</button></div>)}
+      <div className="sale-price"><strong>{money(o.total,currency)}</strong><small>{(history?o.paid_at:o.due_at)?.slice(0,10)}</small></div><button data-action={history?'view':'payment'} className="primary" onClick={()=>open(o)}>{history?<Receipt size={15}/>:<CreditCard size={15}/>} {history?'Ver factura':'Cobrar'}</button></div>)}
       {paged&&rows.length>25&&<footer className="flex justify-between items-center gap-3 p-4"><button className="secondary" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>Anterior</button><small>Página {currentPage+1} de {Math.ceil(rows.length/25)}</small><button className="secondary" disabled={(currentPage+1)*25>=rows.length} onClick={()=>setPage(currentPage+1)}>Siguiente</button></footer>}
       {!rows.length&&<p className="p-5 muted">Sin resultados.</p>}</section>})}
     {active&&<dialog className="sale-modal" ref={dialog} aria-label={active.paid_at?'Factura':'Registrar pago'} onCancel={e=>{e.preventDefault();if(!busy)setActive(null)}}>
