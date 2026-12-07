@@ -53,6 +53,13 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   },[currentPath])
   const [dark, setDark] = useState(false)
   const [historyCustomer,setHistoryCustomer] = useState<string>()
+  useEffect(()=>{
+    setSalesOrder(undefined)
+    setSalesHistory(undefined)
+    setInvoiceLink(undefined)
+    setHistoryCustomer(undefined)
+    setTaxBranch(undefined)
+  },[billingScope])
   const [loaded, setData] = useState<{ customers: Customer[]; services: Service[]; orders: Order[]; deliveries: Delivery[] }>()
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
@@ -120,7 +127,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     {!data && !error && <p role="status">Cargando entregas…</p>}
     {data && <CourierWorkspace laundry={laundry} deliveries={data.deliveries} refresh={refresh} />}
   </main>
-  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
+  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
       {accountModule?<>{tab==='Lavanderías'?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:accountPage}</>:<BranchControls shop={laundry.id} role={role} scope={scope}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}

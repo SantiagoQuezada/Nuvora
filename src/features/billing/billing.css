@@ -150,6 +150,8 @@ dialog.billing-document-dialog{width:min(53rem,calc(100vw - 24px));padding:0}
   .billing-print.thermal .bill-doc-items th:first-child{width:34%}
   .billing-print.thermal .bill-doc-items th:nth-child(2){width:16%}
   .billing-print.thermal .bill-doc-items :is(th,td):nth-child(n+3){width:25%;font-size:.88em}
+  .billing-print.thermal .bill-receipt .bill-receipt-allocations th:nth-child(2){width:25%}
+  .billing-print.thermal .bill-receipt .bill-receipt-allocations th:last-child{width:40%}
   .billing-print tr,.billing-print header{break-inside:avoid}
   .billing-print thead{display:table-header-group}
 }

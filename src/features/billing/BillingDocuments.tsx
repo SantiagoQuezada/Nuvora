@@ -118,7 +118,7 @@ export function PaymentReceipt({receipt:r}:{receipt:Receipt}){
     <table><thead><tr><th scope="col">Método de pago</th><th scope="col">Importe</th></tr></thead><tbody>
       {r.methods.map((m,i)=><tr key={i}><td>{m.name} {m.reference_suffix&&'···'+m.reference_suffix}</td><td>{cash(m.amount)}</td></tr>)}
     </tbody></table>
-    {!!r.allocations?.length&&<table><thead><tr><th scope="col">Factura</th><th scope="col">Aplicado</th><th scope="col">Saldo al cobrar</th></tr></thead>
+    {!!r.allocations?.length&&<table className="bill-receipt-allocations"><thead><tr><th scope="col">Factura</th><th scope="col">Aplicado</th><th scope="col">Saldo al cobrar</th></tr></thead>
       <tbody>{r.allocations.map(a=><tr key={a.invoice}><td>{a.number}</td><td>{cash(a.amount)}</td><td>{cash(a.balance_after)}</td></tr>)}</tbody></table>}
     <dl className="bill-document-totals">
       {r.invoice&&r.applied!=null&&<div><dt>Aplicado a la factura</dt><dd>{cash(r.applied)}</dd></div>}
