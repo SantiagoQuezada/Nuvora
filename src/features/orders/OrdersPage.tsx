@@ -14,8 +14,8 @@ const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washin
 const receiptDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'})
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString('es'):'—'
 
-export function OrdersPage({currency,customers,services,orders,save,advance,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments}:{
-  openInvoice?:(order:string,invoice:string)=>void;openPayments?:(reference:string)=>void;finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
+export function OrdersPage({currency,customers,services,orders,save,advance,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments,openCollection}:{
+  openInvoice?:(order:string,invoice?:string,draft?:boolean)=>void;openPayments?:(reference:string)=>void;openCollection?:(order:string,advance:boolean)=>void;finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
   save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>
 }){
   const {ask,confirmation}=useConfirmation()
@@ -125,8 +125,10 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
       </footer>}
       {filtered.length===0 && <p className="p-5">No hay órdenes para mostrar.</p>}
     </section>
-    {detail&&<OrderActions order={detail} payment={detailFinance} openInvoice={openInvoice&&detailFinance?.invoice_id&&detailFinance.document_status==='issued'
-      ?()=>openInvoice(detail.id,detailFinance.invoice_id!):undefined}
+    {detail&&<OrderActions order={detail} payment={detailFinance} openInvoice={openInvoice&&detailFinance&&detail.status!=='cancelled'&&detailFinance.financial_status!=='historical'
+      ?()=>openInvoice(detail.id,detailFinance.invoice_id??undefined,detailFinance.document_status==='draft'):undefined}
+      openCollection={openCollection&&detailFinance&&(detailFinance.balance??0)>0
+        ?()=>openCollection(detail.id,detailFinance.document_status!=='issued'):undefined}
       openPayments={openPayments&&detailFinance&&(detailFinance.applied>0||detailFinance.received>0)
         ?()=>openPayments(detailFinance.invoice_number??detailFinance.order_number):undefined} financeMode={finance.kind} currency={currency} onClose={()=>setDetail(null)} edit={(detailFinance?.can_edit||legacyEdit)&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={(detailFinance?.can_cancel||legacyEdit)&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
     {confirmation}

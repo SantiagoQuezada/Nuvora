@@ -1,7 +1,7 @@
 import {ClipboardCheck} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
 import {money} from '../../lib/supabase'
-import type {BillingApi,BillingOrder} from './billingApi'
+import type {BillingApi,BillingOrder,Invoice} from './billingApi'
 import {InvoiceTermsFields,invoiceBusinessDay,type InvoiceTerms} from './InvoiceTerms'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {useConfirmation} from '../../components/useConfirmation'
@@ -9,18 +9,21 @@ import {useConfirmation} from '../../components/useConfirmation'
 type Quote=InvoiceTerms&{
   advances:number
   subtotal:number;discount:number;tax:number;total:number;review:string
-  lines:{id:string;name:string;discount:number;tax:number;total:number}[]
+  lines:{id:string;name:string;discount:number;tax:number;total:number;included?:boolean;taxCode?:string}[]
   discounts:{line:string|null;kind:'fixed'|'percent';value:number}[]
 }
 
-export function DraftReview({order,currency,api,canDiscount,close,issued,discarded}:{
-  order:BillingOrder;currency:string;api:BillingApi;canDiscount:boolean;close:()=>void;issued:()=>void;discarded:()=>void
+export function DraftReview({order,currency,api,canDiscount,canCharge,close,issued,discarded}:{
+  order:BillingOrder;currency:string;api:BillingApi;canDiscount:boolean;canCharge:boolean;close:(saved?:boolean)=>void;issued:(id:string,charge:boolean)=>void;discarded:()=>void
 }){
   const dialog=useRef<HTMLDialogElement>(null)
   const success=useActionSuccess()
   const {ask,confirmation}=useConfirmation()
   const sending=useRef(false)
+  const [invoice,setInvoice]=useState(order.invoice)
+  const [initialTerms,setInitialTerms]=useState<InvoiceTerms>({condition:'cash',due:null})
   const [quote,setQuote]=useState<Quote>()
+  const [details,setDetails]=useState<Invoice>()
   const [terms,setTerms]=useState<InvoiceTerms>()
   const [confirmDiscard,setConfirmDiscard]=useState(false)
   const [line,setLine]=useState('')
@@ -35,31 +38,45 @@ export function DraftReview({order,currency,api,canDiscount,close,issued,discard
 
   useEffect(()=>{dialog.current?.showModal()},[])
   useEffect(()=>{
+    if(!invoice)return
     let current=true
-    api<Quote>('draft_review',{order:order.id,invoice:order.invoice})
-      .then(data=>{if(current)setQuote(data)})
+    api<Quote>('draft_review',{order:order.id,invoice})
+      .then(async data=>{
+        if(current)setQuote(data)
+        const document=await api<Invoice>('invoice',{order:order.id,invoice})
+        if(current)setDetails(document)
+      })
       .catch(e=>{if(current)setError(e.message)})
     return ()=>{current=false}
-  },[api,order])
+  },[api,order.id,invoice])
 
-  async function run(command:string,params:Record<string,unknown>={}){
+  async function run(command:string,params:Record<string,unknown>={},charge=false){
     if(sending.current)return
     sending.current=true
     setBusy(true)
     setError('')
     try{
+      if(command==='draft'){
+        if(initialTerms.condition==='credit'&&(!initialTerms.due||initialTerms.due<invoiceBusinessDay())){
+          setError('Selecciona una fecha de vencimiento válida.')
+          return
+        }
+        setInvoice(await api<string>('draft',{order:order.id,revision:order.revision,...initialTerms}))
+        return
+      }
+      if(!invoice)return
       const edit=command==='draft_update_terms'||command==='draft_discount'
       const removing=params.kind==='remove'
       if(edit&&!await ask({title:removing?'Quitar descuento':'Actualizar borrador',message:removing?'¿Quitar el descuento seleccionado?':'¿Guardar estos cambios en el borrador?',action:removing?'Quitar descuento':'Guardar cambios',danger:removing}))return
-      const result=await api<Quote>(command,{order:order.id,invoice:order.invoice,...params})
-      if(command==='issue')issued()
+      const result=await api<Quote>(command,{order:order.id,invoice,...params})
+      if(command==='issue')issued(invoice,charge)
       else if(command==='draft_discard')discarded()
       else {setQuote(result);setTerms(undefined);if(edit)success(removing?'Descuento eliminado correctamente.':'Borrador actualizado correctamente.')}
     }catch(e){
       const message=e instanceof Error?e.message:'No se pudo actualizar el borrador.'
       if(command==='issue'&&message.includes('Los importes cambiaron')){
         setQuote(undefined)
-        try{setQuote(await api<Quote>('draft_review',{order:order.id,invoice:order.invoice}))}catch{ /* A new review is required. */ }
+        try{setQuote(await api<Quote>('draft_review',{order:order.id,invoice}))}catch{ /* A new review is required. */ }
       }
       setError(message)
     }finally{
@@ -68,16 +85,29 @@ export function DraftReview({order,currency,api,canDiscount,close,issued,discard
     }
   }
 
+  const cannotIssue=busy||!quote||!!terms||confirmDiscard||quote.total<quote.advances||(!canDiscount&&quote.condition==='credit')
   return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="review-title"
     onCancel={e=>{e.preventDefault();if(!sending.current)close()}}>
-    <header className="billing-dialog-title"><span className="billing-icon"><ClipboardCheck size={20}/></span><div><h2 id="review-title">Revisar factura interna</h2>
-    <p>{order.customer} · Orden {order.financial?.order_number??order.id.slice(0,8)}</p></div></header>
-    {!quote&&!error&&<p role="status">Calculando importes…</p>}
+    <header className="billing-dialog-title"><span className="billing-icon"><ClipboardCheck size={20}/></span><div><h2 id="review-title">{invoice?'Revisar factura interna':'Preparar factura interna'}</h2>
+    <p>{order.customer} · Orden {order.order_number??order.financial?.order_number??'sin folio'}{details?.issuer_snapshot?.branch?' · '+details.issuer_snapshot.branch:''}</p></div></header>
+    {!invoice&&<>
+      {order.services&&<p className="billing-hint">{order.services}</p>}
+      <dl className="billing-quote-totals">
+        <div><dt>Total provisional</dt><dd>{cash(order.provisional)}</dd></div>
+        <div><dt>Anticipos recibidos</dt><dd>{cash(order.received)}</dd></div>
+      </dl>
+      <fieldset className="bill-fields" disabled={busy}><legend>Condiciones comerciales</legend>
+        <InvoiceTermsFields terms={initialTerms} change={setInitialTerms} canOfferCredit={canDiscount}/>
+      </fieldset>
+    </>}
+    {invoice&&!quote&&!error&&<p role="status">Calculando importes…</p>}
     {quote&&<>
-      <ul className="billing-quote-lines">{quote.lines.map(line=><li key={line.id}>
-        <div><strong>{line.name}</strong><span>Descuento {cash(line.discount)} · Impuesto {cash(line.tax)}</span></div>
+      <ul className="billing-quote-lines">{quote.lines.map(line=>{const item=details?.lines.find(row=>row.id===line.id);return <li key={line.id}>
+        <div><strong>{line.name}</strong>
+          {item&&<span>{item.quantity} {item.unit_snapshot} × {cash(item.unit_price)}</span>}
+          <span>Descuento {cash(line.discount)} · Impuesto {cash(line.tax)}{line.taxCode?' '+line.taxCode+(line.included?' incluido':' adicional'):''}</span></div>
         <b>{cash(line.total)}</b>
-      </li>)}</ul>
+      </li>})}</ul>
       <dl className="billing-quote-totals">
         <div><dt>Subtotal</dt><dd>{cash(quote.subtotal)}</dd></div>
         <div><dt>Descuentos</dt><dd>{cash(quote.discount)}</dd></div>
@@ -117,15 +147,17 @@ export function DraftReview({order,currency,api,canDiscount,close,issued,discard
     {error&&<p role="alert" className="billing-message is-error">{error}</p>}
     {confirmDiscard&&<p role="status" className="billing-message is-error">Se eliminarán los conceptos y descuentos de este borrador. Podrás preparar uno nuevo desde la orden.</p>}
     <footer>
-      <button className="secondary" disabled={busy} onClick={close}>Cerrar</button>
-      {error&&!quote&&<button className="secondary" disabled={busy} onClick={()=>void run('draft_review')}>Actualizar importes</button>}
-      {(quote?.advances??order.received)===0&&<button data-action="delete" className="secondary" disabled={busy} onClick={()=>{
+      <button className="secondary" disabled={busy} onClick={()=>close()}>{invoice?'Cerrar':'Cancelar'}</button>
+      {!invoice&&<button className="primary" disabled={busy} onClick={()=>void run('draft')}>{busy?'Preparando…':'Preparar borrador'}</button>}
+      {invoice&&error&&!quote&&<button className="secondary" disabled={busy} onClick={()=>void run('draft_review')}>Actualizar importes</button>}
+      {invoice&&quote&&!confirmDiscard&&<button className="secondary" disabled={busy||!!terms} onClick={()=>close(true)}>Guardar borrador y salir</button>}
+      {invoice&&(quote?.advances??order.received)===0&&<button data-action="delete" className="secondary" disabled={busy} onClick={()=>{
         if(confirmDiscard)void run('draft_discard')
         else setConfirmDiscard(true)
       }}>{confirmDiscard?'Confirmar descarte':'Descartar borrador'}</button>}
       {confirmDiscard&&<button className="secondary" disabled={busy} onClick={()=>setConfirmDiscard(false)}>Volver a revisión</button>}
-      <button data-action="create" className="primary" disabled={busy||!quote||!!terms||confirmDiscard||quote.total<quote.advances||(!canDiscount&&quote.condition==='credit')}
-        onClick={()=>void run('issue',{review:quote?.review})}>{busy?'Procesando…':'Confirmar y emitir'}</button>
+      {invoice&&<button className="primary" disabled={cannotIssue} onClick={()=>void run('issue',{review:quote?.review})}>{busy?'Procesando…':'Emitir factura'}</button>}
+      {canCharge&&quote&&quote.total>quote.advances&&<button className="secondary" disabled={cannotIssue} onClick={()=>void run('issue',{review:quote.review},true)}>Emitir y cobrar</button>}
     </footer>
     {confirmation}
   </dialog>

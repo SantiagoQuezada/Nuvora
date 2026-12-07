@@ -1,4 +1,4 @@
-import {BillingPage} from '../features/billing/BillingPage'
+import {BillingPage,type SalesLink} from '../features/billing/BillingPage'
 import {createDemoBilling,demoLaundry} from '../features/billing/demoBilling'
 import {signOut} from '../features/auth/signOut'
 import {ExpenseBoard} from '../features/expenses/ExpenseBoard'
@@ -26,6 +26,7 @@ const previewPaths: Record<string,string> = {
 export function PreviewWorkspace() {
   const [path,setPath] = useState(Object.keys(previewPaths).find(key=>previewPaths[key]===location.pathname) ?? '/app/customers')
   const [billingDemo]=useState(()=>createDemoBilling())
+  const [salesLink,setSalesLink]=useState<SalesLink>()
   const [customers,setCustomers] = useState<Customer[]>(sampleContacts)
   const [users,setUsers] = useState(sampleUsers)
   const [expenses,setExpenses]=useState(sampleExpenses)
@@ -97,8 +98,8 @@ export function PreviewWorkspace() {
         advance={async(order,status)=>setOrders(current=>current.map(item=>item.id===order.id?{...item,status}:item))}
         />
     </div>
-    {path==='/app/billing'&&<BillingPage key="demo-billing" laundry={demoLaundry} branch="demo" apiOverride={billingDemo} onSales={()=>navigate('/app/sales')}/>}
-    {path==='/app/sales'&&<BillingPage key="demo-sales" laundry={demoLaundry} branch="demo" apiOverride={billingDemo} sales/>}
+    {path==='/app/billing'&&<BillingPage key="demo-billing" laundry={demoLaundry} branch="demo" apiOverride={billingDemo} onSales={link=>{setSalesLink(link);navigate('/app/sales')}}/>}
+    {path==='/app/sales'&&<BillingPage key="demo-sales" laundry={demoLaundry} branch="demo" apiOverride={billingDemo} sales initialOrder={salesLink}/>}
     {(path==='/app/delivery') && <section className="panel space-y-3">
       <h2>Pedidos de ejemplo</h2>
       {customers.slice(0,4).flatMap(customer=>exampleOrders(customer).filter(order=>path!=='/app/delivery'||order.movements.length).slice(0,1))

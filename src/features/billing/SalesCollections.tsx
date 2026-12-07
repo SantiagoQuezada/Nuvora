@@ -1,28 +1,34 @@
 import {useEffect,useState} from 'react'
-import {ArrowDownRight,ArrowUpRight,Wallet} from 'lucide-react'
+import {ArrowDownRight,ArrowUpRight,ClipboardList,FileText,Receipt,Wallet} from 'lucide-react'
 import {money} from '../../lib/supabase'
 import type {BillingApi} from './billingApi'
 import {invoiceBusinessDay} from './InvoiceTerms'
 
-type Metric={currency:string;net:number;gross:number;voided:number;refunded:number;pending:number;partial:number;invoiced:number;provisional:number}
+type Metric={currency:string;net:number;gross:number;voided:number;refunded:number;pending:number;partial:number;invoiced:number;provisional:number;reserved:number;recorded:number}
 type Overview={date:string;currencies:Metric[]}
-export type SalesFilter={from:string;to:string;state:string;method:string;operation:string}
-export const emptySalesFilter:SalesFilter={from:'',to:'',state:'',method:'',operation:''}
+type InvoiceOverview={date:string;unbilled:number;drafts:number;currencies:{currency:string;billed:number|null;issued:number;credits:number}[]}
+export type SalesFilter={from:string;to:string;state:string;method:string;operation:string;condition:string}
+export const emptySalesFilter:SalesFilter={from:'',to:'',state:'',method:'',operation:'',condition:''}
 export function salesHistoryToday():SalesFilter{
   const today=invoiceBusinessDay()
   return {...emptySalesFilter,from:today,to:today}
 }
 
-export function SalesMetrics({api,version}:{api:BillingApi;version:number}){
-  const [overview,setOverview]=useState<Overview>()
+function useMetrics<T>(api:BillingApi,version:number,command:string){
+  const [overview,setOverview]=useState<T>()
   const [error,setError]=useState('')
   useEffect(()=>{
     let active=true
     setError('')
-    api<Overview>('sales_metrics',{}).then(data=>{if(active)setOverview(data)})
-      .catch(()=>{if(active){setOverview(undefined);setError('No se pudieron consultar los indicadores de ventas.')}})
+    api<T>(command,{}).then(data=>{if(active)setOverview(data)})
+      .catch(()=>{if(active){setOverview(undefined);setError('No se pudieron consultar los indicadores.')}})
     return ()=>{active=false}
-  },[api,version])
+  },[api,version,command])
+  return {overview,error}
+}
+
+export function SalesMetrics({api,version}:{api:BillingApi;version:number}){
+  const {overview,error}=useMetrics<Overview>(api,version,'sales_indicators')
   if(error)return <p className="billing-message is-error" role="alert">{error}</p>
   if(!overview)return <p className="billing-hint" role="status">Consultando indicadores de ventas…</p>
   return <section className="billing-sales-metrics" aria-label="Indicadores de ventas">
@@ -33,14 +39,43 @@ export function SalesMetrics({api,version}:{api:BillingApi;version:number}){
           <strong>{cash(m.net)}</strong><small>{overview.date} · Santo Domingo</small>
           {(m.voided>0||m.refunded>0)&&<small>Bruto {cash(m.gross)} · Anulado {cash(m.voided)} · Devuelto {cash(m.refunded)}</small>}
         </div></article>
-        <article><span className="billing-icon"><Wallet size={19}/></span><div><p>Órdenes y facturas por cobrar</p>
-          <strong>{m.pending}</strong><small>{m.partial} con abonos o anticipos</small></div></article>
-        <article><span className="billing-icon"><ArrowDownRight size={19}/></span><div><p>Balance total pendiente · {m.currency}</p>
-          <strong>{cash((Math.round(m.invoiced*100)+Math.round(m.provisional*100))/100)}</strong>
-          <small>Facturado {cash(m.invoiced)} · Provisional {cash(m.provisional)}</small></div></article>
+        <article><span className="billing-icon"><Receipt size={19}/></span><div><p>Cobros registrados hoy</p><strong>{m.recorded}</strong><small>Santo Domingo</small></div></article>
+        <article><span className="billing-icon"><ArrowDownRight size={19}/></span><div><p>Saldo facturado por cobrar</p>
+          <strong>{cash(m.invoiced)}</strong><small>Saldo provisional {cash(m.provisional)}</small></div></article>
+        <article><span className="billing-icon"><Wallet size={19}/></span><div><p>Anticipos pendientes de aplicar</p>
+          <strong>{cash(m.reserved)}</strong></div></article>
       </div>
     })}
   </section>
+}
+
+export function InvoiceMetrics({api,version,currency}:{api:BillingApi;version:number;currency:string}){
+  const {overview,error}=useMetrics<InvoiceOverview>(api,version,'invoice_metrics')
+  if(error)return <p className="billing-message is-error" role="alert">{error}</p>
+  if(!overview)return <p className="billing-hint" role="status">Consultando indicadores de facturación…</p>
+  const monetary=overview.currencies.length?overview.currencies:[{currency,billed:0,issued:0,credits:0}]
+  return <section className="billing-metric-grid" aria-label="Indicadores de facturación">
+    <article><span className="billing-icon"><ClipboardList size={19}/></span><div><p>Órdenes por facturar</p><strong>{overview.unbilled}</strong></div></article>
+    <article><span className="billing-icon"><FileText size={19}/></span><div><p>Borradores</p><strong>{overview.drafts}</strong></div></article>
+    <article><span className="billing-icon"><Receipt size={19}/></span><div><p>Facturas emitidas hoy</p>
+      <strong>{monetary.reduce((count,row)=>count+row.issued,0)}</strong><small>{monetary.reduce((count,row)=>count+row.credits,0)} notas de crédito hoy</small></div></article>
+    <article><span className="billing-icon"><ArrowUpRight size={19}/></span><div><p>Importe facturado hoy</p>
+      {monetary.map(row=><strong key={row.currency}>{money(row.billed??0,row.currency)}</strong>)}<small>{overview.date} · Santo Domingo</small></div></article>
+  </section>
+}
+
+export function InvoiceFilters({documentDates,condition,filters,change}:{documentDates:boolean;condition:boolean;filters:SalesFilter;change:(filters:SalesFilter)=>void}){
+  const invalid=!!filters.from&&!!filters.to&&filters.to<filters.from
+  return <fieldset className="billing-sales-filters">
+    <legend>{documentDates?'Fecha de emisión':'Fecha de recepción'}</legend>
+    <label>Desde<input type="date" max={filters.to||undefined} value={filters.from} onChange={e=>change({...filters,from:e.target.value})}/></label>
+    <label>Hasta<input type="date" min={filters.from||undefined} value={filters.to} aria-invalid={invalid} onChange={e=>change({...filters,to:e.target.value})}/></label>
+    {condition&&<label>Condición<select value={filters.condition} onChange={e=>change({...filters,condition:e.target.value})}>
+      <option value="">Todas</option><option value="cash">Contado</option><option value="credit">Crédito</option>
+    </select></label>}
+    {(filters.from||filters.to||filters.condition)&&<button className="secondary" onClick={()=>change(emptySalesFilter)}>Limpiar filtros</button>}
+    {invalid&&<p className="billing-field-error" role="alert">La fecha final no puede ser anterior a la inicial.</p>}
+  </fieldset>
 }
 
 export function SalesFilters({history,filters,change}:{history:boolean;filters:SalesFilter;change:(filters:SalesFilter)=>void}){

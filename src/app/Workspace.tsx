@@ -1,9 +1,10 @@
-import {billingOverview,type BillingOverview} from '../features/billing/billingApi'
+import {billingApi,billingOverview,type BillingOverview} from '../features/billing/billingApi'
 import {BillingReport} from '../features/billing/BillingReport'
-import {BillingPage} from '../features/billing/BillingPage'
+import {BillingPage,type InvoiceLink,type SalesLink} from '../features/billing/BillingPage'
+import {ServiceTaxSettings} from '../features/billing/ServiceTaxSettings'
 import {BranchControls,useBranches} from '../features/branches/BranchScope'
 import {roles} from '../lib/models'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Customers } from '../features/customers/Customers'
 import { Services } from '../features/services/Services'
 import { Orders } from '../features/orders/Orders'
@@ -38,9 +39,11 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     }).catch(()=>{if(active)setBilling({scope:billingScope})})
     return ()=>{active=false}
   },[laundry.id,branchId,billingScope,manager,role,billingRevision])
-  const [salesOrder,setSalesOrder]=useState<{id:string;advance:boolean}>()
-  const [salesHistory,setSalesHistory]=useState<string>()
-  const [invoiceLink,setInvoiceLink]=useState<{order:string;invoice:string}>()
+  const [salesOrder,setSalesOrder]=useState<(SalesLink&{branch:string})>()
+  const [taxBranch,setTaxBranch]=useState<string>()
+  const taxApi=useMemo(()=>branchId&&role==='owner'?billingApi(laundry.id,branchId):undefined,[laundry.id,branchId,role])
+  const [salesHistory,setSalesHistory]=useState<{reference:string;branch:string}>()
+  const [invoiceLink,setInvoiceLink]=useState<InvoiceLink&{branch:string}>()
   const [tab, setTab] = useState<Module>(()=>initialModule(role))
   const accountModule=tab==='Lavanderías'||tab==='Datos de cuenta'
   const visiblePaths=allowedPaths(role)
@@ -50,6 +53,13 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   },[currentPath])
   const [dark, setDark] = useState(false)
   const [historyCustomer,setHistoryCustomer] = useState<string>()
+  useEffect(()=>{
+    setSalesOrder(undefined)
+    setSalesHistory(undefined)
+    setInvoiceLink(undefined)
+    setHistoryCustomer(undefined)
+    setTaxBranch(undefined)
+  },[billingScope])
   const [loaded, setData] = useState<{ customers: Customer[]; services: Service[]; orders: Order[]; deliveries: Delivery[] }>()
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
@@ -117,12 +127,13 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
     {!data && !error && <p role="status">Cargando entregas…</p>}
     {data && <CourierWorkspace laundry={laundry} deliveries={data.deliveries} refresh={refresh} />}
   </main>
-  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
+  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
       {accountModule?<>{tab==='Lavanderías'?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:accountPage}</>:<BranchControls shop={laundry.id} role={role} scope={scope}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
       {tab==='Clientes'&&<Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
-      {tab==='Historial' && <Customers key={branchId??'todas'} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}/>}
+      {tab==='Historial' && <Customers key={branchId??'todas'} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}
+        openReceivable={branchId&&overview?.enabled&&(manager||role==='cashier')?id=>{setSalesHistory(undefined);setSalesOrder({id,advance:false,branch:branchId});setTab('Ventas')}:undefined}/>}
       {manager && scope.branches && tab==='Usuarios' && <Team key={branchId??'todas'} branchId={branchId} branches={scope.branches} canCreate={scope.canWrite} manager={role==='manager'} laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
       <div hidden={accountModule||tab==='Usuarios'||tab==='Clientes'||tab==='Historial'}>
       {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
@@ -135,18 +146,24 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
           <div><span>Cobros registrados · Histórico</span><strong>{overview?.enabled?(overview.rows??[]).reduce((sum,row)=>sum+row.payments,0):overview?data.orders.filter(item => item.paid_at).length:'—'}</strong></div>
         </div></section>{manager && report}</div>}
         {tab === 'Órdenes' && <Orders key={branchId??'todas'} billingRevision={billingRevision}
-          openInvoice={branchId&&overview?.enabled&&(manager||role==='cashier')?(order,invoice)=>{setInvoiceLink({order,invoice});setTab('Facturación')}:undefined}
-          openPayments={branchId&&overview?.enabled&&(manager||role==='cashier')?reference=>{setSalesHistory(reference);setSalesOrder(undefined);setTab('Ventas')}:undefined}
+          openInvoice={branchId&&overview?.enabled&&(manager||role==='cashier')?(order,invoice,draft)=>{setInvoiceLink({order,invoice,draft,branch:branchId});setTab('Facturación')}:undefined}
+          openPayments={branchId&&overview?.enabled&&(manager||role==='cashier')?reference=>{setSalesHistory({reference,branch:branchId});setSalesOrder(undefined);setTab('Ventas')}:undefined}
+          openCollection={branchId&&overview?.enabled&&(manager||role==='cashier')?(id,advance)=>{setSalesHistory(undefined);setSalesOrder({id,advance,branch:branchId});setTab('Ventas')}:undefined}
           canCreate={scope.canWrite&&role!=='operator'} branchId={branchId} laundry={laundry} {...data} refresh={refresh} />}
 
         {tab === 'Delivery' && <Deliveries laundry={laundry} {...data} refresh={refresh} />}
-        {tab === 'Facturación' && (branchId?<BillingPage key={'billing:'+branchId} laundry={laundry} branch={branchId} initialInvoice={invoiceLink} onSales={(id,advance)=>{setSalesHistory(undefined);setSalesOrder({id,advance});setTab('Ventas')}} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
-        {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={'sales:'+branchId} laundry={laundry} branch={branchId} sales initialOrder={salesOrder} initialHistory={salesHistory} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
+        {tab === 'Facturación' && (branchId?<BillingPage key={'billing:'+branchId} laundry={laundry} branch={branchId} initialInvoice={invoiceLink?.branch===branchId?invoiceLink:undefined} onSales={link=>{setSalesHistory(undefined);setSalesOrder(link&&{...link,branch:branchId});setTab('Ventas')}} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
+        {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={'sales:'+branchId} laundry={laundry} branch={branchId} sales initialOrder={salesOrder?.branch===branchId?salesOrder:undefined} initialHistory={salesHistory?.branch===branchId?salesHistory.reference:undefined} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
         {tab === 'Reportes' && report}
         {tab === 'Gastos' && !overview && financialStatus}
         {tab === 'Gastos' && overview && <Expenses billing={overview} branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}
 
         {tab === 'Configuración' && <StoreSettings laundry={laundry} />}
+        {tab === 'Configuración' && role==='owner' && overview?.enabled && <section className="panel stack">
+          <div><h2>Facturación e impuestos</h2><p className="muted">{taxApi?'Configura las reglas de impuestos por servicio.':'Selecciona una sucursal para gestionar sus reglas de impuestos.'}</p></div>
+          <div><button className="secondary" disabled={!taxApi} onClick={()=>setTaxBranch(branchId)}>Gestionar impuestos</button></div>
+          {taxApi&&taxBranch===branchId&&<ServiceTaxSettings key={branchId} api={taxApi} close={()=>setTaxBranch(undefined)}/>}
+        </section>}
         {tab === 'Configuración' && <Services laundry={laundry} services={data.services} manage={manager} refresh={refresh} />}
       </>}
       </div>

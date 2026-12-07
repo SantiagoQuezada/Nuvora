@@ -1,7 +1,14 @@
-import type {Content,TableCell,TDocumentDefinitions} from 'pdfmake/interfaces'
+import type {Content,CustomTableLayout,TableCell,TDocumentDefinitions} from 'pdfmake/interfaces'
 
 const text=(node:Element)=>node.textContent?.replace(/\s+/g,' ').trim()??''
 const pointsPerMillimeter=72/25.4
+const thermalTableLayout:CustomTableLayout={
+  hLineWidth:(index,node)=>index===0||index===node.table.body.length?0:index===node.table.headerRows?1:.5,
+  vLineWidth:()=>0,
+  hLineColor:()=> '#aaa',
+  paddingLeft:index=>index===0?0:3,
+  paddingRight:(index,node)=>index===node.table.body[0].length-1?0:3,
+}
 
 function contentFrom(node:Element,printWidth?:number):Content[]{
   const thermal=printWidth!==undefined
@@ -18,10 +25,12 @@ function contentFrom(node:Element,printWidth?:number):Content[]{
       alignment:index===width-1?'right':'left',
       margin:[0,2,0,2],
     })))
-    const contentWidth=(printWidth??72)*pointsPerMillimeter
-    const widths=width===4?(thermal?['*',contentWidth*.12,contentWidth*.20,contentWidth*.20]:['*',70,85,85])
-      :Array.from({length:width},(_,i)=>i===0?'*':thermal?contentWidth/(width+1):110)
-    return [{table:{headerRows:node.tHead?.rows.length??0,widths,body,dontBreakRows:true},layout:'lightHorizontalLines',margin:[0,8,0,8]}]
+    const widths=thermal?(
+      width===4?['30%','16%','27%','27%']:
+      width===3?['36%','25%','39%']:
+      width===2?['60%','40%']:Array.from({length:width},()=>100/width+'%')
+    ):width===4?['*',70,85,85]:Array.from({length:width},(_,i)=>i===0?'*':110)
+    return [{table:{headerRows:node.tHead?.rows.length??0,widths,body,dontBreakRows:true},layout:thermal?thermalTableLayout:'lightHorizontalLines',margin:[0,8,0,8]}]
   }
   if(node.matches('dl')){
     const totals:Content[]=Array.from(node.children).flatMap(row=>{
