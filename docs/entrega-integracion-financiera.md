@@ -39,3 +39,9 @@ La rama `integracion-ordenes-facturacion-cobros` parte de `d0852cd4e7031571e2a3d
 ## Límites de la entrega
 
 Las pruebas de interfaz usan datos sintéticos. El ensayo de recuperación conecta el navegador a los RPC reales del PostgreSQL aislado mediante un adaptador de prueba. La entrega no certifica la configuración ni la identidad del proyecto Supabase alojado de NuvoraLav. Los documentos son internos. La activación fiscal, las pasarelas bancarias, los cargos de delivery sin una tarifa registrada y la impresión en equipo físico requieren su propia verificación. El historial de intentos pendientes se recupera desde el navegador que conservó la clave; la detección en otro dispositivo sigue pendiente.
+
+## Actualización de NuvoraLav
+
+El 7 de diciembre de 2026 se aplicaron las migraciones 017–028 del commit `2536c58ad8303c9609f3ab89e0bdf6791d7bf322` en un solo registro de Supabase, `20261207141537 / financial_integration_2536c58`. Para una futura sincronización del historial, esas doce migraciones ya están cubiertas por ese registro y deben conciliarse antes de ejecutar otra actualización.
+
+Se restauró un respaldo cifrado y se probó la actualización sobre esa copia antes de aplicar el cambio. La conciliación en NuvoraLav conservó 118 órdenes, 114 cobros y 114 recibos por RD$5,464. Las 118 órdenes recibieron numeración comercial. Las consultas de solo lectura con el rol autenticado devolvieron los indicadores y un recibo existente. La aplicación de Windows se preparó en una carpeta de versión separada para conservar los cambios locales de la instalación anterior.
