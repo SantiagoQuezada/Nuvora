@@ -16,7 +16,7 @@ type HistoryRow = {
 }
 const statuses:Record<string,string>={received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 
-export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false,customerId,openHistory,branchId,branches}:{branchId?:string;branches?:{id:string;name:string}[];laundry:Laundry;darkMode:boolean;canArchive:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;openHistory?:(id:string)=>void}){
+export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false,customerId,openHistory,openReceivable,branchId,branches}:{branchId?:string;branches?:{id:string;name:string}[];laundry:Laundry;darkMode:boolean;canArchive:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;openHistory?:(id:string)=>void;openReceivable?:(id:string)=>void}){
  const [rows,setRows]=useState<Customer[]>([])
  const [status,setStatus]=useState('Cargando clientes…')
  const load=useCallback(async()=>{
@@ -63,6 +63,6 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
    await Promise.all([load(),refresh()])
  }
  if(status)return <p role="status">{status} <button onClick={()=>load().catch(()=>setStatus('No se pudo cargar el directorio.'))}>Actualizar</button></p>
- if(showHistory)return <CustomerHistory customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history} loadFunds={loadFunds}/>
+ if(showHistory)return <CustomerHistory customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history} loadFunds={loadFunds} openReceivable={openReceivable}/>
  return <Directory openHistory={openHistory} customers={rows} currency={laundry.currency} darkMode={darkMode} canArchive={canArchive} save={save} archive={archive} history={history}/>
 }

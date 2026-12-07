@@ -14,7 +14,7 @@ function example(index:number,name:string,total:number,issued:boolean){
   const id='ORD-DEMO-0'+index
   const order:BillingOrder={
     id,customer:demoCustomer.name,customer_id:demoCustomer.id,currency:'DOP',balance:total,received:0,provisional:total,
-    revision:0,invoice:null,invoice_total:null,invoice_number:null,status:null,
+    revision:0,invoice:null,invoice_total:null,invoice_number:null,status:null,order_number:id,created_at:new Date().toISOString(),services:name,
   }
   const invoice:Invoice={
     id:'FAC-DEMO-0'+index,invoice_number:null,status:'draft',customer_name_snapshot:order.customer,
@@ -58,6 +58,31 @@ export function createDemoBilling():BillingApi{
     }
     let result:unknown
     switch(command){
+      case 'invoice_metrics': {
+        const date=invoiceBusinessDay()
+        const issued=examples.filter(({invoice})=>invoice.issued_at&&localDay(invoice.issued_at)===date)
+        result={date,unbilled:examples.filter(({order})=>!order.status).length,drafts:examples.filter(({order})=>order.status==='draft').length,
+          currencies:[{currency:'DOP',issued:issued.length,billed:issued.reduce((sum,{invoice})=>sum+Math.round(invoice.total*100),0)/100,
+            credits:ledger.documents.filter(doc=>doc.kind==='credit'&&localDay(doc.issued_at)===date).length}]}
+        break
+      }
+      case 'invoice_queue':
+        result=payload.page?[]:examples.flatMap(({order,invoice})=>
+          (order.status??'unbilled')===payload.stage&&matches(order.id,order.customer,order.invoice_number??'')&&
+          containsDate(localDay(invoice.issued_at??order.created_at!))&&(!payload.condition||invoice.payment_condition===payload.condition)
+          ?[{...order,issued_at:invoice.issued_at,payment_condition:order.status?invoice.payment_condition:undefined}]:[])
+        break
+      case 'collection_context':
+        result={branch:'Sucursal de demostración',order_number:order.id,
+          lines:invoice.lines.map(line=>({name:line.description_snapshot,quantity:line.quantity,unit:line.unit_snapshot,price:line.unit_price})),
+          history:ledger.payments.filter(({receipt})=>receipt.order===order.id||receipt.allocations?.some(row=>row.number===invoice.invoice_number))
+            .slice(Number(payload.page??0)*5,Number(payload.page??0)*5+6).map(payment=>{
+              const {receipt}=payment
+              return {number:receipt.number,paid_at:receipt.paid_at,amount:receipt.status==='voided'?0:receipt.amount-ledger.refundTotal(payment)/100,
+                currency:receipt.currency,status:receipt.status,methods:receipt.methods.map(m=>m.name).join(', ')}
+            })}
+        break
+      case 'sales_indicators':
       case 'sales_metrics': {
         const businessDay=invoiceBusinessDay()
         const payments=ledger.payments.filter(({receipt})=>localDay(receipt.paid_at)===businessDay)
@@ -68,7 +93,8 @@ export function createDemoBilling():BillingApi{
         const totals=(issued:boolean)=>pending.filter(({order})=>(order.status==='issued')===issued).reduce((sum,{order})=>sum+Math.round(order.balance*100),0)/100
         result={date:businessDay,currencies:[{
           currency:'DOP',net:gross-voided-refunded,gross,voided,refunded,pending:pending.length,
-          partial:pending.filter(({order})=>order.received>0).length,invoiced:totals(true),provisional:totals(false),
+          partial:pending.filter(({order})=>order.received>0).length,invoiced:totals(true),provisional:totals(false),recorded:payments.length,
+          reserved:examples.filter(({order})=>order.status!=='issued').reduce((sum,{order})=>sum+Math.round(order.received*100),0)/100,
         }]}
         break
       }
@@ -80,10 +106,11 @@ export function createDemoBilling():BillingApi{
             amount:r.amount,currency:r.currency,refunded:ledger.refundTotal(payment)/100,...remaining}]:[]
         })
         break
+      case 'invoice_notes':
       case 'credit_notes':
       case 'refund_documents':
-        result=payload.page?[]:ledger.documents.filter(document=>document.kind===(command==='credit_notes'?'credit':'refund')
-          &&matches(document.number??'',document.original,document.customer??''))
+        result=payload.page?[]:ledger.documents.filter(document=>document.kind===(command==='refund_documents'?'refund':'credit')
+          &&matches(document.number??'',document.original,document.customer??'')&&containsDate(localDay(document.issued_at)))
         break
       case 'credit_document':
       case 'refund_document':

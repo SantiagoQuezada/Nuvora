@@ -13,8 +13,8 @@ function customerTotals(customer:Customer,currency:string){
     :money(customer.totalSpent,currency)
 }
 
-export function CustomerHistory({customers,initialId,currency,loadOrders,loadFunds}:{
-  loadFunds?:(customer:Customer)=>Promise<{currency:string;free:number;reserved:number}[]>;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number)=>Promise<Visit[]>
+export function CustomerHistory({customers,initialId,currency,loadOrders,loadFunds,openReceivable}:{
+  loadFunds?:(customer:Customer)=>Promise<{currency:string;free:number;reserved:number}[]>;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number)=>Promise<Visit[]>;openReceivable?:(id:string)=>void
 }){
   const [selected,setSelected]=useState(initialId??'')
   const [receipts,setReceipts]=useState<Visit[]>([])
@@ -107,7 +107,9 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
         {!message && !invalid && !rows.length && <p className="panel">{orders.length?'No hay comprobantes que coincidan con los filtros.':'Este cliente aún no tiene órdenes registradas.'}</p>}
         {!!(rows.length||receipts.length)&&<div className="receipt-toolbar"><h3>Comprobantes de servicio</h3><button className="primary" disabled={!receipts.length} onClick={()=>window.print()}><Printer size={16}/> Imprimir seleccionados ({receipts.length})</button></div>}
         {rows.slice(0,20).map(visit=><div className="select-receipt" key={visit.id}><label><input type="checkbox" checked={receipts.some(item=>item.id===visit.id)} onChange={()=>toggleReceipt(visit)}/> Seleccionar comprobante {visit.orderNumber??'#'+visit.id.slice(0,8)}</label>
-          <OrderHistoryCard visit={visit} currency={currency}/></div>)}
+          <OrderHistoryCard visit={visit} currency={currency}/>
+          {openReceivable&&visit.financial?.document_status==='issued'&&(visit.financial.balance??0)>0&&
+            <button className="secondary" onClick={()=>openReceivable(visit.id)}>Ver cuenta por cobrar en Ventas</button>}</div>)}
         {!!receipts.length&&createPortal(<div className="print-receipts">{receipts.map(visit=><section key={visit.id}><h2>{customer.name}</h2><OrderHistoryCard visit={visit} currency={currency}/></section>)}</div>,document.body)}
         {(page>0||rows.length>20) && <div className="flex justify-between gap-2">
           <button className="secondary" disabled={!page} onClick={()=>setPage(page-1)}>Anterior</button>

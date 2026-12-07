@@ -1,4 +1,4 @@
-import {ArrowLeft,ArrowRight,ClipboardList,CreditCard,FileText,Receipt,Search,Settings2,Wallet} from 'lucide-react'
+import {ArrowLeft,ArrowRight,ClipboardList,CreditCard,FileText,Receipt,Search,Wallet} from 'lucide-react'
 import {financialLabels} from '../orders/orderFinance'
 import {money} from '../../lib/supabase'
 import type {BillingOrder} from './billingApi'
@@ -6,22 +6,23 @@ import type {BillingOrder} from './billingApi'
 export const billingTabs=[
   {key:'pending',label:'Por cobrar',icon:Receipt,search:'Cliente, orden o factura',empty:'No hay facturas por cobrar.'},
   {key:'advances',label:'Anticipos',icon:Wallet,search:'Cliente o número de orden',empty:'No hay órdenes pendientes de anticipo.'},
-  {key:'orders',label:'Órdenes y facturas',icon:ClipboardList,search:'Cliente o número de orden o factura',empty:'No hay órdenes disponibles.'},
+  {key:'unbilled',label:'Por facturar',icon:ClipboardList,search:'Cliente o número de orden',empty:'No hay órdenes por facturar.'},
+  {key:'drafts',label:'Borradores',icon:FileText,search:'Cliente o número de orden',empty:'No hay borradores.'},
+  {key:'issued',label:'Emitidas',icon:Receipt,search:'Cliente, orden o factura',empty:'No hay facturas emitidas.'},
   {key:'credit_notes',label:'Notas de crédito',icon:FileText,search:'Cliente o número de nota',empty:'No hay notas de crédito.'},
   {key:'refund_documents',label:'Devoluciones',icon:Receipt,search:'Cliente o número de comprobante',empty:'No hay devoluciones registradas.'},
   {key:'history',label:'Historial de cobros',icon:Receipt,search:'Cliente o número de recibo',empty:'Aún no hay cobros registrados.'},
   {key:'funds',label:'Fondos disponibles',icon:Wallet,search:'Cliente o número de recibo',empty:'No hay fondos sin aplicar en esta sucursal.'},
-  {key:'receivables',label:'Cuentas por cobrar',icon:Wallet,search:'Cliente o número de factura',empty:'No hay facturas con saldo pendiente.'},
 ] as const
 
-export function BillingToolbar({sales,canSetTax,onTax}:{sales:boolean;canSetTax:boolean;onTax:()=>void}){
+export function BillingToolbar({sales,onSales}:{sales:boolean;onSales?:()=>void}){
   const Icon=sales?CreditCard:FileText
   return <header className="billing-heading">
     <div className="billing-heading-copy"><span className="billing-icon"><Icon size={22}/></span><div>
       <h2>{sales?'Ventas y cobros':'Facturación interna'}</h2>
-      <p>{sales?'Registra anticipos y pagos. Consulta sus recibos.':'Prepara facturas, consulta los cobros y revisa los saldos pendientes.'}</p>
+      <p>{sales?'Registra anticipos y pagos. Consulta sus recibos.':'Prepara, emite y consulta tus facturas internas.'}</p>
     </div></div>
-    {canSetTax&&!sales&&<button className="secondary" onClick={onTax}><Settings2 size={16}/> Impuestos por servicio</button>}
+    {!sales&&onSales&&<button className="secondary" onClick={onSales}><Wallet size={16}/> Cuentas por cobrar</button>}
   </header>
 }
 
@@ -53,6 +54,11 @@ export function OrderBalance({order,currency}:{order:BillingOrder;currency:strin
     :order.status==='draft'?'draft':'none'
   return <div className="billing-cell billing-amount" data-label="Total y saldo">
     <strong>{money(order.invoice_total??order.provisional,currency)}</strong>
+    {order.status==='issued'&&order.financial&&<>
+      {order.financial.credits>0&&<small>Crédito {money(order.financial.credits,currency)} · Neto {money((Math.round((order.invoice_total??0)*100)-Math.round(order.financial.credits*100))/100,currency)}</small>}
+      <small>Pagado y aplicado {money(order.financial.applied,currency)}</small>
+    </>}
+    {order.status!=='issued'&&<small>Total provisional · Anticipos {money(order.received,currency)}</small>}
     <span>Saldo {money(order.balance,currency)}</span>
     <span className="billing-badge" data-tone={orderStates[state].tone}>{order.financial?financialLabels[order.financial.financial_status]:orderStates[state].label}</span>
   </div>

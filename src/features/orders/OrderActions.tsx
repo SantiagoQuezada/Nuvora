@@ -3,7 +3,7 @@ import {ClipboardList,X} from 'lucide-react'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
 import type {FinancialSummary,Order} from '../../lib/models'
 import {money} from '../../lib/supabase'
-export function OrderActions({order,currency,onClose,cancel,edit,payment,financeMode,openInvoice,openPayments}:{order:Order;payment?:FinancialSummary;financeMode:OrderFinance['kind'];openInvoice?:()=>void;openPayments?:()=>void;currency:string;onClose:()=>void;edit?:()=>void;cancel?:()=>void}){
+export function OrderActions({order,currency,onClose,cancel,edit,payment,financeMode,openInvoice,openPayments,openCollection}:{order:Order;payment?:FinancialSummary;financeMode:OrderFinance['kind'];openInvoice?:()=>void;openPayments?:()=>void;openCollection?:()=>void;currency:string;onClose:()=>void;edit?:()=>void;cancel?:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   useEffect(()=>{dialog.current?.showModal()},[])
   return <dialog ref={dialog} className="order-editor payment-dialog" aria-label="Detalle de la orden" onCancel={e=>{e.preventDefault();onClose()}}>
@@ -26,8 +26,9 @@ export function OrderActions({order,currency,onClose,cancel,edit,payment,finance
           {payment.available!==0&&<div><dt>Fondos sin aplicar</dt><dd>{money(payment.available,payment.currency)}</dd></div>}
           {payment.balance!=null&&<div><dt>Saldo</dt><dd>{money(payment.balance,payment.currency)}</dd></div>}
         </dl>
-        {(openInvoice||openPayments)&&<div className="row-actions">
-          {openInvoice&&<button className="secondary" onClick={openInvoice}>Ver factura</button>}
+        {(openInvoice||openPayments||openCollection)&&<div className="row-actions">
+          {openInvoice&&<button className="secondary" onClick={openInvoice}>{payment.document_status==='issued'?'Ver factura':payment.document_status==='draft'?'Continuar factura':'Facturar'}</button>}
+          {openCollection&&<button className="secondary" onClick={openCollection}>Ir a Ventas</button>}
           {openPayments&&<button className="secondary" onClick={openPayments}>Ver cobros</button>}
         </div>}
         {payment.lock_reason&&<p>{payment.lock_reason}</p>}
