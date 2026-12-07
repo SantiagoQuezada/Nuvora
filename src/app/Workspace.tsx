@@ -6,7 +6,7 @@ import {BranchControls,useBranches} from '../features/branches/BranchScope'
 import {roles} from '../lib/models'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Customers } from '../features/customers/Customers'
-import { Services } from '../features/services/Services'
+import {CatalogPage} from '../features/catalog/CatalogPage'
 import { Orders } from '../features/orders/Orders'
 import {signOut} from '../features/auth/signOut'
 import { Deliveries } from '../features/delivery/Deliveries'
@@ -21,7 +21,7 @@ import type { Customer, Delivery, Laundry, Order, Role, Service } from '../lib/m
 import { client, result } from '../lib/supabase'
 import { allowedPaths, initialModule, moduleRoutes, type Module } from './moduleRoutes'
 
-export function Workspace({ laundry, role, profile, displayName,refreshProfile,laundryControls,photo,laundriesPage,accountPage }: { laundry: Laundry; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode;photo?:string;laundriesPage?:React.ReactNode;accountPage?:React.ReactNode }) {
+export function Workspace({ laundry, role, profile, displayName,refreshProfile,laundryControls,photo,laundriesPage }: { laundry: Laundry; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode;photo?:string;laundriesPage?:React.ReactNode }) {
   const scope=useBranches(laundry.id,role)
   const {branchId,consolidated}=scope
   const courier = role === 'courier'
@@ -45,7 +45,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   const [salesHistory,setSalesHistory]=useState<{reference:string;branch:string}>()
   const [invoiceLink,setInvoiceLink]=useState<InvoiceLink&{branch:string}>()
   const [tab, setTab] = useState<Module>(()=>initialModule(role))
-  const accountModule=tab==='Lavanderías'||tab==='Datos de cuenta'
+  const accountModule=tab==='Lavanderías'
   const visiblePaths=allowedPaths(role)
   const currentPath=visiblePaths.find(path=>moduleRoutes[path]===tab)??visiblePaths[0]
   useEffect(()=>{
@@ -90,6 +90,15 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
         if(response.data.length<250)return rows
       }
     }
+    async function loadServices(){
+      const rows:Service[]=[]
+      for(let offset=0;;offset+=250){
+        const page=await result(supabase.from('services').select('*,catalog_category:catalog_categories(sort_order)').eq('laundry_id',laundry.id)
+          .order('name').order('id').range(offset,offset+249).returns<Service[]>())
+        rows.push(...(page??[]))
+        if((page?.length??0)<250)return rows
+      }
+    }
     async function delivery(){
       const rows:Delivery[]=[]
       for(let offset=0;;offset+=250){
@@ -103,7 +112,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
       const [deliveries, customers, services, orders] = await Promise.all([
         delivery(),
         courier ? [] : loadCustomers(),
-        courier ? [] : result(supabase.from('services').select('*').eq('laundry_id',laundry.id).order('name').limit(250).returns<Service[]>()),
+        courier ? [] : loadServices(),
         courier ? [] : loadOrders(),
       ])
       setData({ customers: customers ?? [], services: services ?? [], orders: orders ?? [], deliveries: deliveries ?? [] })
@@ -129,13 +138,14 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   </main>
   return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
-      {accountModule?<>{tab==='Lavanderías'?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:accountPage}</>:<BranchControls shop={laundry.id} role={role} scope={scope}/>}
+      {accountModule?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:tab!=='Catálogo'&&<BranchControls shop={laundry.id} role={role} scope={scope}/>}
+      {tab==='Catálogo'&&role==='owner'&&<CatalogPage laundry={laundry} onChange={refresh}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
       {tab==='Clientes'&&<Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
       {tab==='Historial' && <Customers key={branchId??'todas'} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}
         openReceivable={branchId&&overview?.enabled&&(manager||role==='cashier')?id=>{setSalesHistory(undefined);setSalesOrder({id,advance:false,branch:branchId});setTab('Ventas')}:undefined}/>}
       {manager && scope.branches && tab==='Usuarios' && <Team key={branchId??'todas'} branchId={branchId} branches={scope.branches} canCreate={scope.canWrite} manager={role==='manager'} laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
-      <div hidden={accountModule||tab==='Usuarios'||tab==='Clientes'||tab==='Historial'}>
+      <div hidden={accountModule||tab==='Usuarios'||tab==='Clientes'||tab==='Historial'||tab==='Catálogo'}>
       {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
       {!data && !error && <p role="status">Cargando datos…</p>}
       {data && <>
@@ -164,7 +174,6 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
           <div><button className="secondary" disabled={!taxApi} onClick={()=>setTaxBranch(branchId)}>Gestionar impuestos</button></div>
           {taxApi&&taxBranch===branchId&&<ServiceTaxSettings key={branchId} api={taxApi} close={()=>setTaxBranch(undefined)}/>}
         </section>}
-        {tab === 'Configuración' && <Services laundry={laundry} services={data.services} manage={manager} refresh={refresh} />}
       </>}
       </div>
     </UsersLayout>

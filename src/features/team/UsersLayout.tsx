@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   UserRound, LayoutDashboard, Users, ClipboardList, CreditCard, BarChart2,
   Receipt, UserCog, Settings, LogOut, Bell, Moon, Sun,
-  WashingMachine, ChevronRight, Menu, X, Truck, Building2
+  WashingMachine, ChevronRight, Menu, X, Truck, Building2, Tags
 } from 'lucide-react';
 
 
@@ -21,7 +21,7 @@ const pageTitles: Record<string, string> = {
   '/app/users': 'Usuarios del Sistema',
   '/app/settings': 'Configuración',
   '/app/laundries': 'Lavanderías',
-  '/app/profile': 'Datos de cuenta',
+  '/app/catalog': 'Catálogo',
 };
 
 export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,photo,laundryControls,roleLabel="Administrador"}:{
@@ -45,7 +45,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
     { path: '/app/users', label: 'Usuarios', icon: UserCog, badge: null },
     { path: '/app/laundries', label: 'Lavanderías', icon: Building2, badge: null },
     { path: '/app/settings', label: 'Configuración', icon: Settings, badge: null },
-    { path: '/app/profile', label: 'Datos de cuenta', icon: UserRound, badge: null },
+    { path: '/app/catalog', label: 'Catálogo', icon: Tags, badge: null },
   ];
 
   const [closing,setClosing]=useState(false)
@@ -122,7 +122,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-3 overflow-y-auto space-y-0.5">
-          {navItems.filter(item=>allowedPaths?allowedPaths.includes(item.path):item.path!=='/app/laundries'&&item.path!=='/app/profile').map(({ path, label, icon: Icon, badge, badgeColor }) => {
+          {navItems.filter(item=>allowedPaths?allowedPaths.includes(item.path):item.path!=='/app/laundries'&&item.path!=='/app/catalog').map(({ path, label, icon: Icon, badge, badgeColor }) => {
             const isActive = location.pathname === path;
             return (
               <motion.button

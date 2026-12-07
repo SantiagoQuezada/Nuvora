@@ -36,7 +36,9 @@ begin
   ) then raise exception 'No se eliminó correctamente o falta auditoría'; end if;
 
   insert into public.customers(laundry_id,name) values(shop,'Cliente sintético') returning id into customer;
-  insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','pieza',100) returning id into service;
+  service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','100',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='pieza')));
   oid:=public.create_branch_order(shop,operating,customer,now()+interval '1 day','normal','',
     jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
   options:=public.manage_branch_retirement(shop,operating,'inspect');

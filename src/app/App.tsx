@@ -11,7 +11,6 @@ import { db, client, result } from '../lib/supabase'
 import { roles, type Membership } from '../lib/models'
 import { Workspace } from './Workspace'
 import {LaundryManagement} from '../features/settings/LaundryManagement'
-import {AccountName} from '../features/settings/AccountName'
 
 export function App() {
   const [session, setSession] = useState<Session | null>()
@@ -61,7 +60,6 @@ function Account({ session }: { session: Session }) {
   const accountName=nameText(metadata.personal_display_name)||
     [staffName,parts.filter(Boolean).join(' '),nameText(metadata.full_name),previousName].find(name=>name&&name.toLowerCase()!==emailAlias.toLowerCase())||''
   const displayName=accountName||emailAlias.split(/[._-]+/).filter(Boolean).map(word=>word[0].toLocaleUpperCase('es')+word.slice(1)).join(' ')||'Usuario'
-  const [legacyFirst='',...legacyLast]=accountName.split(/\s+/)
   const photo=useStaffPhoto(current?.laundries?.id,session.user.id,attempt)
   const profile = <section className="account-card"><div className="account-identity"><span>{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:displayName.trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join('').toUpperCase()}</span><div><strong>{displayName}</strong><small>{current?roles[current.role]:'Mi perfil'}</small></div></div>
           <p className="account-email">{session.user.email}</p>
@@ -78,11 +76,10 @@ function Account({ session }: { session: Session }) {
     if(!current)setSelected(data)
     setAttempt(value=>value+1)
   }}/>
-  const accountPage=<AccountName firstName={parts[0]||legacyFirst} lastName={parts[1]||legacyLast.join(' ')}/>
   if(loading||(!current&&error))return <main className="gate">{loading?<p role="status">Cargando lavanderías…</p>:<section className="panel"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></section>}</main>
   if(current?.laundries&&current.role!=='courier')return <Workspace displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role}
     profile={profile} photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)}
-    laundriesPage={<>{error&&<p role="alert" className="management-alert">{error} <button className="secondary" onClick={()=>setAttempt(value=>value+1)}>Reintentar</button></p>}{laundriesPage}</>} accountPage={accountPage}/>
+    laundriesPage={<>{error&&<p role="alert" className="management-alert">{error} <button className="secondary" onClick={()=>setAttempt(value=>value+1)}>Reintentar</button></p>}{laundriesPage}</>}/>
   return <div className="shell">
     <header className="topbar">
       <div className="brand"><span className="mark">N</span> Nuvora</div>

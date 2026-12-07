@@ -4,7 +4,7 @@ export const moduleRoutes={
   '/app/dashboard':'Dashboard','/app/customers':'Clientes','/app/history':'Historial',
   '/app/orders':'Órdenes','/app/delivery':'Delivery','/app/sales':'Ventas','/app/billing':'Facturación',
   '/app/reports':'Reportes','/app/expenses':'Gastos','/app/users':'Usuarios','/app/settings':'Configuración',
-  '/app/laundries':'Lavanderías','/app/profile':'Datos de cuenta',
+  '/app/laundries':'Lavanderías','/app/catalog':'Catálogo',
 } as const
 type Path=keyof typeof moduleRoutes
 export type Module=typeof moduleRoutes[Path]
@@ -12,7 +12,8 @@ export type Module=typeof moduleRoutes[Path]
 export function allowedPaths(role:Role){
   return (Object.keys(moduleRoutes) as Path[]).filter(path=>{
     if(role==='courier')return path==='/app/delivery'
-    if(path==='/app/laundries'||path==='/app/profile')return true
+    if(path==='/app/laundries')return true
+    if(path==='/app/catalog')return role==='owner'
     if(role==='cashier'&&path==='/app/delivery')return false
     if(role==='operator')return path==='/app/orders'||path==='/app/customers'||path==='/app/history'
     if(path==='/app/settings')return role==='owner'

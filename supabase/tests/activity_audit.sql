@@ -14,7 +14,9 @@ begin
   perform public.assign_staff(shop,staff_id,'operator');
   secondary:=public.open_branch(shop,'Otra sucursal',null,null,null,null);
   insert into public.customers(laundry_id,name) values(shop,'Cliente de prueba') returning id into customer;
-  insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','kg',20) returning id into service;
+  service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','20',
+    'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
+    'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='kg')));
   local_order:=public.create_branch_order(shop,principal,customer,now()+interval '1 day','normal','Texto privado',
     jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
   other_order:=public.create_branch_order(shop,secondary,customer,now()+interval '1 day','normal','',
