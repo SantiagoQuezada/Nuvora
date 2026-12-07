@@ -14,7 +14,7 @@ export function IssueDeliveryCode({ laundryId, deliveryId }: { laundryId: string
     <p className="muted">Comunícalo al cliente. Vence en 30 minutos.</p>
     <button className="secondary" onClick={() => setCode('')}>Ocultar código</button>
   </div>
-  return <ActionForm label="Generar código" onSubmit={async () => {
+  return <ActionForm label="Generar código" tone="advance" onSubmit={async () => {
     try {
       setCode(await result(client().rpc('issue_delivery_code',{ p_laundry: laundryId, p_delivery: deliveryId })))
     } catch {

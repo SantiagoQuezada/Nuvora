@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef,useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, X, Trash2, Receipt, TrendingUp, TrendingDown, DollarSign, Tag, FileText } from 'lucide-react';
 import {useConfirmation} from '../../components/useConfirmation'
+import {useActionSuccess} from '../../components/ActionFeedback'
 import {ExpenseFilters,ExpenseCharts,inPeriod,type Period} from './ExpenseAnalysis'
 import {localDay,money} from '../../lib/supabase'
-export type Expense={id:string;category:string;description:string;amount:number;date:string;notes?:string|null}
+export type Expense={id:string;category:string;description:string;amount:number;date:string;notes?:string|null;branchName?:string}
 export type ExpenseInput=Omit<Expense,'id'>
 
 const categories = ['Servicios', 'Suministros', 'Mantenimiento', 'Personal', 'Transporte', 'Otros'];
@@ -123,9 +124,8 @@ function AddExpenseModal({ open, onClose, onAdd, darkMode,currency }: {
                 Cancelar
               </button>
               {error&&<p role="alert">{error}</p>}
-              <motion.button disabled={busy} type="submit" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white"
-                style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)' }}>
+              <motion.button data-action="create" disabled={busy} type="submit" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
+                className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white">
                 Registrar gasto
               </motion.button>
             </div>
@@ -136,11 +136,25 @@ function AddExpenseModal({ open, onClose, onAdd, darkMode,currency }: {
   );
 }
 
-export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,currency}:{expenses:Expense[];revenue:number;addExpense:(data:ExpenseInput)=>Promise<void>;remove:(id:string)=>Promise<void>;darkMode:boolean;currency:string}) {
+export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,currency,canCreate=true}:{canCreate?:boolean;expenses:Expense[];revenue:number;addExpense:(data:ExpenseInput)=>Promise<void>;remove:(id:string)=>Promise<void>;darkMode:boolean;currency:string}) {
   const {ask,confirmation}=useConfirmation();
+  const success=useActionSuccess()
   const [status,setStatus]=useState('');
   const [period,setPeriod]=useState<Period>({mode:'all',day:localDay(new Date()),month:localDay(new Date()).slice(0,7),year:localDay(new Date()).slice(0,4),from:localDay(new Date()),to:localDay(new Date())});
-  async function deleteExpense(expense:Expense){if(await ask({title:'Eliminar gasto',message:'¿Eliminar '+expense.description+' por '+money(expense.amount,currency)+'?',action:'Eliminar gasto',danger:true})){try{await remove(expense.id);setStatus('Gasto eliminado.')}catch{setStatus('No se pudo eliminar el gasto.')}}}
+  const deleting=useRef(false)
+  const [removing,setRemoving]=useState(false)
+  async function deleteExpense(expense:Expense){
+    if(deleting.current)return
+    deleting.current=true
+    setRemoving(true)
+    try{
+      if(!await ask({title:'Eliminar gasto',message:'¿Eliminar '+expense.description+' por '+money(expense.amount,currency)+'?',action:'Eliminar gasto',danger:true}))return
+      setStatus('')
+      await remove(expense.id)
+      success('Gasto eliminado correctamente.')
+    }catch{setStatus('No se pudo eliminar el gasto.')}
+    finally{deleting.current=false;setRemoving(false)}
+  }
   const [showModal, setShowModal] = useState(false);
   const [filterCat, setFilterCat] = useState('Todas');
 
@@ -206,10 +220,9 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                 </motion.button>
               ))}
             </div>
-            <motion.button whileHover={{ scale: 1.02, boxShadow: '0 8px 20px rgba(37,99,235,0.35)' }} whileTap={{ scale: 0.97 }}
-              onClick={() => setShowModal(true)}
-              className="sm:ml-auto flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white"
-              style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)', boxShadow: '0 4px 12px rgba(37,99,235,0.3)' }}>
+            <motion.button data-action="create" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
+              disabled={!canCreate} onClick={() => setShowModal(true)}
+              className="sm:ml-auto flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white">
               <Plus size={16} /> Registrar gasto
             </motion.button>
           </div>
@@ -252,6 +265,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                         </td>
                         <td className="px-5 py-3.5">
                           <div className="text-xs font-medium" style={{ color: textPrimary }}>{expense.description}</div>
+                          {expense.branchName&&<div className="text-xs text-blue-600">{expense.branchName}</div>}
                           {expense.notes && <div className="text-xs" style={{ color: textMuted }}>{expense.notes}</div>}
                         </td>
                         <td className="px-5 py-3.5 text-xs" style={{ color: textMuted }}>{expense.date}</td>
@@ -260,11 +274,8 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                         </td>
                         <td className="px-5 py-3.5">
                           <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-                            aria-label={'Eliminar '+expense.description} onClick={() => deleteExpense(expense)}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150"
-                            style={{ color: '#EF4444' }}
-                            onMouseEnter={e => { e.currentTarget.style.background = '#FEE2E2'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
+                            data-action="delete" disabled={removing} aria-label={'Eliminar '+expense.description} onClick={() => deleteExpense(expense)}
+                            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150">
                             <Trash2 size={13} />
                           </motion.button>
                         </td>
@@ -307,7 +318,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
         <ExpenseCharts rows={filtered} currency={currency} period={period}/>
         </aside>
       </div>
-      {showModal&&<AddExpenseModal currency={currency} open={showModal} onClose={() => setShowModal(false)} onAdd={addExpense} darkMode={darkMode} />}
+      {showModal&&<AddExpenseModal currency={currency} open={showModal} onClose={() => setShowModal(false)} onAdd={async expense=>{await addExpense(expense);success('Gasto registrado correctamente.')}} darkMode={darkMode} />}
     </div>
   );
 }

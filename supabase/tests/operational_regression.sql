@@ -1,0 +1,48 @@
+begin;
+do $$
+declare
+  actor uuid:=gen_random_uuid(); shop uuid; principal uuid; second_branch uuid;
+  customer uuid; service uuid; expense uuid; first_order uuid; second_order uuid;
+  items jsonb;
+begin
+  insert into auth.users(id,email) values(actor,'operations-regression@example.invalid');
+  perform set_config('request.jwt.claim.sub',actor::text,true);
+  set local role authenticated;
+  shop:=public.create_laundry('Regresión operativa','DOP');
+  select id into strict principal from public.branches where laundry_id=shop and is_main;
+  second_branch:=public.open_branch(shop,'Sede de pruebas','Calle de prueba',null,null,null);
+  insert into public.customers(laundry_id,name,document_type,document_no,phone)
+    values(shop,'Cliente inicial','passport','PRUEBA123','8090000000') returning id into customer;
+  insert into public.services(laundry_id,name,unit,price)
+    values(shop,'Lavado de prueba','pieza',100) returning id into service;
+  insert into public.expenses(laundry_id,branch_id,category,description,amount,spent_on)
+    values(shop,second_branch,'otros','Gasto temporal',75,current_date) returning id into expense;
+  if not exists(select from public.expenses where id=expense and amount=75 and branch_id=second_branch) then
+    raise exception 'El gasto registrado perdió el importe o la sucursal';
+  end if;
+  delete from public.expenses where id=expense;
+  if not found or exists(select from public.expenses where id=expense) then raise exception 'El gasto no se eliminó'; end if;
+  update public.customers set name='Cliente actualizado' where id=customer;
+  items:=jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1));
+  first_order:=public.create_branch_order(shop,principal,customer,now()+interval '1 day','normal','',items);
+  update public.services set active=false where id=service;
+  if not exists(select from public.services where id=service and not active) then raise exception 'El servicio no se desactivó'; end if;
+  insert into public.services(laundry_id,name,unit,price)
+    values(shop,'Lavado actualizado','pieza',120) returning id into service;
+  items:=jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1));
+  second_order:=public.create_branch_order(shop,second_branch,customer,now()+interval '2 days','normal','',items);
+  if not exists(select from public.orders where id=first_order and total=100 and branch_id=principal)
+    or not exists(select from public.orders where id=second_order and total=120 and branch_id=second_branch) then
+    raise exception 'El catálogo nuevo no se reflejó o modificó la orden anterior';
+  end if;
+  if not exists(select from public.customer_account_directory(shop,second_branch,false,0)
+    where id=customer and name='Cliente actualizado' and orders_count=1) then
+    raise exception 'El directorio no conservó los cambios de cliente y sucursal';
+  end if;
+  update public.customers set archived=true where id=customer;
+  if exists(select from public.customer_account_directory(shop,null,false,0) where id=customer)
+    or not exists(select from public.customer_account_directory(shop,null,true,0) where id=customer and orders_count=2) then
+    raise exception 'El cliente archivado perdió su historial o siguió en el directorio activo';
+  end if;
+end $$;
+rollback;

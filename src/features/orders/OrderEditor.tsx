@@ -13,8 +13,8 @@ export const categories=['Básico','Especializado','Hogar','Tratamientos','Extra
 const articles=['Ropa variada','Camisa','Camiseta','Pantalón','Saco','Vestido','Abrigo','Tenis','Zapatos','Colcha','Cubrecama','Edredón','Manta','Sábana','Toalla','Cortina','Alfombra']
 type DraftLine={position?:number;key:string; service:Service; quantity:string; article:string}
 
-export function OrderEditor({customers,services,currency,close,save,order}:{
-  order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>
+export function OrderEditor({customers,services,currency,close,save,order,discardDraftOnSave=false}:{
+  discardDraftOnSave?:boolean;order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>
 }){
   const {ask,confirmation}=useConfirmation()
   const dialog=useRef<HTMLDialogElement>(null)
@@ -54,7 +54,7 @@ export function OrderEditor({customers,services,currency,close,save,order}:{
       setMessage('Añade servicios y revisa sus cantidades. Usa decimales solo para kilos.');return
     }
     if(!date||!Number.isFinite(due.getTime())||(date!==originalDay&&due.getTime()<Date.now())){setMessage('Selecciona una fecha estimada válida.');return}
-    if(order&&!await ask({title:'Editar orden',message:'¿Guardar las correcciones con un total de '+money(total,currency)+'?',action:'Guardar cambios'}))return
+    if(order&&!await ask({title:'Editar orden',message:'¿Guardar las correcciones con un total de '+money(total,currency)+'?'+(discardDraftOnSave?' Se descartarán el borrador y sus descuentos.':''),action:'Guardar cambios'}))return
     setMessage('');setBusy(true)
     try{
       await save({customerId,due:due.toISOString(),priority:form.get('priority')==='urgent'?'urgent':'normal',
@@ -86,7 +86,7 @@ export function OrderEditor({customers,services,currency,close,save,order}:{
             <strong>{line.service.name}</strong>
             <label>Artículo<input aria-label={'Artículo '+(index+1)} list="order-articles" maxLength={120} placeholder="Ej. saco azul" value={line.article} onChange={e=>edit(line.key,{article:e.target.value})}/></label>
             <label>Cantidad ({line.service.unit})<input aria-label={'Cantidad '+(index+1)} type="number" required min={line.service.unit==='kg'?'.01':'1'} max="9999" step={line.service.unit==='kg'?'.01':'1'} value={line.quantity} onChange={e=>edit(line.key,{quantity:e.target.value})}/></label>
-            <button type="button" aria-label={'Quitar renglón '+(index+1)} onClick={()=>setLines(prev=>prev.filter(item=>item.key!==line.key))}><Trash2 size={16}/></button>
+            <button type="button" data-action="delete" aria-label={'Quitar renglón '+(index+1)} onClick={()=>setLines(prev=>prev.filter(item=>item.key!==line.key))}><Trash2 size={16}/></button>
           </div>)}
         </section>}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -99,7 +99,7 @@ export function OrderEditor({customers,services,currency,close,save,order}:{
       <footer className="space-y-3 border-t border-slate-200 p-5">
         <div className="flex justify-between"><span>{lines.length} renglones</span><strong>Total {money(total,currency)}</strong></div>
         <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary" onClick={close} disabled={busy}>Cancelar</button>
-          <button className="primary" disabled={busy||!customerId||!lines.length}>{busy?'Guardando…' :order?'Guardar cambios':'Crear orden'}</button></div>
+          <button data-action={order?'edit':'create'} className="primary" disabled={busy||!customerId||!lines.length}>{busy?'Guardando…' :order?'Guardar cambios':'Crear orden'}</button></div>
       </footer>
     </form>
     {confirmation}

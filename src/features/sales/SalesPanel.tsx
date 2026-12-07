@@ -3,18 +3,21 @@ import { Empty } from '../../components/Actions'
 import type { Laundry, Sales } from '../../lib/models'
 import { client, localDay, money, result } from '../../lib/supabase'
 
-export function SalesPanel({ laundry }: { laundry: Laundry }) {
+export function SalesPanel({laundry,branchId}:{laundry:Laundry;branchId?:string}) {
   const [days, setDays] = useState(7)
   const [sales, setSales] = useState<Sales[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     let active = true
+    setSales([])
+    setLoading(true)
+    setError('')
     const end = new Date()
     const start = new Date(end)
     start.setDate(end.getDate() - days + 1)
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    result(client().rpc('daily_sales',{ p_laundry: laundry.id, p_from: localDay(start), p_to: localDay(end), p_timezone: timezone }))
+    result(client().rpc(branchId?'branch_daily_sales':'daily_sales',{...(branchId?{p_branch:branchId}:{}), p_laundry: laundry.id, p_from: localDay(start), p_to: localDay(end), p_timezone: timezone }))
       .then((data: Sales[] | null) => {
         if (!active) return
         const indexed = new Map((data ?? []).map(row => [row.day,row]))
@@ -28,7 +31,7 @@ export function SalesPanel({ laundry }: { laundry: Laundry }) {
       .catch((failure: Error) => { if (active) setError(failure.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [laundry.id,days])
+  }, [laundry.id,branchId,days])
   const max = Math.max(1,...sales.map(row => Number(row.sales)))
   const total = sales.reduce((value,row) => value + Number(row.sales),0)
   return <section className="panel">

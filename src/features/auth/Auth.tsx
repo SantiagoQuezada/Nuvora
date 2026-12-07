@@ -2,11 +2,15 @@ import {useState,type FormEvent} from 'react'
 import {motion,MotionConfig} from 'motion/react'
 import {WashingMachine,Mail,Lock,Eye,EyeOff,ArrowRight,Loader2} from 'lucide-react'
 import {client} from '../../lib/supabase'
+import {useActionSuccess} from '../../components/ActionFeedback'
+import {useConfirmation} from '../../components/useConfirmation'
 import './login.css'
 
 type Mode='login'|'register'|'forgot'|'resend'|'reset'
 const actions={login:'Iniciar sesión',register:'Crear cuenta',forgot:'Enviar enlace',resend:'Reenviar confirmación',reset:'Guardar contraseña'}
 export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered?:()=>void}={}){
+  const success=useActionSuccess()
+  const {ask,confirmation}=useConfirmation()
   const [mode,setMode]=useState<Mode>(recovery?'reset':'login')
   const [email,setEmail]=useState(()=>localStorage.getItem('nuvora.rememberedEmail')??'')
   const [remember,setRemember]=useState(Boolean(email))
@@ -29,15 +33,18 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
         else localStorage.removeItem('nuvora.rememberedEmail')
         const {error}=await auth.signInWithPassword({email:address,password})
         if(error?.code==='email_not_confirmed'){setMode('resend');setNotice('Confirma tu correo para entrar. Puedes solicitar otro enlace.');return}
+        if(error?.status===429){setNotice('Demasiados intentos. Espera unos minutos antes de volver a iniciar sesión.');return}
         if(error)throw error
       }else if(mode==='reset'){
+        if(!await ask({title:'Actualizar contraseña',message:'¿Guardar la nueva contraseña de tu cuenta?',action:'Guardar contraseña'}))return
         const {error}=await auth.updateUser({password})
         if(error)throw error
         onRecovered?.()
+        success('Contraseña actualizada correctamente.')
       }else{
         const {error}=mode==='register'?await auth.signUp({email:address,password,options:{data:{first_name:first,last_name:last,display_name:first+' '+last}}}):mode==='forgot'?await auth.resetPasswordForEmail(address,{redirectTo:location.origin+'/recuperar'}):await auth.resend({type:'signup',email:address})
         if(error)throw error
-        setNotice('Solicitud enviada. Revisa tu bandeja de entrada y el correo no deseado.')
+        success('Solicitud enviada. Revisa tu bandeja de entrada y el correo no deseado.')
       }
     }catch{setNotice(mode==='login'?'No se pudo iniciar sesión. Comprueba el correo y la contraseña.':'No se pudo completar la solicitud. Revisa los datos y vuelve a intentarlo.')}
     finally{setPending(false)}
@@ -114,8 +121,9 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
             {mode==='login'&&<div className="login-options"><label><input type="checkbox" checked={remember} onChange={e=>{setRemember(e.target.checked);if(!e.target.checked)localStorage.removeItem('nuvora.rememberedEmail')}}/> Recordar correo</label>
               <button type="button" onClick={()=>switchMode('forgot')}>¿Olvidé mi contraseña?</button></div>}
             {notice&&<p role="status">{notice}</p>}
-            <button disabled={pending} className="login-submit">{actions[mode]} {pending?<Loader2 size={16} className="animate-spin"/>:<ArrowRight size={16}/>}</button>
+            <button data-action={mode==='register'?'create':mode==='reset'?'edit':undefined} disabled={pending} className="login-submit">{actions[mode]} {pending?<Loader2 size={16} className="animate-spin"/>:<ArrowRight size={16}/>}</button>
           </form>
+          {confirmation}
           {mode==='login'&&new URLSearchParams(location.search).get('desde')==='demo'&&<div className="px-8 pb-4 text-xs text-slate-300"><p>Estás en el acceso a tu lavandería.</p><a className="text-blue-300 underline" href="/vista-ventas">Volver a la demostración con datos de prueba</a></div>}
           {mode!=='reset'&&<div className="login-links">{mode==='login'?<><button onClick={()=>switchMode('register')}>Crear cuenta</button><button onClick={()=>switchMode('resend')}>Reenviar confirmación</button></>:<button onClick={()=>switchMode('login')}>Volver al inicio de sesión</button>}</div>}
         </div>

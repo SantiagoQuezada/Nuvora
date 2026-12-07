@@ -1,12 +1,14 @@
-﻿import {useCallback,useEffect,useState} from 'react'
+import {useCallback,useEffect,useState} from 'react'
 import { CustomerHistory } from './CustomerHistory'
 import {Directory,type Customer,type Contact,type Visit} from './Directory'
 import {client,result} from '../../lib/supabase'
 import type {Laundry} from '../../lib/models'
+import {loadOrderFinance} from '../orders/orderFinance'
 
-type RecordRow=Contact & {id:string;created_at:string|null;orders_count:number;spent:number;last_order:string|null}
+type RecordRow=Contact & {id:string;created_at:string|null;orders_count:number;spent:number;archived:boolean;amounts:{currency:string;net:number}[]|null;last_order:string|null}
 type HistoryRow = {
-  id:string; created_at:string; quantity:number; total:number; status:string; unit_price:number
+  branch_id?:string
+  id:string; order_number?:string;created_at:string; quantity:number; total:number; status:string; unit_price:number
   paid_at:string|null; payment_method:string|null; due_at:string|null; service_name:string|null
   services:{name:string}|null
   notes:string|null; priority:string; order_items:import("../../lib/models").OrderItem[]
@@ -14,31 +16,42 @@ type HistoryRow = {
 }
 const statuses:Record<string,string>={received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 
-export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false,customerId,openHistory}:{laundry:Laundry;darkMode:boolean;canArchive:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;openHistory?:(id:string)=>void}){
+export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false,customerId,openHistory,openReceivable,branchId,branches}:{branchId?:string;branches?:{id:string;name:string}[];laundry:Laundry;darkMode:boolean;canArchive:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;openHistory?:(id:string)=>void;openReceivable?:(id:string)=>void}){
  const [rows,setRows]=useState<Customer[]>([])
  const [status,setStatus]=useState('Cargando clientes…')
  const load=useCallback(async()=>{
    const all:Customer[]=[]
    for(let start=0;;start+=250){
-     const batch:RecordRow[]=await result(client().rpc('client_directory',{p_shop:laundry.id}).order('id').range(start,start+249))
-     all.push(...batch.map(r=>({...r,phone:r.phone??'',email:r.email??'',address:r.address??'',district:r.district??'',document_no:r.document_no??'',createdAt:r.created_at?.slice(0,10)??'Sin registro',totalOrders:Number(r.orders_count),totalSpent:Number(r.spent),lastOrder:r.last_order})))
+     const batch:RecordRow[]=await result(client().rpc('customer_account_directory',{
+       shop:laundry.id,branch:branchId??null,include_archived:showHistory,page_start:start,
+     }))
+     all.push(...batch.map(r=>({...r,phone:r.phone??'',email:r.email??'',address:r.address??'',district:r.district??'',
+       document_no:r.document_no??'',createdAt:r.created_at?.slice(0,10)??'Sin registro',totalOrders:Number(r.orders_count),
+       totalSpent:Number(r.spent),totalSpentByCurrency:r.amounts??undefined,lastOrder:r.last_order})))
      if(batch.length<250)break
    }
    setRows(all.sort((a,b)=>a.name.localeCompare(b.name,'es')));setStatus('')
- },[laundry.id])
+ },[laundry.id,branchId,showHistory])
  useEffect(()=>{load().catch(()=>setStatus('No se pudo cargar el directorio. Comprueba la conexión y la migración de Clientes.'))},[load])
  const history=useCallback(async(c:Customer,page:number):Promise<Visit[]>=>{
-   const rows=await result(client().from('orders').select('id,created_at,quantity,total,status,unit_price,paid_at,payment_method,due_at,service_name,notes,priority,services(name),order_items(position,service_name,article,unit,quantity,unit_price),deliveries(id,direction,status,scheduled_at,completed_at,completed_by_name,address)')
-     .eq('laundry_id',laundry.id).eq('customer_id',c.id).order('created_at',{ascending:false}).order('id')
+   const query=client().from('orders').select((branches?.length?'branch_id,':'')+'id,order_number,created_at,quantity,total,status,unit_price,paid_at,payment_method,due_at,service_name,notes,priority,services(name),order_items(position,service_name,article,unit,quantity,unit_price),deliveries(id,direction,status,scheduled_at,completed_at,completed_by_name,address)')
+     .eq('laundry_id',laundry.id).eq('customer_id',c.id)
+   const rows=await result((branchId?query.eq('branch_id',branchId):query).order('created_at',{ascending:false}).order('id')
      .order('scheduled_at',{referencedTable:'deliveries'}).range(page*20,page*20+20).returns<HistoryRow[]>())
+   const finance=await loadOrderFinance(laundry.id,branchId,(rows??[]).map(row=>row.id))
    return (rows??[]).map(r=>({
-     id:r.id,date:r.created_at,quantity:r.quantity,total:r.total,status:statuses[r.status]??r.status,
+     id:r.id,orderNumber:r.order_number,financial:finance.kind==='ledger'?finance.rows[r.id]:undefined,ledgerRequired:finance.kind==='ledger',branchName:branches?.find(b=>b.id===r.branch_id)?.name,date:r.created_at,quantity:r.quantity,total:r.total,status:statuses[r.status]??r.status,
      service:r.service_name??r.services?.name??'Servicio',unitPrice:r.unit_price,paidAt:r.paid_at,paymentMethod:r.payment_method,dueAt:r.due_at,
      notes:r.notes,priority:r.priority,items:r.order_items.sort((a,b)=>a.position-b.position).map(item=>({name:item.service_name,article:item.article,unit:item.unit,quantity:item.quantity,unitPrice:item.unit_price})),
      movements:r.deliveries.map(d=>({id:d.id,direction:d.direction,status:d.status,scheduledAt:d.scheduled_at,
        completedAt:d.completed_at,completedBy:d.completed_by_name,address:d.address})),
    }))
- },[laundry.id])
+ },[laundry.id,branchId,branches])
+ const loadFunds=useCallback(async(customer:Customer)=>{
+   const {data,error}=await client().rpc('customer_available_balances',{shop:laundry.id,branch:branchId??null,customer:customer.id})
+   if(error)throw Error('No se pudieron consultar los saldos a favor.')
+   return data as {currency:string;free:number;reserved:number}[]
+ },[laundry.id,branchId])
  async function save(form:Contact,editing:Customer|null){
    const values={...form,phone:form.phone||null,email:form.email||null,address:form.address||null,district:form.district||null,document_no:form.document_no||null}
    if(editing)await result(client().from('customers').update(values).eq('laundry_id',laundry.id).eq('id',editing.id).eq('archived',false).select('id').single())
@@ -50,6 +63,6 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
    await Promise.all([load(),refresh()])
  }
  if(status)return <p role="status">{status} <button onClick={()=>load().catch(()=>setStatus('No se pudo cargar el directorio.'))}>Actualizar</button></p>
- if(showHistory)return <CustomerHistory customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history}/>
+ if(showHistory)return <CustomerHistory customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history} loadFunds={loadFunds} openReceivable={openReceivable}/>
  return <Directory openHistory={openHistory} customers={rows} currency={laundry.currency} darkMode={darkMode} canArchive={canArchive} save={save} archive={archive} history={history}/>
 }

@@ -1,5 +1,6 @@
 import {ReceiptText,Truck} from 'lucide-react'
 import { money } from '../../lib/supabase'
+import {financialLabels} from '../orders/orderFinance'
 import type { Visit } from './Directory'
 
 const paymentNames: Record<string, string> = { wallet:'Yape / Plin',debit:'Tarjeta de débito',credit:'Tarjeta de crédito',cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' }
@@ -10,14 +11,22 @@ function dateTime(value: string | null) {
 }
 
 export function OrderHistoryCard({ visit, currency }: { visit: Visit; currency: string }) {
+  const f=visit.financial
+  const cash=(value:number)=>money(value,f?.currency??currency)
   return <article className="panel history-order text-sm">
-    <div className="receipt-heading"><div><ReceiptText size={21}/><div><small>Comprobante de servicio</small><h3>Orden #{visit.id.slice(0, 8)}</h3></div></div>
+    <div className="receipt-heading"><div><ReceiptText size={21}/><div><small>Comprobante de servicio{visit.branchName&&' · '+visit.branchName}</small><h3>Orden {visit.orderNumber??'#'+visit.id.slice(0,8)}</h3></div></div>
       <span>{visit.status}</span></div>
     <dl className="mt-2 grid gap-2 sm:grid-cols-2">
       <div><dt>Pedido registrado</dt><dd>{dateTime(visit.date)}</dd></div>
       <div><dt>Fecha prevista</dt><dd>{dateTime(visit.dueAt)}</dd></div>
+      {f?<><div><dt>Estado financiero</dt><dd>{financialLabels[f.financial_status]}</dd></div>
+      <div><dt>{f.document_status==='issued'?'Aplicado a la factura':'Cobros vinculados'}</dt><dd>{cash(f.document_status==='issued'?f.applied:f.received)}</dd></div>
+      {f.credits>0&&<div><dt>Notas de crédito</dt><dd>{cash(f.credits)}</dd></div>}
+      <div><dt>Saldo pendiente</dt><dd>{f.balance==null?'—':cash(f.balance)}</dd></div>
+      {f.invoice_number&&<div><dt>Factura interna</dt><dd>{f.invoice_number}</dd></div>}</>:visit.ledgerRequired?
+      <div><dt>Estado financiero</dt><dd>Saldo sin verificar</dd></div>:<>
       <div><dt>Medio de pago</dt><dd>{visit.paidAt ? paymentNames[visit.paymentMethod ?? ''] ?? 'Sin registro' : 'Pendiente de pago'}</dd></div>
-      <div><dt>Fecha de pago</dt><dd>{dateTime(visit.paidAt)}</dd></div>
+      <div><dt>Fecha de pago</dt><dd>{dateTime(visit.paidAt)}</dd></div></>}
     </dl>
     <h4 className="mt-3 font-semibold">Artículos y servicios</h4>
     <ul className="receipt-lines">

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   UserRound, LayoutDashboard, Users, ClipboardList, CreditCard, BarChart2,
   Receipt, UserCog, Settings, LogOut, Bell, Moon, Sun,
-  WashingMachine, ChevronRight, Menu, X, Truck
+  WashingMachine, ChevronRight, Menu, X, Truck, Building2
 } from 'lucide-react';
 
 
@@ -15,14 +15,17 @@ const pageTitles: Record<string, string> = {
   '/app/orders': 'Gestión de Órdenes',
   '/app/delivery': 'Servicio de Delivery',
   '/app/sales': 'Registro de Ventas',
+  '/app/billing': 'Facturación interna',
   '/app/reports': 'Reportes Financieros',
   '/app/expenses': 'Gestión de Gastos',
   '/app/users': 'Usuarios del Sistema',
   '/app/settings': 'Configuración',
+  '/app/laundries': 'Lavanderías',
+  '/app/profile': 'Datos de cuenta',
 };
 
-export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,laundryControls,roleLabel="Administrador"}:{
-path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:string)=>void;darkMode:boolean;toggleDarkMode:()=>void;logout:()=>void;inProcessCount:number;activeDeliveriesCount:number;readyOrdersCount:number;displayName:string;initials:string;brand:string;laundryControls?:React.ReactNode;roleLabel?:string;profile?:React.ReactNode
+export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,photo,laundryControls,roleLabel="Administrador"}:{
+path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:string)=>void;darkMode:boolean;toggleDarkMode:()=>void;logout:()=>void;inProcessCount:number;activeDeliveriesCount:number;readyOrdersCount:number;displayName:string;initials:string;brand:string;laundryControls?:React.ReactNode;roleLabel?:string;photo?:string;profile?:React.ReactNode
 }) {
  const location={pathname:path};
  const [showProfile,setShowProfile]=useState(false);
@@ -35,11 +38,14 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
     { path: '/app/history', label: 'Historial', icon: ClipboardList, badge: null },
     { path: '/app/orders', label: 'Órdenes', icon: ClipboardList, badge: inProcessCount > 0 ? inProcessCount : null, badgeColor: '#F59E0B' },
     { path: '/app/delivery', label: 'Delivery', icon: Truck, badge: activeDeliveriesCount > 0 ? activeDeliveriesCount : null, badgeColor: '#2563EB' },
+    ...(allowedPaths?[{path:'/app/billing',label:'Facturación',icon:Receipt,badge:null}]:[]),
     { path: '/app/sales', label: 'Ventas', icon: CreditCard, badge: readyOrdersCount > 0 ? readyOrdersCount : null, badgeColor: '#10B981' },
     { path: '/app/reports', label: 'Reportes', icon: BarChart2, badge: null },
     { path: '/app/expenses', label: 'Gastos', icon: Receipt, badge: null },
     { path: '/app/users', label: 'Usuarios', icon: UserCog, badge: null },
+    { path: '/app/laundries', label: 'Lavanderías', icon: Building2, badge: null },
     { path: '/app/settings', label: 'Configuración', icon: Settings, badge: null },
+    { path: '/app/profile', label: 'Datos de cuenta', icon: UserRound, badge: null },
   ];
 
   const [closing,setClosing]=useState(false)
@@ -116,7 +122,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-3 overflow-y-auto space-y-0.5">
-          {navItems.filter(item=>!allowedPaths||allowedPaths.includes(item.path)).map(({ path, label, icon: Icon, badge, badgeColor }) => {
+          {navItems.filter(item=>allowedPaths?allowedPaths.includes(item.path):item.path!=='/app/laundries'&&item.path!=='/app/profile').map(({ path, label, icon: Icon, badge, badgeColor }) => {
             const isActive = location.pathname === path;
             return (
               <motion.button
@@ -149,13 +155,13 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           })}
         </nav>
 
-        {laundryControls&&<details className="laundry-switch"><summary>Lavanderías</summary><div>{laundryControls}</div></details>}
+        {laundryControls&&<details className="laundry-switch"><summary>Cambiar lavandería</summary><div>{laundryControls}</div></details>}
         {/* User footer */}
         <div className="px-3 pb-4 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
           <div role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")setShowProfile(!showProfile)}} onClick={()=>setShowProfile(!showProfile)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
               style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)' }}>
-              <UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>
+              {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-white text-xs font-semibold truncate">{displayName}</div>
@@ -193,7 +199,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
             style={{ color: darkMode ? '#64748B' : '#94A3B8' }}
             onMouseEnter={e => { e.currentTarget.style.background = darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9'; }}
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
-            onClick={() => setSidebarOpen(true)}>
+            onClick={() => setSidebarOpen(true)} aria-label="Abrir menú" aria-expanded={sidebarOpen}>
             <Menu size={18} />
           </button>
 
@@ -224,7 +230,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           <div className="flex items-center gap-2 ml-auto">
             {/* Dark mode */}
             <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-              onClick={toggleDarkMode}
+              onClick={toggleDarkMode} aria-label={darkMode?'Activar tema claro':'Activar tema oscuro'}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors duration-200"
               style={{ background: darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', color: darkMode ? '#F59E0B' : '#64748B' }}>
               {darkMode ? <Sun size={15} /> : <Moon size={15} />}
@@ -288,16 +294,18 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
             {showProfile && <div className="account-popover absolute right-4 top-16 z-50 rounded-xl bg-white shadow-lg">{profile ?? <div className="account-card"><strong>{displayName}</strong><small>{roleLabel}</small></div>}</div>}
             {/* Avatar */}
-            <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>setShowProfile(!showProfile)} className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold text-white cursor-pointer"
-              style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)', boxShadow: '0 3px 10px rgba(37,99,235,0.3)' }}>
-              <UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>
+            <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>setShowProfile(!showProfile)} className="header-person">
+              <span className="header-person-name">{displayName}</span>
+              <span className="header-person-icon">
+              {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
+              </span>
             </button>
           </div>
         </header>
 
         {/* Page content */}
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          {children}
+          <div className="space-y-4">{children}</div>
         </main>
       </div>
     </div>

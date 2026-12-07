@@ -1,0 +1,138 @@
+.branch-toolbar, .management-page, .management-dialog {
+  --management-text: #162438;
+  --management-muted: #526682;
+  --management-surface: #fff;
+  --management-field: #f5f8fc;
+  --management-line: #dae4f1;
+  --management-accent: #1d4ed8;
+  --management-tint: #eaf2ff;
+  color: var(--management-text);
+  background: var(--management-surface);
+  border: 1px solid var(--management-line);
+}
+
+:is(.branch-toolbar, .management-page, .management-dialog) button:is(.primary, .secondary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+[data-theme="dark"] :is(.branch-toolbar, .management-page, .management-dialog) {
+  --management-text: #e7eefb;
+  --management-muted: #adbed6;
+  --management-surface: #1e293b;
+  --management-field: #111d30;
+  --management-line: #3b4d66;
+  --management-accent: #a8c6ff;
+  --management-tint: #263b60;
+  color-scheme: dark;
+}
+
+.branch-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  box-shadow: 0 2px 5px #0f234a08;
+}
+
+.branch-context, .branch-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.branch-context div { min-width: 0; overflow-wrap: anywhere; }
+.branch-context small, .laundry-list small { display: block; color: var(--management-muted); font-size: 12px; }
+.branch-context strong { display: block; font-size: 14px; }
+.branch-actions { flex-wrap: wrap; max-width: 100%; }
+.branch-actions .management-select { width: min(17rem, 100%); }
+.branch-toolbar .branch-add { color: var(--management-accent); background: var(--management-surface); border-color: var(--management-line); }
+.branch-toolbar .branch-add:hover { background: var(--management-tint); }
+
+.management-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 42px;
+  block-size: 42px;
+  flex: none;
+  border-radius: 13px;
+  color: var(--management-accent);
+  background: var(--management-tint);
+}
+
+.management-select { position: relative; display: block; min-width: 0; }
+.management-select select,
+.management-form input {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--management-line, #dae4f1);
+  border-radius: 12px;
+  background: var(--management-field, #f5f8fc);
+  color: var(--management-text, #162438);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+.management-select select { appearance: none; padding-inline-end: 2.5rem; text-overflow: ellipsis; cursor: pointer; }
+.management-select > svg { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--management-muted, #526682); }
+.management-select select:focus-visible, .management-form input:focus-visible { outline: 2px solid #3976ee; outline-offset: 2px; }
+.laundry-switch .management-select {
+  --management-text: #e7eefb;
+  --management-muted: #9db4d5;
+  --management-field: #172338;
+  --management-line: #41516b;
+  color-scheme: dark;
+}
+
+.management-onboarding { width: min(100% - 32px, 48rem); margin: 32px auto; }
+.management-page { width: min(100%, 52rem); }
+.management-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.management-heading > div:not(.management-icon) { flex: 1 1 10rem; min-width: 0; }
+.management-heading h1, .management-heading h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.management-heading p { margin-top: 2px; color: var(--management-muted); font-size: 13px; }
+dialog.management-dialog { width: min(35rem, calc(100vw - 24px)); }
+.management-dialog .management-heading { padding: 18px 22px; border-bottom: 1px solid var(--management-line); }
+.management-dialog .management-heading button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--management-muted); }
+.management-dialog .management-heading button:hover { background: var(--management-tint); }
+.management-dialog .management-form { padding: 18px 22px 22px; }
+.management-page > .management-form { margin-top: 20px; }
+.management-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; border: 0; padding: 0; }
+.management-form label, .reference-users .management-form label { display: grid; gap: 6px; align-content: start; color: var(--management-muted); font-size: 13px; font-weight: 600; }
+.management-wide, .management-actions { grid-column: 1 / -1; }
+.management-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.management-form [aria-invalid="true"] { border-color: #d43e4b; }
+.management-field-error { font-size: 12px; color: #b52231; }
+.management-alert, .management-success { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid #fecdd3; border-radius: 12px; color: #9f1830; background: #fff1f2; font-size: 13px; }
+.management-alert > svg { flex: none; }
+.management-success { color: #076349; background: #ecfdf5; border-color: #a7f3d0; }
+.management-form > :is(.management-alert, .management-success), .management-page > .management-success { margin-bottom: 14px; }
+.management-page > .management-success { margin-top: 16px; }
+[data-theme="dark"] .management-field-error { color: #fda4af; }
+[data-theme="dark"] .management-alert { color: #fecdd3; background: #4b1c2b; border-color: #862f46; }
+[data-theme="dark"] .management-success { color: #a7f3d0; background: #103d35; border-color: #176453; }
+
+.laundry-list { display: grid; gap: 8px; margin: 18px 0 0; }
+.laundry-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border: 1px solid var(--management-line); border-radius: 12px; background: var(--management-field); font-size: 14px; }
+.laundry-list li div { min-width: 0; overflow-wrap: anywhere; }
+.laundry-active { display: inline-flex; align-items: center; gap: 4px; color: var(--management-accent); font-size: 12px; font-weight: 600; }
+.laundry-create { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--management-line); }
+.laundry-create h2 { margin: 0 0 12px; font-size: 15px; }
+
+.header-person { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.header-person-name { max-width: clamp(74px, 14vw, 168px); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 12px; color: #24344e; font-weight: 650; }
+.header-person-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 3px 10px #2563eb4d; }
+[data-theme="dark"] .header-person-name { color: #d9e5f7; }
+.account-tools details .account-card { position: absolute; z-index: 10; inset-inline-end: 0; width: min(300px, calc(100vw - 24px)); box-shadow: 0 5px 20px #1d2f4c25; }
+
+@media (max-width: 540px) {
+  .branch-actions, .branch-actions .management-select, .branch-toolbar .branch-add { width: 100%; }
+  .management-fields { grid-template-columns: minmax(0, 1fr); }
+  .management-dialog .management-heading, .management-dialog .management-form { padding-inline: 16px; }
+}
+.branch-actions .branch-remove{display:inline-flex;gap:7px;align-items:center;color:#a72539;border-color:#efb8c2;background:#fff2f3}
+.branch-actions .branch-remove:hover{background:#ffe5e8}
+[data-theme=dark] .branch-actions .branch-remove{color:#ffbec8;border-color:#884657;background:#402535}
+.branch-actions .branch-retirement-error{flex-basis:100%;margin:0}

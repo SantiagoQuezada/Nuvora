@@ -14,12 +14,12 @@ export function Deliveries({ laundry, deliveries, orders, customers, refresh }: 
   const visible = deliveries.filter(item => !filter || item.status === filter)
   return <div className="stack">
     <section className="panel"><h2>Programar retiro o entrega</h2>
-      {eligible.length ? <ActionForm label="Programar" onSubmit={async data => {
+      {eligible.length ? <ActionForm label="Programar" tone="create" success="Servicio de delivery programado correctamente." onSubmit={async data => {
         const order = eligible.find(item => item.id === field(data,'order'))
         const customer = customers.find(item => item.id === order?.customer_id)
         if (!order || !customer) throw new Error('Selecciona un pedido con cliente.')
         await result(client().from('deliveries').insert({
-          laundry_id: laundry.id, order_id: order.id, courier_id: field(data,'courier') || null,
+          laundry_id: laundry.id, order_id: order.id, ...(order.branch_id?{branch_id:order.branch_id}:{}), courier_id: field(data,'courier') || null,
           contact_name: customer.name, phone: customer.phone, direction: field(data,'direction'), address: field(data,'address'),
           scheduled_at: new Date(field(data,'schedule')).toISOString(),
         }))
@@ -38,12 +38,13 @@ export function Deliveries({ laundry, deliveries, orders, customers, refresh }: 
       </select></label></div>
       {visible.length ? <ul className="rows">{visible.map(item => <li key={item.id}>
         <div><strong>{item.direction === 'pickup' ? 'Retiro' : 'Entrega'} · {item.contact_name}</strong>
-          <p>{item.address}</p><p className="muted">{new Date(item.scheduled_at).toLocaleString('es')} · {labels[item.status]}{item.phone && ' · ' + item.phone}</p>
+          <p>{item.address}</p>{item.branchName&&<p className="muted">{item.branchName}</p>}<p className="muted">{new Date(item.scheduled_at).toLocaleString('es')} · {labels[item.status]}{item.phone && ' · ' + item.phone}</p>
           <p className="muted">{item.courier_id ? 'Repartidor asignado' : 'Sin repartidor'}</p>
         </div>
         {item.courier_id && (item.status === 'scheduled' || item.status === 'in_transit') &&
           <IssueDeliveryCode key={item.courier_id} laundryId={laundry.id} deliveryId={item.id} />}
-        {item.status !== 'delivered' && <ActionForm label="Actualizar" onSubmit={async data => {
+        {item.status !== 'delivered' && <ActionForm label="Actualizar" tone="edit" success="Servicio de delivery actualizado correctamente."
+          confirm={{title:'Actualizar delivery',message:'¿Guardar los cambios de este servicio de delivery?',action:'Guardar cambios'}} onSubmit={async data => {
           const status = field(data,'status')
           const courierId = field(data,'courier')
           const schedule = field(data,'schedule')

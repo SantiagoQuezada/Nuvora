@@ -20,7 +20,7 @@ export async function result<Response extends { data: unknown; error: { message:
 }
 
 export function money(value: number, currency: string) {
-  return new Intl.NumberFormat('es', { style: 'currency', currency }).format(value)
+  return new Intl.NumberFormat(currency==='DOP'?'es-DO':'es', { style: 'currency', currency }).format(value)
 }
 
 export function localDay(date: Date) {
