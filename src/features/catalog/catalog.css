@@ -1,4 +1,5 @@
 .catalog-page{min-width:0}
+.catalog-page .management-page{width:100%}
 .catalog-heading,.catalog-heading-copy,.catalog-results>header{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .catalog-heading-copy{justify-content:flex-start}
 .catalog-heading h2,.catalog-heading p{margin:0}
