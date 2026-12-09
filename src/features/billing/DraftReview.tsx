@@ -1,7 +1,7 @@
 import {ClipboardCheck} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
 import {money} from '../../lib/supabase'
-import type {BillingApi,BillingOrder,Invoice} from './billingApi'
+import type {BillingApi,BillingOrder,CatalogDiscountOption,ConfiguredDiscount,Invoice} from './billingApi'
 import {InvoiceTermsFields,invoiceBusinessDay,type InvoiceTerms} from './InvoiceTerms'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {useConfirmation} from '../../components/useConfirmation'
@@ -11,7 +11,10 @@ type Quote=InvoiceTerms&{
   subtotal:number;discount:number;tax:number;total:number;review:string
   lines:{id:string;name:string;discount:number;tax:number;total:number;included?:boolean;taxCode?:string}[]
   discounts:{line:string|null;kind:'fixed'|'percent';value:number}[]
+  configured?:ConfiguredDiscount[]
+  available_discounts?:CatalogDiscountOption[]
 }
+const catalogStatus={applied:'Aplicado',pending:'Pendiente de autorización',ineligible:'Ya no es elegible',incompatible:'Combinación no permitida'}
 
 export function DraftReview({order,currency,api,canDiscount,canCharge,close,issued,discarded}:{
   order:BillingOrder;currency:string;api:BillingApi;canDiscount:boolean;canCharge:boolean;close:(saved?:boolean)=>void;issued:(id:string,charge:boolean)=>void;discarded:()=>void
@@ -30,6 +33,7 @@ export function DraftReview({order,currency,api,canDiscount,canCharge,close,issu
   const [kind,setKind]=useState('fixed')
   const [value,setValue]=useState('')
   const [reason,setReason]=useState('')
+  const [catalogChoice,setCatalogChoice]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const amount=value.trim().replace(',','.')
@@ -65,16 +69,22 @@ export function DraftReview({order,currency,api,canDiscount,canCharge,close,issu
         return
       }
       if(!invoice)return
-      const edit=command==='draft_update_terms'||command==='draft_discount'
-      const removing=params.kind==='remove'
-      if(edit&&!await ask({title:removing?'Quitar descuento':'Actualizar borrador',message:removing?'¿Quitar el descuento seleccionado?':'¿Guardar estos cambios en el borrador?',action:removing?'Quitar descuento':'Guardar cambios',danger:removing}))return
+      const commercial=command.startsWith('draft_catalog_')
+      const edit=command==='draft_update_terms'||command==='draft_discount'||commercial
+      const removing=params.kind==='remove'||command==='draft_catalog_remove'
+      const authorizing=command==='draft_catalog_authorize'
+      if(edit&&!await ask({
+        title:removing?'Quitar descuento':authorizing?'Autorizar descuento':'Actualizar borrador',
+        message:removing?'¿Quitar el descuento seleccionado?':authorizing?'¿Autorizar este descuento para la revisión actual?':'¿Guardar estos cambios en el borrador?',
+        action:removing?'Quitar descuento':authorizing?'Autorizar descuento':'Guardar cambios',danger:removing
+      }))return
       const result=await api<Quote>(command,{order:order.id,invoice,...params})
       if(command==='issue')issued(invoice,charge)
       else if(command==='draft_discard')discarded()
-      else {setQuote(result);setTerms(undefined);if(edit)success(removing?'Descuento eliminado correctamente.':'Borrador actualizado correctamente.')}
+      else {setQuote(result);setTerms(undefined);if(commercial)setCatalogChoice('');if(edit)success(removing?'Descuento eliminado correctamente.':'Borrador actualizado correctamente.')}
     }catch(e){
       const message=e instanceof Error?e.message:'No se pudo actualizar el borrador.'
-      if(command==='issue'&&message.includes('Los importes cambiaron')){
+      if(message.includes('Los importes cambiaron')){
         setQuote(undefined)
         try{setQuote(await api<Quote>('draft_review',{order:order.id,invoice}))}catch{ /* A new review is required. */ }
       }
@@ -85,7 +95,8 @@ export function DraftReview({order,currency,api,canDiscount,canCharge,close,issu
     }
   }
 
-  const cannotIssue=busy||!quote||!!terms||confirmDiscard||quote.total<quote.advances||(!canDiscount&&quote.condition==='credit')
+  const blocked=!!quote?.configured?.some(discount=>discount.state!=='applied')
+  const cannotIssue=busy||!quote||!!terms||confirmDiscard||blocked||quote.total<quote.advances||(!canDiscount&&quote.condition==='credit')
   return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="review-title"
     onCancel={e=>{e.preventDefault();if(!sending.current)close()}}>
     <header className="billing-dialog-title"><span className="billing-icon"><ClipboardCheck size={20}/></span><div><h2 id="review-title">{invoice?'Revisar factura interna':'Preparar factura interna'}</h2>
@@ -128,6 +139,32 @@ export function DraftReview({order,currency,api,canDiscount,canCharge,close,issu
           onClick={()=>void run('draft_update_terms',terms)}>Guardar condiciones</button>}
       </fieldset>}
       <p className="billing-hint">Al confirmar, se asignará un número y quedarán fijos los importes de la factura.</p>
+      {(canDiscount&&quote.available_discounts!==undefined||!!quote.configured?.length)&&<fieldset className="bill-fields" disabled={busy||confirmDiscard}>
+        <legend>Descuentos del Catálogo</legend>
+        {canDiscount&&!!quote.available_discounts?.length&&<>
+          <label>Descuento elegible<select value={catalogChoice} onChange={event=>setCatalogChoice(event.target.value)}>
+            <option value="">Seleccionar descuento</option>
+            {quote.available_discounts.map(discount=><option key={discount.id} value={discount.id}>
+              {discount.code} · {discount.name} · {discount.kind==='percent'?discount.value+' %':cash(discount.value)}
+            </option>)}
+          </select></label>
+          <div className="bill-actions"><button type="button" className="secondary" data-action="edit"
+            disabled={!quote.available_discounts.some(option=>option.id===catalogChoice)}
+            onClick={()=>void run('draft_catalog_apply',{discount:catalogChoice,review:quote.review})}>Agregar descuento</button></div>
+        </>}
+        {canDiscount&&!quote.available_discounts?.length&&!quote.configured?.length&&<p className="billing-hint">No hay descuentos configurados elegibles para esta factura.</p>}
+        {!!quote.configured?.length&&<ul className="billing-quote-lines">{quote.configured.map(discount=><li key={discount.id}>
+          <div><strong>{discount.name}</strong><span>{discount.code} · {catalogStatus[discount.state]}</span></div>
+          {discount.state==='applied'&&<b>{cash(discount.amount)}</b>}
+          {canDiscount&&<div className="bill-actions">
+            {discount.state==='pending'&&<button type="button" className="secondary" data-action="advance"
+              onClick={()=>void run('draft_catalog_authorize',{discount:discount.id,review:quote.review})}>Autorizar</button>}
+            <button type="button" className="secondary" data-action="delete" aria-label={'Quitar '+discount.name}
+              onClick={()=>void run('draft_catalog_remove',{discount:discount.id,review:quote.review})}>Quitar</button>
+          </div>}
+        </li>)}</ul>}
+      </fieldset>}
+      {blocked&&<p className="billing-message is-error" role="status">Resuelve los descuentos pendientes antes de emitir la factura.</p>}
       {canDiscount&&<fieldset className="bill-fields" disabled={busy||confirmDiscard}>
         <legend>Descuento autorizado</legend>
         <label>Aplicar a<select value={line} onChange={e=>{setLine(e.target.value);setValue('');setReason('')}}>
