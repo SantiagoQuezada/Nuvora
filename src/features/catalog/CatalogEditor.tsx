@@ -1,4 +1,4 @@
-import {useEffect,useRef} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Tags,X} from 'lucide-react'
 import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
@@ -13,6 +13,8 @@ export function CatalogEditor({shop,currency,section,entry,categories,units,clos
   const service=section==='services'?entry as CatalogService|undefined:undefined
   const category=section==='categories'?entry as Category|undefined:undefined
   const unit=section==='units'?entry as Unit|undefined:undefined
+  const [priceInput,setPriceInput]=useState(String(service?.price??''))
+  const changedPrice=!!service&&Number(priceInput.replace(',','.'))!==Number(service.price)
   const labels=catalogLabels[section]
   const title=entry?'Editar '+labels.noun:labels.new
   const availableCategories=categories.filter(option=>option.active||option.id===service?.category_id)
@@ -28,6 +30,7 @@ export function CatalogEditor({shop,currency,section,entry,categories,units,clos
       if(!availableCategories.some(option=>option.id===read('category_id')))errors.category_id='Selecciona una categoría disponible.'
       if(!availableUnits.some(option=>option.id===read('unit_id')))errors.unit_id='Selecciona una unidad disponible.'
       if(!/^\d{1,10}([.,]\d{1,2})?$/.test(read('price')))errors.price='Ingresa un importe válido con hasta dos decimales.'
+      if(changedPrice&&(read('price_reason').length<3||read('price_reason').length>500))errors.price_reason='Escribe un motivo de 3 a 500 caracteres.'
       if(read('duration_minutes')&&!number('duration_minutes',1,10080))errors.duration_minutes='Ingresa entre 1 y 10 080 minutos.'
       if(read('instructions').length>1000)errors.instructions='Usa hasta 1 000 caracteres.'
     }else if(section==='categories'&&!number('sort_order',0,9999))errors.sort_order='Ingresa un número entero entre 0 y 9999.'
@@ -48,6 +51,7 @@ export function CatalogEditor({shop,currency,section,entry,categories,units,clos
         const values:Record<string,string|null>={}
         data.forEach((value,name)=>{values[name]=String(value).trim()||null})
         if(values.price)values.price=values.price.replace(',','.')
+        if(service)values.updated_at=service.updated_at
         await changeCatalog(shop,section,entry?.id??null,'save',values)
         saved()
       }}>{errors=>{
@@ -67,8 +71,9 @@ export function CatalogEditor({shop,currency,section,entry,categories,units,clos
             <label>Unidad<ManagementSelect {...attributes('unit_id')} defaultValue={service?.unit_id??''} required>
               <option value="">Seleccionar</option>{availableUnits.map(row=><option key={row.id} value={row.id}>{row.name} · {row.abbreviation}{!row.active?' · Inactiva':''}</option>)}
             </ManagementSelect>{feedback('unit_id')}</label>
-            <label>Precio base ({currency})<input {...attributes('price')} inputMode="decimal" defaultValue={service?.price} placeholder="0.00" maxLength={13} required/>{feedback('price')}</label>
+            <label>Precio base ({currency})<input {...attributes('price')} inputMode="decimal" value={priceInput} onChange={e=>setPriceInput(e.target.value)} placeholder="0.00" maxLength={13} required/>{feedback('price')}</label>
             <label>Duración estimada (minutos)<input {...attributes('duration_minutes')} type="number" min={1} max={10080} defaultValue={service?.duration_minutes??undefined}/>{feedback('duration_minutes')}</label>
+            {changedPrice&&<label className="management-wide">Motivo del cambio de precio<textarea {...attributes('price_reason')} maxLength={500}/>{feedback('price_reason')}</label>}
           </>}
           {section==='categories'&&<label>Orden visual<input {...attributes('sort_order')} type="number" min={0} max={9999} defaultValue={category?.sort_order??0}/>{feedback('sort_order')}</label>}
           {section==='units'&&<>

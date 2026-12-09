@@ -1,19 +1,22 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Copy,Ellipsis,Layers3,Pencil,Plus,Ruler,Search,Tags} from 'lucide-react'
+import {ArrowLeft,ArrowRight,Building2,Copy,Ellipsis,Layers3,ListChecks,Pencil,Plus,Ruler,Search,Tags} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {useConfirmation} from '../../components/useConfirmation'
 import type {Laundry} from '../../lib/models'
 import {money} from '../../lib/supabase'
 import {CatalogEditor,catalogLabels} from './CatalogEditor'
+import {CommercialCatalog,type CommercialTab} from './CommercialCatalog'
 import {changeCatalog,loadCatalogCounts,loadCatalogOptions,loadCatalogServices,pageSize,type CatalogEntry,type CatalogSection,type ServiceFilters} from './catalogApi'
 import './catalog.css'
 
-const tabs=[{id:'services',label:'Servicios',icon:Tags},{id:'categories',label:'Categorías',icon:Layers3},{id:'units',label:'Unidades de medida',icon:Ruler}] as const
+const tabs=[{id:'services',label:'Servicios',icon:Tags},{id:'categories',label:'Categorías',icon:Layers3},{id:'units',label:'Unidades de medida',icon:Ruler},
+  {id:'availability',label:'Disponibilidad',icon:Building2},{id:'pricing',label:'Listas de precios',icon:ListChecks}] as const
 const defaultFilters={search:'',category:'',unit:'',state:'',sort:'name',page:0}
 
 export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Promise<void>}){
   const [section,setSection]=useState<CatalogSection>('services')
+  const [commercial,setCommercial]=useState<CommercialTab>()
   const [filters,setFilters]=useState<ServiceFilters>(defaultFilters)
   const [version,setVersion]=useState(0)
   const [options,setOptions]=useState<Awaited<ReturnType<typeof loadCatalogOptions>>>()
@@ -42,7 +45,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
   },[shop,version])
 
   useEffect(()=>{
-    if(section!=='services')return
+    if(section!=='services'||commercial)return
     let current=true
     setLoading(true);setListError('')
     const timer=setTimeout(()=>{
@@ -54,7 +57,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
       }).catch(error=>{if(current)setListError(error.message)}).finally(()=>{if(current)setLoading(false)})
     },180)
     return ()=>{current=false;clearTimeout(timer)}
-  },[shop,version,section,filters])
+  },[shop,version,section,commercial,filters])
 
   function filter(patch:Partial<ServiceFilters>){setFilters(value=>({...value,page:0,...patch}))}
   function refreshed(){setVersion(value=>value+1);void onChange()}
@@ -93,12 +96,17 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
   return <section className="catalog-page stack" aria-label="Catálogo comercial">
     <header className="panel management-page catalog-heading">
       <div className="catalog-heading-copy"><span className="management-icon"><Tags size={22}/></span>
-        <div><h2>Catálogo comercial</h2><p className="muted">Administra los servicios, categorías y unidades que se usan en las órdenes.</p></div></div>
-      <button className="primary" data-action="create" disabled={!options||!!loadError||saving} onClick={()=>{setActionError('');setEditor({section})}}><Plus size={17}/> {labels.new}</button>
+        <div><h2>Catálogo comercial</h2><p className="muted">Administra los servicios, sus unidades, disponibilidad y precios para las órdenes.</p></div></div>
+      {!commercial&&<button className="primary" data-action="create" disabled={!options||!!loadError||saving} onClick={()=>{setActionError('');setEditor({section})}}><Plus size={17}/> {labels.new}</button>}
     </header>
     <nav className="catalog-tabs panel management-page" aria-label="Secciones del catálogo">{tabs.map(({id,label,icon:Icon})=>
-      <button key={id} type="button" className="order-pill" aria-pressed={section===id} disabled={saving}
-        onClick={()=>{setSection(id);setActionError('');setListError('')}}><Icon size={16}/>{label}</button>)}</nav>
+      <button key={id} type="button" className="order-pill" aria-pressed={(commercial??section)===id} disabled={saving}
+        onClick={()=>{
+          if(id==='availability'||id==='pricing')setCommercial(id)
+          else {setCommercial(undefined);setSection(id)}
+          setActionError('');setListError('')
+        }}><Icon size={16}/>{label}</button>)}</nav>
+    {commercial?<CommercialCatalog laundry={laundry} section={commercial} onChange={refreshed}/>:<>
     {section==='services'&&counts&&<dl className="catalog-metrics">
       <div className="panel management-page"><dt>Total de servicios</dt><dd>{counts.total}</dd></div>
       <div className="panel management-page"><dt>Activos</dt><dd>{counts.active}</dd></div>
@@ -142,6 +150,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
           onClick={()=>filter({page:filters.page+1})}><ArrowRight size={16}/></button>
       </footer>}
     </section>
+    </>}
     {editor&&options&&<CatalogEditor shop={shop} currency={laundry.currency} {...editor} {...options} close={()=>setEditor(undefined)}
       saved={()=>{setEditor(undefined);refreshed();success(editor.entry?'Cambios guardados correctamente.':'Registro creado correctamente.')}}/>}
     {confirmation}
