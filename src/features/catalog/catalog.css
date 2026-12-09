@@ -69,6 +69,10 @@
 .catalog-assignment>p{margin:8px 0}
 .catalog-commercial-editor .catalog-assignment{min-width:0}
 .catalog-commercial :is(button,select,input):focus-visible,.catalog-commercial-editor :is(button,select,input,textarea):focus-visible{outline:2px solid #5784eb;outline-offset:2px}
+[data-theme=dark] :is(.catalog-commercial,.catalog-commercial-editor) button.secondary:not([data-action]){
+  background:var(--management-field);border:1px solid var(--management-line);color:var(--management-text)
+}
+[data-theme=dark] :is(.catalog-commercial,.catalog-commercial-editor) button.secondary:not([data-action]):hover{background:#20314c}
 @media(max-width:680px){
   .catalog-commercial-heading{flex-wrap:wrap}
   .catalog-commercial-heading>div{flex-basis:calc(100% - 65px)}
