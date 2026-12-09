@@ -7,16 +7,16 @@ import {Check, ChevronRight, Ellipsis, ClipboardList, Package, Plus, Search} fro
 
 import {money} from '../../lib/supabase'
 import type {Customer,FinancialStatus,Order,OrderStatus,Service} from '../../lib/models'
-import {OrderEditor,type OrderDraft} from './OrderEditor'
+import {OrderEditor,type LoadOrderQuote,type OrderDraft} from './OrderEditor'
 
 const titles:Record<OrderStatus,string> = {received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washing:'ready',ready:'completed'}
 const receiptDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'})
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString('es'):'—'
 
-export function OrdersPage({currency,customers,services,orders,save,advance,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments,openCollection}:{
+export function OrdersPage({currency,customers,services,orders,save,advance,quote,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments,openCollection}:{
   openInvoice?:(order:string,invoice?:string,draft?:boolean)=>void;openPayments?:(reference:string)=>void;openCollection?:(order:string,advance:boolean)=>void;finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
-  save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>
+  save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>;quote?:LoadOrderQuote
 }){
   const {ask,confirmation}=useConfirmation()
   const success=useActionSuccess()
@@ -132,6 +132,6 @@ export function OrdersPage({currency,customers,services,orders,save,advance,canC
       openPayments={openPayments&&detailFinance&&(detailFinance.applied>0||detailFinance.received>0)
         ?()=>openPayments(detailFinance.invoice_number??detailFinance.order_number):undefined} financeMode={finance.kind} currency={currency} onClose={()=>setDetail(null)} edit={(detailFinance?.can_edit||legacyEdit)&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={(detailFinance?.can_cancel||legacyEdit)&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
     {confirmation}
-    {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus('');success(editing?'Orden actualizada correctamente.':'Orden creada correctamente.')}}/>}
+    {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} quote={quote} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus('');success(editing?'Orden actualizada correctamente.':'Orden creada correctamente.')}}/>}
   </div>
 }

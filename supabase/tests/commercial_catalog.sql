@@ -87,7 +87,8 @@ begin
     perform public.create_branch_order(shop,branch,customer,due,'normal','',jsonb_build_array(line));
     raise exception 'Se aceptó una fracción en una unidad entera';
   exception when raise_exception then if sqlerrm<>'Cantidad o artículo inválido' then raise; end if; end;
-  new_order:=public.create_branch_order(shop,branch,customer,due,'normal','',jsonb_build_array(line||'{"quantity":2}'));
+  new_order:=public.create_branch_order(shop,branch,customer,due,'normal','',jsonb_build_array(line||'{"quantity":2}'||
+    jsonb_build_object('quote_key',(select q.quote_key from public.quote_catalog_order(shop,branch,customer) q where q.id=service_id))));
   perform public.save_commercial_catalog(shop,'services',copy_id,'toggle','{"active":false}');
   perform public.save_commercial_catalog(shop,'units',unit_id,'toggle','{"active":false}');
   begin
