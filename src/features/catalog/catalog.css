@@ -73,6 +73,28 @@
   background:var(--management-field);border:1px solid var(--management-line);color:var(--management-text)
 }
 [data-theme=dark] :is(.catalog-commercial,.catalog-commercial-editor) button.secondary:not([data-action]):hover{background:#20314c}
+.catalog-discount-metrics{margin:0;padding:0 18px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.catalog-discount-metrics div,.catalog-discount-preview,.catalog-discount-scopes details{border:1px solid var(--management-line);border-radius:12px;background:var(--management-field);padding:10px 12px;min-width:0}
+.catalog-discount-metrics dt,.catalog-discount-preview p{color:var(--management-muted);font-size:.8rem}
+.catalog-discount-metrics dd{margin:2px 0 0;font-size:1.2rem;font-weight:700}
+.catalog-discount-group{min-width:0;padding:0 0 12px;border-bottom:1px solid var(--management-line)}
+.catalog-discount-group h3{margin:0 0 9px;font-size:.9rem;font-weight:650}
+.catalog-discount-group p{margin:8px 0}
+.catalog-discount-grid,.catalog-discount-scopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.catalog-discount-preview{display:flex;gap:9px;align-items:center;margin-top:10px}
+.catalog-discount-preview p{margin:3px 0 0}
+.catalog-discount-scopes details[open]{grid-column:1/-1}
+.catalog-discount-scopes summary{cursor:pointer}
+.catalog-discount-scopes summary span{float:inline-end;color:var(--management-muted);font-size:.8rem}
+.catalog-discount-scopes .catalog-search{margin:7px 0}
+.catalog-discount-scopes .catalog-choices{max-height:12rem;overflow:auto}
+.catalog-discount-scopes .catalog-choices label,.catalog-discount-group>.catalog-choices label{display:flex}
+.catalog-discounts .catalog-table td{overflow-wrap:anywhere}
+[data-theme=dark] .catalog-discount-editor button.secondary:not([data-action]){background:var(--management-field);color:var(--management-text);border:1px solid var(--management-line)}
+@media(max-width:680px){
+  .catalog-discount-metrics{padding-inline:12px}
+  .catalog-discount-grid,.catalog-discount-scopes{grid-template-columns:minmax(0,1fr)}
+}
 @media(max-width:680px){
   .catalog-commercial-heading{flex-wrap:wrap}
   .catalog-commercial-heading>div{flex-basis:calc(100% - 65px)}
