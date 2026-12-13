@@ -88,12 +88,12 @@ export function CatalogServiceDetail({shop,service,currency,back,open}:{shop:str
         </section>
       </div>
       <section className="panel management-page catalog-results">
-        <header><span className="management-icon"><Clock3 size={18}/></span><h3>Historial de cambios de precio</h3></header>
+        <header><span className="management-icon"><Clock3 size={18}/></span><h3>Historial comercial</h3></header>
         <div className="catalog-insight-content">
           {data.history.length?<ul className="catalog-insight-list">{data.history.slice(0,historySize).map((change,index)=><li key={index}>
             <div><strong>{change.reason}</strong><small className="muted">{timestamp.format(new Date(change.occurred_at))}</small></div>
-            <span>{format(change.previous_price)} → {format(change.new_price)}</span>
-          </li>)}</ul>:<p className="muted">Sin cambios de precio registrados.</p>}
+            {(change.previous_price!==null||change.new_price!==null)&&<span>{format(change.previous_price)} → {format(change.new_price)}</span>}
+          </li>)}</ul>:<p className="muted">Sin cambios comerciales registrados.</p>}
         </div>
         {(page>0||data.history.length>historySize)&&<footer className="catalog-pages">
           <button className="secondary" aria-label="Cambios más recientes" disabled={page===0} onClick={()=>setPage(page-1)}><ArrowLeft size={16}/></button>

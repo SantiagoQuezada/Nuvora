@@ -588,10 +588,18 @@ begin
     left join public.catalog_price_lists l on (l.laundry_id,l.id)=(shop,r.list_id)
     where r.laundry_id=shop and r.service_id=service and r.active and (r.valid_until is null or r.valid_until>=day)
       and (b.id is null or b.active) and (l.id is null or l.active)
-  ), changes as (
-    select h.previous_price,h.new_price,h.reason,a.occurred_at
+  ), events as (
+    select h.audit_id,h.previous_price,h.new_price,h.reason,a.occurred_at
     from public.catalog_price_history h join public.audit_log a on a.id=h.audit_id
-    where h.laundry_id=shop and h.service_id=service order by h.audit_id desc offset history_offset limit 11
+    where h.laundry_id=shop and h.service_id=service
+    union all
+    select a.id,null,null,case a.action when 'service_created' then 'Servicio creado'
+      when 'service_enabled' then 'Servicio activado' when 'service_disabled' then 'Servicio desactivado'
+      else 'Datos del servicio actualizados' end,a.occurred_at
+    from public.audit_log a where a.laundry_id=shop and a.entity_id=service
+      and a.action in ('service_created','service_edited','service_enabled','service_disabled')
+  ), changes as (
+    select * from events order by audit_id desc offset history_offset limit 11
   )
   select jsonb_build_object(
     'branches',coalesce((select jsonb_agg(b.name order by b.name) from public.branches b where b.laundry_id=shop and b.active and (
@@ -619,7 +627,7 @@ begin
         case when p.starts_at is not null or cardinality(p.weekdays)<7 then 'Días u horario' end,
         case when p.mode='coupon' then 'Requiere cupón' end],null)) order by p.priority desc,p.code)
       from public.catalog_promotions p join related_discounts d on d.id=p.discount_id where p.laundry_id=shop),'[]'),
-    'history',coalesce((select jsonb_agg(to_jsonb(c) order by c.occurred_at desc) from changes c),'[]')
+    'history',coalesce((select jsonb_agg(to_jsonb(c)-'audit_id' order by c.audit_id desc) from changes c),'[]')
   ) into result;
   return result;
 end $$;

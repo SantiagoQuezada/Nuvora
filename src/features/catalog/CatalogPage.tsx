@@ -11,7 +11,6 @@ import {DiscountCatalog} from './DiscountCatalog'
 import {CampaignCatalog} from './CampaignCatalog'
 import {CatalogServiceDetail} from './CatalogServiceDetail'
 import {CatalogSimulator} from './CatalogSimulator'
-import {loadServiceDetail} from './catalogIntegrationApi'
 import {changeCatalog,loadCatalogCounts,loadCatalogOptions,loadCatalogServices,pageSize,type CatalogEntry,type CatalogSection,type CatalogService,type ServiceFilters} from './catalogApi'
 import './catalog.css'
 
@@ -78,10 +77,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
       let impact=''
       if(operation==='toggle'&&entry.active){
         if('price' in entry){
-          const details=await loadServiceDetail(shop,entry.id)
-          impact=' Ya no estará disponible para órdenes nuevas.'
-          if(details.rates.length||details.discounts.length||details.campaigns.length)
-            impact+=' Sus tarifas y beneficios relacionados dejarán de aplicarse a nuevas líneas de este servicio.'
+          impact=' Ya no estará disponible en órdenes nuevas. Sus tarifas y beneficios vinculados se conservan en el catálogo.'
         }else{
           const count=entry.services?.[0]?.count??0
           impact=' Ya no se podrá asignar a otros servicios.'+(count?' Hay '+count+' servicios vinculados. El servidor validará si todavía está en uso.':'')
