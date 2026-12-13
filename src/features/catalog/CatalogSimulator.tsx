@@ -7,6 +7,8 @@ import {CustomerPicker} from '../customers/CustomerPicker'
 import type {CatalogService} from './catalogApi'
 import {findSimulationServices,loadSimulationOptions,priceSourceLabels,simulate,type Simulation} from './catalogIntegrationApi'
 
+const maxLines=30
+
 type Line={service:CatalogService;quantity:string;key:number}
 type Loaded=Awaited<ReturnType<typeof loadSimulationOptions>>
 type Result=Exclude<Simulation,{unavailable:unknown}>
@@ -56,6 +58,7 @@ export function CatalogSimulator({laundry}:{laundry:Laundry}){
     setResult(undefined)
     setError('')
     if(!branch||!customer||!lines.length){setError('Selecciona una sucursal, un cliente y al menos un servicio.');return}
+    if(lines.length>maxLines){setError('La simulación admite hasta '+maxLines+' líneas.');return}
     const invalid=lines.find(line=>{
       const precision=line.service.quantity_precision??0
       return !/^\d+(?:[.,]\d+)?$/.test(line.quantity)||Number(line.quantity.replace(',','.'))<0.01
@@ -98,10 +101,11 @@ export function CatalogSimulator({laundry}:{laundry:Laundry}){
           </div>
           <section className="catalog-simulation-fields">
             <h4>Servicios y cantidades</h4>
+            {lines.length>=maxLines&&<p className="muted" role="status">Alcanzaste el límite de {maxLines} líneas.</p>}
             <label className="catalog-search">Buscar un servicio<span><Search size={16}/><input type="search" maxLength={100} value={search}
               placeholder="Nombre o código" onChange={event=>{setSearch(event.target.value);setServices([]);setServiceStatus('Buscando servicios…')}}/></span></label>
             {search.trim()&&<div className="catalog-service-matches">
-              {services.map(service=><button key={service.id} type="button" className="secondary catalog-inline-action" disabled={lines.length>=50}
+              {services.map(service=><button key={service.id} type="button" className="secondary catalog-inline-action" disabled={lines.length>=maxLines}
                 onClick={()=>{setLines(value=>[...value,{service,quantity:'1',key:++nextLine.current}]);setSearch('');invalidate(true)}}>
                 <Plus size={15}/>{service.name}<small className="muted">{service.unit}</small>
               </button>)}
@@ -145,10 +149,18 @@ export function CatalogSimulator({laundry}:{laundry:Laundry}){
 
 function SimulationResult({result}:{result:Result}){
   const {totals,currency}=result
+  const pending=result.benefits.some(benefit=>benefit.state==='pending')
+  const excluded=result.benefits.some(benefit=>benefit.state==='incompatible'||benefit.state==='ineligible')
+    ||result.notices.some(notice=>notice.selection_excluded)
   const format=(value:number)=>money(value,currency)
   return <section className="panel management-page catalog-results catalog-simulation" aria-label="Resultado de la simulación" aria-live="polite">
     <header><span className="management-icon"><Calculator size={19}/></span><div><h3>Estimación comercial</h3>
       <p className="muted">{result.customer} · {result.branch}</p></div></header>
+    {(pending||excluded)&&<div className="catalog-insight-content" role="status">
+      {pending&&<span className="catalog-status" data-validity="future">Con autorizaciones pendientes</span>}
+      {excluded&&<span className="catalog-status" data-validity="future">Con selecciones excluidas</span>}
+      <p className="muted">El total estimado excluye los beneficios pendientes y las selecciones no aplicadas que se indican abajo.</p>
+    </div>}
     <dl className="catalog-insight-summary catalog-estimate-totals">
       <div><dt>Subtotal</dt><dd>{format(totals.subtotal)}</dd></div>
       <div><dt>Descuentos</dt><dd>{format(totals.discount)}</dd></div>
@@ -173,6 +185,7 @@ function SimulationResult({result}:{result:Result}){
         {result.benefits.map(benefit=><li key={benefit.code}>
           <div><strong>{benefit.promotion??benefit.name}</strong><small className="muted">{benefit.coupon?'Cupón '+benefit.coupon:benefit.promotion?'Promoción automática':'Descuento configurado'} · Versión {benefit.revision}</small>
             {benefit.reason&&<small className="muted">{benefit.reason}</small>}
+            {['pending','incompatible','ineligible'].includes(benefit.state)&&<small>No incluido en el total estimado</small>}
             {benefit.allocations.some(line=>line.amount>0)&&<details><summary>Distribución por servicio</summary>
               {benefit.allocations.filter(line=>line.amount>0).map(line=><small key={line.position}>{result.lines.find(item=>item.position===line.position)?.name} · {format(line.amount)}</small>)}
             </details>}
@@ -180,7 +193,7 @@ function SimulationResult({result}:{result:Result}){
           <div><span className="catalog-status" data-active={benefit.state==='applied'}>{states[benefit.state]}</span>
             {benefit.amount>0&&<small>{format(benefit.amount)}</small>}</div>
         </li>)}
-        {result.notices.map((notice,index)=><li key={index}><div><strong>{notice.name}</strong><small className="muted">{notice.reason}</small></div></li>)}
+        {result.notices.map((notice,index)=><li key={index}><div><strong>{notice.name}</strong><small className="muted">{notice.reason}</small>{notice.selection_excluded&&<small>No incluido en el total estimado</small>}</div></li>)}
       </ul>
     </div>
   </section>

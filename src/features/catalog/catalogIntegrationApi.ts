@@ -7,7 +7,7 @@ export const priceSourceLabels:Record<PriceSource,string>={
   base:'Precio base',branch:'Tarifa de sucursal',customer_list:'Lista del cliente',customer_branch:'Lista del cliente por sucursal',
 }
 
-type CommercialNotice={name:string;reason:string}
+type CommercialNotice={name:string;reason:string;selection_excluded?:boolean}
 type Totals={subtotal:number;discount:number;tax:number;total:number}
 type SimulatedLine={position:number;name:string;unit:string;quantity:number;base_price:number;unit_price:number;source:PriceSource;
   list_code:string|null;gross:number;discount:number;tax:number;tax_name:string|null;tax_rate:number|null;included:boolean;total:number}
