@@ -7,8 +7,7 @@ import type {Laundry} from '../../lib/models'
 import {money} from '../../lib/supabase'
 import {commercialDate} from './commercialApi'
 import {DiscountEditor} from './DiscountEditor'
-import {campaignAction,type Campaign} from './campaignApi'
-import {discountCommand,loadDiscountOptions,normalizeDiscount,scopeKeys,scopeLabels,type Discount,type DiscountOptions} from './discountApi'
+import {discountCommand,discountUsageLabels,loadDiscountOptions,normalizeDiscount,scopeKeys,scopeLabels,type Discount,type DiscountOptions} from './discountApi'
 
 const statuses={current:'Activo',disabled:'Inactivo',future:'Futuro',expired:'Vencido'} as const
 const pageSize=15
@@ -17,7 +16,6 @@ const state=(row:Discount,today:string)=>!row.active?'disabled':row.starts_on&&r
 export function DiscountCatalog({laundry}:{laundry:Laundry}){
   const [rows,setRows]=useState<Discount[]>()
   const [options,setOptions]=useState<DiscountOptions>()
-  const [reserved,setReserved]=useState<Set<string>>(new Set())
   const [update,setUpdate]=useState(0)
   const [error,setError]=useState('')
   const [search,setSearch]=useState('')
@@ -32,8 +30,8 @@ export function DiscountCatalog({laundry}:{laundry:Laundry}){
   const shop=laundry.id
   useEffect(()=>{
     let alive=true
-    void Promise.all([discountCommand(shop,'list'),loadDiscountOptions(shop),campaignAction<Campaign[]>(shop,'promotion','list')]).then(([data,lookups,campaigns])=>{
-      if(alive){setRows(data as Discount[]);setOptions(lookups);setReserved(new Set(campaigns.map(item=>item.discount_id)))}
+    void Promise.all([discountCommand(shop,'list'),loadDiscountOptions(shop)]).then(([data,lookups])=>{
+      if(alive){setRows(data as Discount[]);setOptions(lookups)}
     }).catch((e:Error)=>{if(alive)setError(e.message)})
     return ()=>{alive=false}
   },[shop,update])
@@ -82,7 +80,7 @@ export function DiscountCatalog({laundry}:{laundry:Laundry}){
             return <tr key={row.id}>
               <td data-label="Código" className="catalog-code">{row.code}</td>
               <td data-label="Nombre"><strong>{row.name}</strong>{row.description&&<small className="muted">{row.description}</small>}
-                {reserved.has(row.id)&&<small className="muted">Reservado para campañas</small>}</td>
+                <small className="muted">{discountUsageLabels[row.usage_mode]}</small></td>
               <td data-label="Tipo">{row.kind==='percent'?'Porcentaje':'Monto fijo'}</td>
               <td data-label="Valor" className="catalog-price">{row.kind==='percent'?row.value+' %':price(row.value)}</td>
               <td data-label="Alcance">{scopes.length?scopes.map(key=>scopeLabels[key]).join(' · '):'Factura completa'}</td>

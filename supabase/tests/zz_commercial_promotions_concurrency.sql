@@ -14,7 +14,7 @@ begin
   insert into public.customers(laundry_id,name) values(shop,'Cliente de prueba') returning id into customer;
   insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','pieza',100) returning id into service;
   discount:=(public.manage_catalog_discount(shop,'save',null,
-    '{"name":"Descuento del 100 %","kind":"percent","value":"100","needs_approval":false,"stackable":true,"active":true,
+    '{"name":"Descuento del 100 %","kind":"percent","value":"100","needs_approval":false,"stackable":true,"active":true,"usage_mode":"campaign",
       "scope":{"services":[],"categories":[],"branches":[],"customers":[],"lists":[]}}')#>>'{}')::uuid;
   promotion:=(public.manage_catalog_campaign(shop,'promotion','save',null,jsonb_build_object('name','Campaña de prueba','discount_id',discount,
     'mode',case when is_coupon then 'coupon' else 'automatic' end,'status','active','starts_on',today-1,'ends_on',today+1,

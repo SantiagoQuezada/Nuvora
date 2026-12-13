@@ -8,8 +8,10 @@ export type ScopeKey=keyof typeof scopeLabels
 export type DiscountScope=Record<ScopeKey,string[]>
 export const scopeKeys=Object.keys(scopeLabels) as ScopeKey[]
 export const emptyScope:DiscountScope={services:[],categories:[],branches:[],customers:[],lists:[]}
+export const discountUsageLabels={manual:'Uso manual',campaign:'Solo promociones y cupones',both:'Manual y promociones'} as const
+export type DiscountUsage=keyof typeof discountUsageLabels
 export type Discount={id:string;code:string;name:string;description:string|null;kind:'percent'|'fixed';value:number;maximum_amount:number|null;minimum_amount:number;
-  starts_on:string|null;ends_on:string|null;active:boolean;stackable:boolean;needs_approval:boolean;scope:DiscountScope;revision:number;created_at:string;updated_at:string}
+  starts_on:string|null;ends_on:string|null;active:boolean;stackable:boolean;needs_approval:boolean;usage_mode:DiscountUsage;scope:DiscountScope;revision:number;created_at:string;updated_at:string}
 type ScopeOption={id:string;name:string;phone?:string|null;document_no?:string|null;active?:boolean;archived?:boolean}
 export type DiscountOptions=Record<ScopeKey,ScopeOption[]>
 export const normalizeDiscount=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').trim().toLocaleLowerCase('es')
