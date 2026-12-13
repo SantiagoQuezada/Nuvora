@@ -41,7 +41,9 @@ export function DiscountCatalog({laundry}:{laundry:Laundry}){
     setBusy(true);setError('')
     const label=operation==='duplicate'?'Duplicar':row.active?'Desactivar':'Activar'
     try{
-      if(!await ask({title:label+' descuento',message:'¿'+label+' «'+row.name+'»?',action:label,danger:operation==='toggle'&&row.active}))return
+      if(!await ask({title:label+' descuento',message:'¿'+label+' «'+row.name+'»?'+(operation==='toggle'&&row.active
+        ?' Las promociones y los cupones vinculados dejarán de otorgar este beneficio.':''),
+        action:label,danger:operation==='toggle'&&row.active}))return
       await discountCommand(shop,operation,row.id,{revision:row.revision})
       refresh();success(operation==='duplicate'?'Descuento duplicado correctamente.':'Estado actualizado correctamente.')
     }catch(e){setError(e instanceof Error?e.message:'No se pudo actualizar el descuento.')}

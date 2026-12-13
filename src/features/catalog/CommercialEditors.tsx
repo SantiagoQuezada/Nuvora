@@ -95,7 +95,8 @@ export function CommercialEditor({edit,data,shop,currency,close,saved}:{edit:Com
           <label>Código<input {...attrs('code')} defaultValue={list?.code} maxLength={24} placeholder="EMPRESAS" autoFocus/>{feedback('code')}</label>
           <label>Nombre<input {...attrs('name')} defaultValue={list?.name} maxLength={100} placeholder="Ej. Convenios empresariales"/>{feedback('name')}</label>
           <label className="management-wide">Descripción<textarea {...attrs('description')} defaultValue={list?.description??''} maxLength={500}/>{feedback('description')}</label>
-          <label>Estado<ManagementSelect name="active" defaultValue={String(list?.active??true)}><option value="true">Activa</option><option value="false">Inactiva</option></ManagementSelect></label>
+          <label>Estado<ManagementSelect name="active" defaultValue={String(list?.active??true)}><option value="true">Activa</option><option value="false">Inactiva</option></ManagementSelect>
+            {list?.active&&<small className="muted">Al desactivarla, sus {data.rates.filter(row=>row.list_id===list.id&&row.active).length} tarifas habilitadas dejarán de cotizarse. Las asignaciones se conservan.</small>}</label>
         </>
       }else if(edit.kind==='rate'){
         fields=<>
@@ -110,7 +111,8 @@ export function CommercialEditor({edit,data,shop,currency,close,saved}:{edit:Com
           <label>Precio especial ({currency})<input {...attrs('price')} inputMode="decimal" maxLength={13} defaultValue={rate?.price}/>{feedback('price')}</label>
           <label>Vigente desde<input {...attrs('valid_from')} type="date" defaultValue={rate?.valid_from??commercialDate.format(new Date())}/>{feedback('valid_from')}</label>
           <label>Vigente hasta<input {...attrs('valid_until')} type="date" defaultValue={rate?.valid_until??undefined}/>{feedback('valid_until')}</label>
-          <label>Estado<ManagementSelect name="active" defaultValue={String(rate?.active??true)}><option value="true">Activa</option><option value="false">Inactiva</option></ManagementSelect></label>
+          <label>Estado<ManagementSelect name="active" defaultValue={String(rate?.active??true)}><option value="true">Activa</option><option value="false">Inactiva</option></ManagementSelect>
+            {rate?.active&&<small className="muted">Al desactivarla, las nuevas órdenes usarán la siguiente tarifa aplicable.</small>}</label>
           <label className="management-wide">Motivo del cambio<textarea {...attrs('reason')} maxLength={500} placeholder="Ej. Actualización de tarifa del convenio"/>{feedback('reason')}</label>
         </>
       }else{

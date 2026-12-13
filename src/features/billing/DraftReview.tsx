@@ -174,7 +174,16 @@ export function DraftReview({order,currency,api,canDiscount,canCharge,close,issu
               {discount.promotion.conditions.first_purchase?' · Primera compra':''}
               {discount.promotion.conditions.minimum_amount>0?' · Mínimo '+cash(discount.promotion.conditions.minimum_amount):''}
               {discount.promotion.conditions.minimum_quantity>0?' · Cantidad mínima '+discount.promotion.conditions.minimum_quantity+' '+
-                (discount.promotion.conditions.target_unit_label??'por unidad compatible'):''}</span>}</div>
+                (discount.promotion.conditions.target_unit_label??'por unidad compatible'):''}</span>}
+            {(discount.revision!==undefined||discount.authorized_at||discount.lines?.some(line=>line.amount>0))&&<details>
+              <summary>Trazabilidad del beneficio</summary>
+              {discount.revision!==undefined&&<span>Versión del descuento {discount.revision}</span>}
+              {discount.promotion?.revision!==undefined&&<span>Versión de la promoción {discount.promotion.revision}</span>}
+              {discount.promotion?.coupon_revision&&<span>Versión del cupón {discount.promotion.coupon_revision}</span>}
+              {discount.authorized_at&&<span>Autorizado para este borrador</span>}
+              {discount.lines?.filter(line=>line.amount>0).map(line=><span key={line.position}>Línea {line.position} · {cash(line.amount)}</span>)}
+            </details>}
+          </div>
           {discount.state==='applied'&&<b>{cash(discount.amount)}</b>}
           {canDiscount&&<div className="bill-actions">
             {discount.state==='pending'&&<button type="button" className="secondary" data-action="advance"

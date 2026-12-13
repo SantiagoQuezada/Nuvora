@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type FormEvent} from 'react'
 import { ClipboardList, Plus, Trash2, X } from 'lucide-react'
 import { CustomerPicker } from '../customers/CustomerPicker'
 import { localDay,money } from '../../lib/supabase'
+import {priceSourceLabels} from '../catalog/catalogIntegrationApi'
 import type { Customer,Order,OrderQuote,PriceSource,Service } from '../../lib/models'
 
 export type OrderDraft={
@@ -11,7 +12,6 @@ export type OrderDraft={
 }
 export type LoadOrderQuote=(customer:string,order?:Order)=>Promise<OrderQuote[]>
 const articles=['Ropa variada','Camisa','Camiseta','Pantalón','Saco','Vestido','Abrigo','Tenis','Zapatos','Colcha','Cubrecama','Edredón','Manta','Sábana','Toalla','Cortina','Alfombra']
-const priceSources:Record<PriceSource,string>={base:'Precio base',branch:'Tarifa de sucursal',customer_list:'Lista del cliente',customer_branch:'Lista del cliente · Sucursal'}
 type PricedService=Service&{price_source?:PriceSource;quote_key?:string}
 type DraftLine={position?:number;key:string; service:PricedService; quantity:string; article:string}
 
@@ -113,7 +113,7 @@ export function OrderEditor({customers,services,currency,close,save,order,quote,
           <div className="my-2 flex flex-wrap gap-2">{categories.map(name=><button type="button" key={name}
             aria-pressed={selectedCategory===name} className="order-pill" onClick={()=>setCategory(name)}>{name}</button>)}</div>
           <div className="order-catalog">{catalog.map(service=><button type="button" className="order-service" key={service.id} onClick={()=>append(service)}>
-            <span><strong>{service.name}</strong><small>{money(service.price,currency)} / {service.unit}</small>{service.price_source&&<small>{priceSources[service.price_source]}</small>}</span><Plus size={15}/>
+            <span><strong>{service.name}</strong><small>{money(service.price,currency)} / {service.unit}</small>{service.price_source&&<small>{priceSourceLabels[service.price_source]}</small>}</span><Plus size={15}/>
           </button>)}</div>
           {quote&&!customerId&&<p className="muted">Selecciona un cliente para consultar los servicios de la sucursal.</p>}
           {quote&&customerId&&!quoteState&&<p className="muted" role="status">Consultando disponibilidad y precios…</p>}
@@ -125,7 +125,7 @@ export function OrderEditor({customers,services,currency,close,save,order,quote,
           {reviewedLines.map((line,index)=><div key={line.key} className="order-line">
             <div><strong>{line.service.name}</strong>{'unavailable' in line&&line.unavailable&&quoteState?.prices
               ?<small className="error">Quita este servicio, ya no está disponible.</small>
-              :<small className="muted block">{money(line.service.price,currency)} · {line.position!==undefined?'Precio original':line.service.price_source?priceSources[line.service.price_source]:'Precio base'}</small>}</div>
+              :<small className="muted block">{money(line.service.price,currency)} · {line.position!==undefined?'Precio original':line.service.price_source?priceSourceLabels[line.service.price_source]:'Precio base'}</small>}</div>
             <label>Artículo<input aria-label={'Artículo '+(index+1)} list="order-articles" maxLength={120} placeholder="Ej. saco azul" value={line.article} onChange={e=>edit(line.key,{article:e.target.value})}/></label>
             <label>Cantidad ({line.service.unit})<input aria-label={'Cantidad '+(index+1)} type="number" required min={10**-precision(line.service)} max="9999" step={10**-precision(line.service)} value={line.quantity} onChange={e=>edit(line.key,{quantity:e.target.value})}/></label>
             <button type="button" data-action="delete" aria-label={'Quitar renglón '+(index+1)} onClick={()=>setLines(prev=>prev.filter(item=>item.key!==line.key))}><Trash2 size={16}/></button>

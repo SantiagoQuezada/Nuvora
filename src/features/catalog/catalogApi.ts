@@ -5,7 +5,7 @@ type Entry={id:string;name:string;active:boolean;description?:string|null}
 export type Category=Entry&{code:string;sort_order:number;services?:{count:number}[]}
 export type Unit=Entry&{abbreviation:string;decimal_places:number;services?:{count:number}[]}
 export type CatalogService=Service&Entry&{
-  code:string;category_id:string;unit_id:string;duration_minutes:number|null;instructions:string|null;created_at:string;updated_at:string
+  code:string;category_id:string;unit_id:string;available_everywhere:boolean;duration_minutes:number|null;instructions:string|null;created_at:string;updated_at:string
 }
 export type CatalogSection='services'|'categories'|'units'
 export type CatalogEntry=CatalogService|Category|Unit

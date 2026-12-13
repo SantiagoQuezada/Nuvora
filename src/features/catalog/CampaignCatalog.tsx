@@ -5,8 +5,8 @@ import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import type {Customer,Laundry} from '../../lib/models'
 import {money} from '../../lib/supabase'
-import {timestamp} from './commercialApi'
-import {discountCommand,loadDiscountOptions,normalizeDiscount,type Discount} from './discountApi'
+import {timestamp,loadCommercialCustomers} from './commercialApi'
+import {discountCommand,normalizeDiscount,type Discount} from './discountApi'
 import {loadCatalogOptions,type Unit} from './catalogApi'
 import {CampaignEditor} from './CampaignEditor'
 import {availableCoupons,campaignAction,campaignState,isCampaign,type Campaign,type CampaignEntity,type CampaignRow,type Coupon,type Redemption} from './campaignApi'
@@ -76,7 +76,7 @@ export function CampaignCatalog({entity,laundry}:{entity:CampaignEntity;laundry:
     const campaigns=campaignAction<Campaign[]>(shop,'promotion','list')
     Promise.all([entity==='promotion'?campaigns:campaignAction<Coupon[]>(shop,'coupon','list'),campaigns,
       entity==='promotion'?discountCommand(shop,'list'):Promise.resolve([]),
-      entity==='coupon'?loadDiscountOptions(shop).then(options=>options.customers):Promise.resolve([]),
+      entity==='coupon'?loadCommercialCustomers(shop):Promise.resolve([]),
       entity==='promotion'?loadCatalogOptions(shop).then(options=>options.units):Promise.resolve([])])
       .then(([rows,p,d,c,units])=>{if(live)setLoaded({rows,campaigns:p,discounts:d as Discount[],customers:c,units})})
       .catch((error:Error)=>{if(live)setError(error.message)})
@@ -92,7 +92,9 @@ export function CampaignCatalog({entity,laundry}:{entity:CampaignEntity;laundry:
     try{
       if(!await ask({title:action+' '+(entity==='promotion'?'promoción':'cupón'),message:operation==='finish'
         ?'¿Finalizar «'+row.code+'»? La finalización es permanente y sus canjes seguirán disponibles.'
-        :'¿'+action+' «'+row.code+'»?',action,danger:operation==='finish'||operation==='toggle'&&active}))return
+        :'¿'+action+' «'+row.code+'»?'+(operation==='toggle'&&active
+           ?isCampaign(row)?' La promoción y sus cupones dejarán de otorgar beneficios nuevos.':' El código dejará de aceptar nuevos canjes.'
+           :''),action,danger:operation==='finish'||operation==='toggle'&&active}))return
       await campaignAction(shop,entity,operation,row.id,{revision:row.revision})
       refresh()
       success(operation==='duplicate'?'Copia creada como inactiva.':'Estado actualizado correctamente.')

@@ -1,3 +1,4 @@
+import {priceSourceLabels} from '../catalog/catalogIntegrationApi'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
@@ -99,11 +100,14 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
         <tbody>{pageOrders.map(order=>{
           const customer=customerById.get(order.customer_id),following=next[order.status]
           const payment=finance.kind==='ledger'?finance.rows[order.id]:undefined
-          const items=order.order_items?.length?order.order_items:[{service_name:serviceById.get(order.service_id)?.name??'Servicio',quantity:order.quantity,unit:serviceById.get(order.service_id)?.unit??'',article:null,position:1}]
+          const items=order.order_items?.length?order.order_items:[{service_name:serviceById.get(order.service_id)?.name??'Servicio',quantity:order.quantity,unit:serviceById.get(order.service_id)?.unit??'',article:null,position:1,commercial_price:null,unit_price:order.unit_price??null}]
           return <tr key={order.id}>
             <td data-label="Orden"><strong className="text-blue-600">{orderLabel(order)}</strong><small>{date(order.created_at)}</small>{order.branchName&&<small>{order.branchName}</small>}</td>
             <td data-label="Cliente"><strong>{customer?.name??'Cliente'}</strong><small>{customer?.phone}</small></td>
-            <td data-label="Servicios">{[...items].sort((a,b)=>a.position-b.position).map(item=><div key={item.position}>{item.article?item.article+' · ':''}{item.service_name} × {item.quantity} {item.unit}</div>)}</td>
+            <td data-label="Servicios">{[...items].sort((a,b)=>a.position-b.position).map(item=><div key={item.position}>{item.article?item.article+' · ':''}{item.service_name} × {item.quantity} {item.unit}</div>)}
+              {items.some(item=>item.commercial_price?.source)&&<details className="muted"><summary>Tarifas registradas</summary>
+                {items.filter(item=>item.commercial_price?.source).map(item=><small className="block" key={item.position}>{item.service_name} · {item.unit_price===null?'':money(item.unit_price,currency)+' · '}{priceSourceLabels[item.commercial_price!.source]}</small>)}
+              </details>}</td>
             <td data-label="Estado de la orden"><span className={'order-status '+order.status}>{titles[order.status]}</span>{order.priority==='urgent'&&<small>Urgente</small>}</td>
             <td data-label="Fecha estimada">{date(order.due_at)}</td><td data-label="Importe"><strong>{money(payment?.document_status==='issued'?payment.invoice_total??order.total:order.total,payment?.currency??currency)}</strong></td>
             <td data-label="Pago">{payment?<><span className={'order-status '+(payment.balance===0?'ready':'washing')}>{financialLabels[payment.financial_status]}</span>
