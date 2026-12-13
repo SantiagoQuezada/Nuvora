@@ -31,6 +31,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
   const [pending,setPending]=useState(()=>readPendingOpening(laundry.id,actor))
   const [recovering,setRecovering]=useState(false)
   const [recoveryMessage,setRecoveryMessage]=useState('')
+  const [retryable,setRetryable]=useState<boolean>()
   const {ask,confirmation}=useConfirmation()
   const success=useActionSuccess()
   const shop=laundry.id
@@ -73,13 +74,15 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     storePendingOpening(shop,actor,value)
     setPending(value)
     setRecoveryMessage('')
+    setRetryable(undefined)
   }
   function openingConfirmed(receipt:OpeningReceipt){
     updatePending()
     refresh()
+    const number=receipt.number===undefined?'':shiftCode(receipt.number)
     success(receipt.status==='finished'
-      ?'Apertura confirmada. El turno '+shiftCode(receipt.number)+' ya fue finalizado.'
-      :'Apertura confirmada. Turno '+shiftCode(receipt.number)+'.')
+      ?'Apertura confirmada. El turno'+(number?' '+number:'')+' ya fue finalizado.'
+      :'Apertura confirmada.'+(number?' Turno '+number+'.':''))
   }
   async function recover(retry:boolean){
     if(!pending||recoveryLock.current)return
@@ -88,14 +91,34 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     setRecoveryMessage('')
     try{
       const receipt=await readOpening(shop,pending)
-      if(receipt){openingConfirmed(receipt);return}
-      if(retry){
+      if(receipt.status!=='unknown'){openingConfirmed(receipt);return}
+      const canRetry=receipt.retryable&&!!pending.fingerprint
+      setRetryable(canRetry)
+      if(retry&&canRetry){
         const register=await readOpeningRegister(shop,pending.id)
-        if(register){setEditor({kind:'open',register,request:pending.request});return}
-        setRecoveryMessage('La caja ya no está disponible para esta cuenta. Consulta al responsable autorizado.')
-      }else setRecoveryMessage('La apertura sigue sin confirmar. Puedes volver a verificar o reintentar la misma solicitud.')
+        if(register){setEditor({kind:'open',register,pending});return}
+        setRetryable(false)
+      }else if(canRetry){
+        setRecoveryMessage('La apertura sigue sin confirmar. Puedes volver a verificar o reintentar la misma solicitud.')
+        return
+      }
+      setRecoveryMessage('La apertura sigue sin confirmar. Esta solicitud no puede reintentarse ahora. Puedes verificar de nuevo o dejar de esperar.')
     }catch(error){setRecoveryMessage(error instanceof Error?error.message:'No se pudo verificar la apertura.')}
     finally{recoveryLock.current=false;setRecovering(false)}
+  }
+
+  async function stopWaiting(){
+    if(!pending||recoveryLock.current)return
+    recoveryLock.current=true
+    setRecovering(true)
+    try{
+      if(!await ask({title:'Dejar de esperar la apertura',
+        message:'El resultado seguirá sin confirmar. Si la solicitud llegó al servidor, el turno seguirá registrado. Cualquier apertura nueva usará otro identificador.',
+        action:'Dejar de esperar',tone:'advance'}))return
+      updatePending()
+      refresh()
+      success('Puedes abrir otra caja autorizada. El resultado de la solicitud anterior sigue sin confirmar.')
+    }finally{recoveryLock.current=false;setRecovering(false)}
   }
 
   function navigate(next:CashSection){
@@ -132,9 +155,10 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     <nav className="panel cash-tabs" aria-label="Secciones de caja">{sections.map(({id,label,icon:Icon})=>
       <button type="button" className="order-pill" aria-pressed={section===id} key={id} onClick={()=>navigate(id)}><Icon size={16}/>{label}</button>)}</nav>
     {pending&&<section className="panel cash-recovery" aria-label="Apertura pendiente de verificar">
-      <div><strong>Apertura pendiente de verificar</strong><p className="muted" role="status">{recoveryMessage||'Consulta el resultado antes de iniciar otra apertura.'}</p></div>
+      <div><strong>Apertura pendiente de verificar</strong><p className="muted" role="status">{recoveryMessage||(pending.fingerprint?'Consulta el resultado antes de iniciar otra apertura.':'Puedes verificar esta solicitud anterior o dejar de esperar.')}</p></div>
       <button type="button" className="secondary" disabled={recovering} onClick={()=>void recover(false)}>Verificar apertura</button>
-      <button type="button" className="secondary" disabled={recovering} onClick={()=>void recover(true)}>Reintentar apertura</button>
+      <button type="button" className="secondary" disabled={recovering||!pending.fingerprint||retryable===false} onClick={()=>void recover(true)}>Reintentar apertura</button>
+      <button type="button" className="secondary" disabled={recovering} onClick={()=>void stopWaiting()}>Dejar de esperar</button>
     </section>}
     {data?.metrics&&<dl className="cash-metrics">
       <Metric icon={LayoutGrid} label="Cajas registradas" value={data.metrics.registered}/>
@@ -199,7 +223,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
         <button className="secondary" disabled={(page+1)*pageSize>=data.total} aria-label="Página siguiente" onClick={()=>setPage(page+1)}><ArrowRight size={16}/></button>
       </footer>}
     </section>
-    {editor&&<CashEditor shop={shop} currency={laundry.currency} role={role} branches={branches} selectedBranch={branch} edit={editor}
+    {editor&&<CashEditor shop={shop} actor={actor} currency={laundry.currency} role={role} branches={branches} selectedBranch={branch} edit={editor}
       onPending={updatePending} close={()=>setEditor(undefined)} saved={receipt=>{
         setEditor(undefined)
         if(receipt)openingConfirmed(receipt)
