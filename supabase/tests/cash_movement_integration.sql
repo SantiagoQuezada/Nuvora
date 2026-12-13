@@ -17,11 +17,13 @@ begin
   foreign_turn:=public.cash_command(foreign_shop,'open',foreign_box,jsonb_build_object('request',gen_random_uuid(),'fund',0));
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   shop:=public.create_laundry('Movimientos de caja','DOP');
+  -- Modela una lavandería anterior a la integración de Caja.
+  delete from nuvora_private.cash_ledger_enabled where laundry_id=shop;
   select id into branch from public.branches where laundry_id=shop and is_main;
   insert into public.branches(laundry_id,name) values(shop,'Otra sede') returning id into remote_branch;
   insert into public.memberships(laundry_id,user_id,role,staff_name) values(shop,cashier_id,'cashier','Cajero de prueba');
   insert into public.membership_branches values(shop,cashier_id,branch),(shop,cashier_id,remote_branch) on conflict do nothing;
-  insert into nuvora_private.billing_enabled values(shop);
+
   insert into public.customers(laundry_id,name) values(shop,'Cliente de movimientos') returning id into customer;
   insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado de prueba','pieza',100) returning id into service;
   packed:=jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1));
@@ -30,11 +32,11 @@ begin
   order_b:=public.create_branch_order(shop,branch,customer,now()+interval '1 day','normal','',packed);
   order_c:=public.create_branch_order(shop,branch,customer,now()+interval '1 day','normal','',packed);
   order_zero:=public.create_branch_order(shop,branch,customer,now()+interval '1 day','normal','',packed);
-  receipt:=public.internal_billing(shop,branch,'collect',jsonb_build_object('order',historical_order,'balance',100,'expected_revision',0,
-    'mode','partial','key',gen_random_uuid(),'methods','[{"method":"cash","amount":20}]'::jsonb));
+  receipt:=nuvora_private.collect_order(shop,historical_order,null,'[{"method":"cash","amount":20}]'::jsonb,100,gen_random_uuid());
   historical_payment:=(receipt->>'id')::uuid;
   set constraints cash_payment_reconciled immediate;
   set constraints cash_payment_reconciled deferred;
+  insert into nuvora_private.billing_enabled values(shop);
   insert into nuvora_private.cash_ledger_enabled(laundry_id) values(shop);
 
   foreach ord in array array[order_a,order_b,order_zero] loop
@@ -134,7 +136,7 @@ begin
   begin
     perform public.internal_billing(shop,branch,'refund_item',refund_payload||'{"refund_method":"transfer"}');
     raise exception 'Se cambió el medio de devolución confirmado';
-  exception when sqlstate 'NV003' then if sqlerrm<>'La devolución ya se confirmó con otro método' then raise; end if; end;
+  exception when sqlstate 'NV003' then if sqlerrm<>'La corrección ya se confirmó con otros datos' then raise; end if; end;
   begin
     perform public.internal_billing(shop,branch,'refund_item',refund_payload||jsonb_build_object('amount',13,'key',gen_random_uuid()));
     raise exception 'Se excedió la devolución autorizada';
@@ -145,7 +147,7 @@ begin
     'amount',20,'reason','Devuelve un pago anterior','reference','TRANSFER-HIST','key',gen_random_uuid(),'refund_method','transfer','cash_shift',turn));
   if exists(select 1 from public.cash_movements where payment_id=historical_payment and kind<>'refund') then
     raise exception 'El cobro histórico se asignó retroactivamente'; end if;
-  response:=public.cash_movements_read(shop,branch,jsonb_build_object('shift',turn,'kind','refund','method','transfer'));
+  response:=public.cash_movements_read(shop,branch,jsonb_build_object('shift',turn,'summary_shift',turn,'kind','refund','method','transfer'));
   if response#>>'{rows,0,historical_origin}' is distinct from 'true' then raise exception 'No se identificó el cobro anterior'; end if;
 
   select count(*) into cnt from public.cash_movements where laundry_id=shop;
@@ -189,12 +191,12 @@ begin
   if public.cash_manual_movement(shop,branch,turn,payload)<>manual_id then raise exception 'Duplicó la entrada manual'; end if;
   withdrawal:=public.cash_manual_movement(shop,branch,turn,'{"kind":"manual_out","amount":"5","reason":"Retiro de prueba","key":"093230ea-1c28-4f77-904c-04ebd55d0321"}');
   perform public.cash_manual_movement(shop,branch,turn,jsonb_build_object('kind','compensation','compensates',withdrawal,'reason','Corrección de retiro','key',gen_random_uuid()));
-  response:=public.cash_movements_read(shop,branch,jsonb_build_object('shift',turn));
+  response:=public.cash_movements_read(shop,branch,jsonb_build_object('shift',turn,'summary_shift',turn));
   if (response#>>'{summary,expected}')::numeric is distinct from 92::numeric
     or (response#>>'{summary,opening_fund}')::numeric<>50 then raise exception 'Efectivo esperado incorrecto: %',response->'summary'; end if;
   perform public.cash_manual_movement(shop,branch,usd_turn,jsonb_build_object('kind','manual_in','amount','10','reason','Caja en dólares','key',gen_random_uuid()));
   perform public.cash_manual_movement(shop,branch,usd_turn,jsonb_build_object('kind','manual_out','amount','10','reason','Caja en dólares','key',gen_random_uuid()));
-  if (public.cash_movements_read(shop,branch,jsonb_build_object('shift',usd_turn))#>>'{summary,expected}')::numeric<>30 then
+  if (public.cash_movements_read(shop,branch,jsonb_build_object('shift',usd_turn,'summary_shift',usd_turn))#>>'{summary,expected}')::numeric<>30 then
     raise exception 'El saldo mezcló monedas'; end if;
   begin
     perform public.cash_command(shop,'finish',usd_turn,'{"reason":"Turno con saldo neto cero"}');

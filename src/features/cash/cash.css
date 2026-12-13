@@ -70,3 +70,24 @@
 .cash-movement-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 17px 14px}
 .cash-movement-actions button{display:inline-flex;align-items:center;gap:6px}
 .cash-movement-badge{justify-self:start}
+.cash-history-title{margin:4px 17px 12px;border-top:1px solid var(--management-line);padding-top:14px}
+.cash-operating-filter{grid-template-columns:minmax(0,440px)}
+.cash-expected{grid-column:1/-1;background:#eaf2ff;border-color:#c4d9fd;color:#183f83;gap:4px}
+.cash-expected strong{font-size:clamp(1.55rem,4vw,2.25rem);overflow-wrap:anywhere}
+.cash-movement-summary [data-cash-tone] dt::before{content:'';display:inline-block;background:#647690;width:7px;height:7px;border-radius:50%;margin-inline-end:7px;vertical-align:2px}
+.cash-movement-summary [data-cash-tone=in] dt::before{background:#0e9e72}
+.cash-movement-summary [data-cash-tone=out] dt::before{background:#e06272}
+.cash-movement-summary [data-cash-tone=electronic] dt::before{background:#8a6cdd}
+[data-theme=dark] .cash-page .cash-tabs{background:#172338;border-color:#3b4d66}
+[data-theme=dark] .cash-page .cash-tabs button:not([aria-pressed=true]),
+[data-theme=dark] .cash-page .cash-header-actions .secondary{background:#22314a;color:#dceafe;border-color:#506888}
+[data-theme=dark] .cash-page .cash-header-actions .secondary:disabled{background:#25344b;color:#9cacc3;opacity:1}
+[data-theme=dark] .cash-expected{background:#203c66;border-color:#5075a3;color:#eaf3ff}
+@media(max-width:570px){
+  .cash-history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cash-history-filters>label:nth-child(-n+2){grid-column:1/-1}
+  .cash-history-filters select{padding-inline:8px 28px}
+}
+@media(max-width:355px){
+  .cash-history-filters{grid-template-columns:minmax(0,1fr)}
+}

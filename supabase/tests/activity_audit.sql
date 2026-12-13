@@ -9,6 +9,10 @@ begin
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   set local role authenticated;
   shop:=public.create_laundry('Prueba de auditoría','DOP');
+  -- Modela una lavandería anterior a la integración de Caja.
+  reset role;
+  delete from nuvora_private.cash_ledger_enabled where laundry_id=shop;
+  set local role authenticated;
   select id into strict principal from public.branches where laundry_id=shop and is_main;
   perform public.assign_staff(shop,manager_id,'manager');
   perform public.assign_staff(shop,staff_id,'operator');

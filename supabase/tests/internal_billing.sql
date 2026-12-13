@@ -5,6 +5,8 @@ begin
  insert into auth.users(id,email) values(actor,'synthetic@example.invalid');
  perform set_config('request.jwt.claim.sub',actor::text,true);
  shop:=public.create_laundry('Prueba aislada','DOP');
+  -- Modela una lavandería anterior a la integración de Caja.
+  delete from nuvora_private.cash_ledger_enabled where laundry_id=shop;
  insert into public.customers(laundry_id,name) values(shop,'Cliente sintético') returning id into customer;
  insert into public.services(laundry_id,name,unit,price) values(shop,'Servicio sintético','pieza',2000) returning id into service;
  ord:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
@@ -83,6 +85,9 @@ begin
  begin
  select branch_id into strict b from public.orders where id=ord;
  insert into nuvora_private.billing_enabled values(shop);
+ insert into nuvora_private.cash_ledger_enabled values(shop);
+  perform public.cash_command(shop,'open',public.cash_command(shop,'save',null,
+    jsonb_build_object('name','Caja de pruebas','branch',b)),jsonb_build_object('request',gen_random_uuid(),'fund',10000));
  fresh:=public.create_item_order(shop,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
  listed:=public.internal_billing(shop,b,'orders','{}');
  if not exists(select from jsonb_array_elements(listed) x where x->>'id'=fresh::text) then raise exception 'Listado vacío'; end if;

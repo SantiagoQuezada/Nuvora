@@ -11,6 +11,8 @@ begin
   shop:=public.create_laundry('Prueba de cobros DOP','DOP');
   select id into branch from public.branches where laundry_id=shop and is_main;
   insert into nuvora_private.billing_enabled values(shop);
+  perform public.cash_command(shop,'open',public.cash_command(shop,'save',null,
+    jsonb_build_object('name','Caja de pruebas','branch',branch)),jsonb_build_object('request',gen_random_uuid(),'fund',10000));
   insert into public.memberships(laundry_id,user_id,role) values(shop,operator_id,'operator');
   insert into public.customers(laundry_id,name) values(shop,'María García') returning id into customer;
   insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','pieza',24) returning id into service;

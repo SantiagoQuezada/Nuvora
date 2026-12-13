@@ -2,10 +2,12 @@ import {useEffect,useRef,useState} from 'react'
 import {ArrowDownLeft,ArrowLeft,ArrowRight,ArrowUpRight,RotateCcw,Search,Wallet,X} from 'lucide-react'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import {useActionSuccess} from '../../components/ActionFeedback'
+import {useConfirmation} from '../../components/useConfirmation'
 import {client,money} from '../../lib/supabase'
 import type {Role} from '../../lib/models'
 import type {CashTurn,TurnOptions} from '../billing/PaymentTurn'
 import {dateTime,shiftCode} from './cashApi'
+import {cashRequestFingerprint,resolveCashRequest} from './cashRequest'
 
 const labels={collection:'Cobro',advance:'Anticipo',refund:'Devolución',manual_in:'Entrada manual',
   manual_out:'Retiro manual',compensation:'Compensación',void:'Corrección de cobro'} as const
@@ -14,8 +16,9 @@ type Row={id:string;number:number;shift_id:string;turn_number:number;branch_id:s
   kind:Kind;direction:number;amount:number;currency:string;method_code:string;physical_cash:boolean;reason:string;
   reference:string|null;recorded_by_name:string;authorized_by_name?:string;occurred_at:string;payment_number:string|null;receipt_number:string|null;historical_origin:boolean;
   compensates:number|null;compensated:boolean;can_compensate:boolean}
-type Summary={id:string;currency:string;opening_fund:number;expected:number;gross:number;net:number;entries:number;
-  withdrawals:number;refunded:number;adjustments:number;methods:{method:string;incoming:number|null;outgoing:number|null}[]}
+type Summary={id:string;register:string;branch:string;number:number;currency:string;opening_fund:number;expected:number;entries:number;
+  withdrawals:number;cash_receipts:number;electronic_receipts:number;cash_refunds:number;electronic_refunds:number;
+  adjustments:number;methods:{method:string;incoming:number|null;outgoing:number|null}[]}
 type Feed=TurnOptions&{total:number;rows:Row[];summary:Summary|null;history_turns:Pick<CashTurn,'id'|'number'|'register'>[];methods:{code:string;name:string}[]}
 type Edit={kind:'manual_in'|'manual_out';turn:CashTurn}|{kind:'compensation';turn:CashTurn;row:Row}
 const empty={shift:'',register:'',kind:'',method:'',from:'',to:''}
@@ -24,36 +27,39 @@ type PendingMovement={key:string;fingerprint:string;shift:string;kind:Edit['kind
 function cachedPending(key:string):PendingMovement|undefined{
   try{return JSON.parse(sessionStorage.getItem(key)??'null')??undefined}catch{return undefined}
 }
-async function movementFingerprint(data:object){
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(data)))
-  return Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join('')
-}
-
 export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string;branch?:string;role:Role}){
   const [filters,setFilters]=useState(empty)
+  const [operatingShift,setOperatingShift]=useState('')
   const [page,setPage]=useState(0)
   const [version,setVersion]=useState(0)
   const [loaded,setLoaded]=useState<{key:string;feed?:Feed;error?:string}>()
   const [editor,setEditor]=useState<Edit>()
   const success=useActionSuccess()
+  const {ask,confirmation}=useConfirmation()
   const recoveryKey='nuvora.cash.movement:'+shop+':'+actor
   const [pendingMovement,setPendingMovement]=useState(()=>cachedPending(recoveryKey))
   const [checking,setChecking]=useState(false)
   const [recoveryMessage,setRecoveryMessage]=useState('')
   const checkingLock=useRef(false)
-  const key=JSON.stringify([shop,branch,filters,page,version])
+  const key=JSON.stringify([shop,branch,filters,operatingShift,page,version])
   const current=loaded?.key===key?loaded:undefined
   const feed=current?.feed
+  const operational=loaded?.feed
   const invalidDates=filters.from&&filters.to&&filters.from>filters.to
   const canManage=role==='owner'||role==='manager'
-  const turn=feed?.turns.find(row=>row.id===filters.shift)??(feed?.turns.length===1?feed.turns[0]:undefined)
+  const turn=operational?.turns.find(row=>row.id===operatingShift)
+
+  useEffect(()=>{
+    if(!operatingShift&&feed?.turns.length===1)setOperatingShift(feed.turns[0].id)
+    if(operatingShift&&feed&&!turn)setOperatingShift('')
+  },[operatingShift,feed,turn])
 
   useEffect(()=>{
     if(invalidDates)return
     let current=true
     const timer=setTimeout(()=>{
       void client().rpc('cash_movements_read',{shop,branch_key:branch??null,
-        filters:{...filters,shift:filters.shift||null,from:filters.from||null,to:filters.to||null,offset:page*size}})
+        filters:{...filters,summary_shift:operatingShift||null,shift:filters.shift||null,from:filters.from||null,to:filters.to||null,offset:page*size}})
         .then(({data,error})=>{
           if(!current)return
           if(error)setLoaded({key,error:error.code==='P0001'?error.message:'No se pudieron cargar los movimientos.'})
@@ -61,28 +67,31 @@ export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string
         })
     },150)
     return ()=>{current=false;clearTimeout(timer)}
-  },[shop,branch,filters,page,key,invalidDates])
+  },[shop,branch,filters,operatingShift,page,key,invalidDates])
   function filter(field:keyof typeof empty,value:string){setPage(0);setFilters(old=>({...old,[field]:value}))}
   const methodName=(code:string)=>feed?.methods?.find(row=>row.code===code)?.name??code
   function remember(next?:PendingMovement){
-    setPendingMovement(next)
     try{
       if(next)sessionStorage.setItem(recoveryKey,JSON.stringify(next))
       else sessionStorage.removeItem(recoveryKey)
-    }catch{/* The pending operation remains available in this component. */}
+    }catch{if(next)throw Error('El navegador no pudo guardar la recuperación del movimiento.')}
+    setPendingMovement(next)
   }
-  async function recover(retry:boolean){
+  async function recover(action:'check'|'retry'|'stop'){
     if(!pendingMovement||checkingLock.current)return
     checkingLock.current=true
     setChecking(true)
     setRecoveryMessage('')
     try{
-      const lookup=await client().rpc('cash_movements_read',{shop,branch_key:null,filters:{request:pendingMovement.key}})
-      if(lookup.error)throw Error('No se pudo comprobar el movimiento pendiente.')
-      if(lookup.data?.status==='confirmed'){
+      if(action==='stop'&&!await ask({title:'Dejar de esperar',message:'Si ya se registró, se conserva. Si sigue pendiente, se cerrará la solicitud para impedir un envío tardío.',action:'Consultar y cerrar'}))return
+      const lookup=await resolveCashRequest(shop,'movement',pendingMovement.key,action==='stop')
+      if(lookup.status==='confirmed'){
         remember();setVersion(n=>n+1);success('Movimiento confirmado.');return
       }
-      if(retry){
+      if(lookup.status==='rejected'){
+        remember();setVersion(n=>n+1);setRecoveryMessage('Solicitud cerrada sin registrar un movimiento.');return
+      }
+      if(action==='retry'){
         const data=await client().rpc('cash_movements_read',{shop,branch_key:null,
           filters:pendingMovement.compensates?{movement:pendingMovement.compensates}:{}})
         if(data.error)throw Error('No se pudo comprobar el turno original.')
@@ -91,7 +100,7 @@ export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string
         const original=(data.data as Feed).rows.find(row=>row.id===pendingMovement.compensates)
         if(target&&original){setEditor({kind:'compensation',turn:target,row:original});return}
       }
-      setRecoveryMessage('El resultado sigue sin confirmar. Verifica el movimiento o reintenta en el turno original.')
+      setRecoveryMessage('El resultado sigue sin confirmar. Puedes verificarlo o cerrar la solicitud.')
     }catch(error){setRecoveryMessage(error instanceof Error?error.message:'El resultado sigue sin confirmar.')}
     finally{checkingLock.current=false;setChecking(false)}
   }
@@ -101,10 +110,29 @@ export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string
   }
 
   return <section className="panel management-page cash-results" aria-label="Movimientos de caja">
-    <header><span className="management-icon"><Wallet size={20}/></span><div><h3>Movimientos de caja</h3>
-      {turn&&<p className="muted">{turn.register} · {shiftCode(turn.number)} · {turn.branch}</p>}</div></header>
-    <div className="cash-filters">
-      <label>Turno<ManagementSelect value={filters.shift} onChange={event=>filter('shift',event.target.value)}>
+    <header><span className="management-icon"><Wallet size={20}/></span><div><h3>Movimientos de caja</h3></div></header>
+    {pendingMovement&&<div className="cash-movement-actions" role="status">
+      <strong>Movimiento pendiente de confirmar</strong>
+      <button className="secondary" disabled={checking} onClick={()=>void recover('check')}>Verificar movimiento</button>
+      <button className="secondary" disabled={checking} onClick={()=>void recover('retry')}>Reintentar movimiento</button>
+      <button className="secondary" disabled={checking} onClick={()=>void recover('stop')}>Dejar de esperar</button>
+    </div>}
+    {recoveryMessage&&<p className="cash-message muted" role="status">{recoveryMessage}</p>}
+    {!!operational?.turns.length&&<div className="cash-filters cash-operating-filter">
+      <label>Turno operativo<ManagementSelect value={operatingShift} onChange={event=>setOperatingShift(event.target.value)}>
+        <option value="">Selecciona el turno para operar</option>
+        {operational.turns.map(item=><option key={item.id} value={item.id}>{item.register} · {shiftCode(item.number)} · {item.branch} · {item.currency}</option>)}
+      </ManagementSelect></label>
+    </div>}
+    {operational?.summary?.id===operatingShift&&operatingShift&&<MovementSummary data={operational.summary} methodName={methodName}/>}
+    {canManage&&operational?.enabled&&<div className="cash-movement-actions">
+      <button className="primary" data-action="create" disabled={!turn||!!pendingMovement} onClick={()=>turn&&setEditor({kind:'manual_in',turn})}><ArrowDownLeft size={16}/> Entrada de efectivo</button>
+      <button className="secondary" data-action="delete" disabled={!turn||!!pendingMovement} onClick={()=>turn&&setEditor({kind:'manual_out',turn})}><ArrowUpRight size={16}/> Retiro de efectivo</button>
+      {!turn&&<small className="muted">Selecciona un turno activo para registrar movimientos manuales.</small>}
+    </div>}
+    <h4 className="cash-history-title">Historial de movimientos</h4>
+    <div className="cash-filters cash-history-filters">
+      <label>Turno histórico<ManagementSelect value={filters.shift} onChange={event=>filter('shift',event.target.value)}>
         <option value="">Todos los turnos</option>
         {feed?.history_turns?.map(item=><option key={item.id} value={item.id}>{shiftCode(item.number)} · {item.register}</option>)}
       </ManagementSelect></label>
@@ -119,18 +147,6 @@ export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string
       <label>Desde<input type="date" value={filters.from} onChange={event=>filter('from',event.target.value)}/></label>
       <label>Hasta<input type="date" value={filters.to} onChange={event=>filter('to',event.target.value)}/></label>
     </div>
-    {pendingMovement&&<div className="cash-movement-actions" role="status">
-      <strong>Movimiento pendiente de confirmar</strong>
-      <button className="secondary" disabled={checking} onClick={()=>void recover(false)}>Verificar movimiento</button>
-      <button className="secondary" disabled={checking} onClick={()=>void recover(true)}>Reintentar movimiento</button>
-      {recoveryMessage&&<p className="muted">{recoveryMessage}</p>}
-    </div>}
-    {feed?.summary&&<MovementSummary data={feed.summary} methodName={methodName}/>}
-    {canManage&&feed?.enabled&&<div className="cash-movement-actions">
-      <button className="primary" data-action="create" disabled={!turn||!!pendingMovement} onClick={()=>turn&&setEditor({kind:'manual_in',turn})}><ArrowDownLeft size={16}/> Entrada de efectivo</button>
-      <button className="secondary" data-action="delete" disabled={!turn||!!pendingMovement} onClick={()=>turn&&setEditor({kind:'manual_out',turn})}><ArrowUpRight size={16}/> Retiro de efectivo</button>
-      {!turn&&<small className="muted">Selecciona un turno activo para registrar movimientos manuales.</small>}
-    </div>}
     {invalidDates&&<p className="management-alert cash-message" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     {!invalidDates&&!current&&<p className="cash-message muted" role="status">Consultando movimientos…</p>}
     {current?.error&&<p className="cash-message management-alert" role="alert">{current.error} <button className="secondary" onClick={()=>setVersion(n=>n+1)}>Reintentar</button></p>}
@@ -159,15 +175,20 @@ export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string
     {editor&&<MovementEditor shop={shop} edit={editor} recovery={pendingMovement} remember={remember} close={()=>setEditor(undefined)} saved={()=>{
       remember();setEditor(undefined);setVersion(n=>n+1);success('Movimiento confirmado.')
     }}/>}
+    {confirmation}
   </section>
 }
 
 function MovementSummary({data,methodName}:{data:Summary;methodName:(code:string)=>string}){
-  const values=[['Fondo inicial',data.opening_fund],['Cobros brutos',data.gross],['Cobros netos',data.net],
-    ['Entradas adicionales',data.entries],['Retiros manuales',data.withdrawals],['Devoluciones',data.refunded],['Compensaciones de efectivo',data.adjustments]] as const
+  const values=[['opening','Fondo inicial',data.opening_fund],['in','Cobros en efectivo',data.cash_receipts],
+    ['electronic','Cobros electrónicos',data.electronic_receipts],['in','Entradas manuales',data.entries],
+    ['out','Retiros manuales',data.withdrawals],['out','Devoluciones en efectivo',data.cash_refunds],
+    ['electronic','Devoluciones electrónicas',data.electronic_refunds],['opening','Correcciones de efectivo',data.adjustments]] as const
   return <div className="cash-movement-summary">
-    <div className="cash-card"><h4>Efectivo esperado</h4><strong>{money(data.expected,data.currency)}</strong><small className="muted">Saldo calculado del turno</small>
-      <dl>{values.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{money(value,data.currency)}</dd></div>)}</dl></div>
+    <div className="cash-card cash-expected"><h4>Efectivo esperado</h4><strong>{money(data.expected,data.currency)}</strong>
+      <small>{data.register} · {shiftCode(data.number)} · {data.branch} · {data.currency}</small></div>
+    <div className="cash-card"><h4>Desglose del turno operativo</h4>
+      <dl>{values.map(([tone,label,value])=><div key={label} data-cash-tone={tone}><dt>{label}</dt><dd>{money(value,data.currency)}</dd></div>)}</dl></div>
     <div className="cash-card"><h4>Movimientos por método</h4>
       {data.methods.length?<dl>{data.methods.map(item=><div key={item.method}><dt>{methodName(item.method)}</dt>
         <dd>{money(item.incoming??0,data.currency)} recibidos · {money(item.outgoing??0,data.currency)} salidas</dd></div>)}</dl>:
@@ -183,6 +204,7 @@ function billingMoneySignature(amount:string){
 function MovementEditor({shop,edit,recovery,remember,close,saved}:{shop:string;edit:Edit;recovery?:PendingMovement;remember:(draft?:PendingMovement)=>void;close:()=>void;saved:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const request=useRef<PendingMovement|undefined>(recovery)
+  const unknown=useRef(!!recovery)
   const pending=useRef(false)
   const [amount,setAmount]=useState('')
   const outbound=edit.kind==='manual_out'||edit.kind==='compensation'&&edit.row.direction===1
@@ -195,15 +217,18 @@ function MovementEditor({shop,edit,recovery,remember,close,saved}:{shop:string;e
       compensates:edit.kind==='compensation'?edit.row.id:null}
     pending.current=true
     try{
-      const fingerprint=await movementFingerprint({shift:edit.turn.id,...payload,
+      const fingerprint=await cashRequestFingerprint({shift:edit.turn.id,...payload,
         amount:billingMoneySignature(amountText)})
       if(request.current&&request.current.fingerprint!==fingerprint)throw Error('Vuelve a ingresar los datos originales del movimiento pendiente.')
       request.current??={key:crypto.randomUUID(),fingerprint,shift:edit.turn.id,kind:edit.kind,compensates:payload.compensates??undefined}
       remember(request.current)
+      const wasUnknown=unknown.current
+      unknown.current=true
       const {error}=await client().rpc('cash_manual_movement',{shop,branch_key:edit.turn.branch_id,shift_key:edit.turn.id,payload:{...payload,key:request.current.key}})
       if(error){
-        if(error.code==='P0001'||error.code==='NV005'||error.code==='42501'){
-          if(!recovery){request.current=undefined;remember()}
+        if(['P0001','NV005','42501','NV003'].includes(error.code)){
+          if(!wasUnknown){request.current=undefined;unknown.current=false;remember()}
+          else throw Error('El reintento fue rechazado. Verifica la solicitud original o deja de esperar desde Movimientos.')
           throw Error(error.code==='42501'?'Tu cuenta ya no tiene permiso para este turno.':error.message)
         }
         throw Error('El resultado sigue sin confirmar. Reintenta este movimiento con los mismos datos.')
@@ -214,7 +239,7 @@ function MovementEditor({shop,edit,recovery,remember,close,saved}:{shop:string;e
   return <dialog ref={dialog} className="order-editor management-dialog cash-editor" aria-label={labels[edit.kind]}
     onCancel={event=>{event.preventDefault();dismiss()}}>
     <header className="management-heading"><span className="management-icon"><Wallet size={19}/></span>
-      <div><h2>{labels[edit.kind]}</h2><p>{edit.turn.register} · {shiftCode(edit.turn.number)}</p></div>
+      <div><h2>{labels[edit.kind]}</h2><p>{edit.turn.register} · {shiftCode(edit.turn.number)} · {edit.turn.branch} · {edit.turn.currency}</p></div>
       <button type="button" aria-label="Cerrar" onClick={dismiss}><X size={18}/></button></header>
     <ManagementForm validate={data=>{
       const errors:Record<string,string>={}

@@ -11,6 +11,8 @@ begin
   insert into auth.users(id) select unnest(array[owner_id,manager_a,manager_b,cashier,operator,courier,outsider,shared_staff]);
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   shop:=public.create_laundry('Prueba sucursales','DOP');
+  -- Modela una lavandería anterior a la integración de Caja.
+  delete from nuvora_private.cash_ledger_enabled where laundry_id=shop;
   select id into strict branch_a from public.branches where laundry_id=shop and is_main;
   insert into public.branches(laundry_id,name) values(shop,'Sucursal B') returning id into branch_b;
   insert into public.memberships(laundry_id,user_id,role) values
@@ -83,6 +85,8 @@ begin
   end if;
   begin
     insert into nuvora_private.billing_enabled values(shop);
+  perform public.cash_command(shop,'open',public.cash_command(shop,'save',null,
+    jsonb_build_object('name','Caja de pruebas','branch',branch_b)),jsonb_build_object('request',gen_random_uuid(),'fund',10000));
     set local role authenticated;
     begin
       perform public.record_payment(shop,order_b,'cash');

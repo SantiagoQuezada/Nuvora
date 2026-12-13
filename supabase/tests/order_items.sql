@@ -6,6 +6,10 @@ do $$
 declare shop uuid; customer uuid; weight uuid; pairs uuid; ticket uuid; items jsonb;
 begin
   shop := public.create_laundry('Órdenes sintéticas','DOP');
+  -- Modela una lavandería anterior a la integración de Caja.
+  reset role;
+  delete from nuvora_private.cash_ledger_enabled where laundry_id=shop;
+  set local role authenticated;
   insert into public.customers(laundry_id,name,document_type,document_no)
     values(shop,'Cliente pasaporte','passport','TEST12345') returning id into customer;
   insert into public.customers(laundry_id,name,document_type,document_no) values(shop,'Cliente cédula','cedula','TEST12345');
