@@ -90,6 +90,17 @@
 .catalog-discount-scopes .catalog-choices{max-height:12rem;overflow:auto}
 .catalog-discount-scopes .catalog-choices label,.catalog-discount-group>.catalog-choices label{display:flex}
 .catalog-discounts .catalog-table td{overflow-wrap:anywhere}
+.catalog-campaigns .catalog-table td,.catalog-campaigns .catalog-discount-metrics dd{overflow-wrap:anywhere}
+.catalog-campaigns progress{display:block;width:min(100%,90px);height:5px;margin-top:4px;border:0;border-radius:6px;overflow:hidden;background:var(--management-line);accent-color:#5284ed}
+.catalog-campaigns progress::-webkit-progress-bar{background:var(--management-line)}
+.catalog-campaigns progress::-webkit-progress-value{background:#5284ed}
+.catalog-campaigns progress::-moz-progress-bar{background:#5284ed}
+.campaign-weekdays{grid-template-columns:repeat(auto-fit,minmax(65px,1fr));margin-top:9px}
+.catalog-campaigns summary:focus-visible,.catalog-discount-editor summary:focus-visible{outline:2px solid #5284ed;outline-offset:2px}
+@media(max-width:580px){
+  .catalog-campaigns .catalog-discount-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .catalog-campaigns .catalog-discount-metrics div:last-child{grid-column:1/-1;display:flex;gap:8px;justify-content:space-between;align-items:center}
+}
 [data-theme=dark] .catalog-discount-editor button.secondary:not([data-action]){background:var(--management-field);color:var(--management-text);border:1px solid var(--management-line)}
 @media(max-width:680px){
   .catalog-discount-metrics{padding-inline:12px}

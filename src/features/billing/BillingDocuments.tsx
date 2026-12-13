@@ -96,7 +96,7 @@ export function InvoiceDocument({invoice}:{invoice:Invoice}){
       <div><dt>Subtotal</dt><dd>{cash(invoice.subtotal)}</dd></div>
       <div><dt>Descuentos</dt><dd>{cash(invoice.discount_total)}</dd></div>
       {invoice.configured_discounts?.filter(discount=>discount.state==='applied'&&discount.amount>0).map(discount=>
-        <div key={discount.id}><dt>{discount.code} · {discount.name}</dt><dd>{cash(discount.amount)}</dd></div>)}
+        <div key={discount.id}><dt>{discount.promotion?.coupon_code??discount.promotion?.code??discount.code} · {discount.promotion?.name??discount.name}</dt><dd>{cash(discount.amount)}</dd></div>)}
       <div><dt>Impuestos</dt><dd>{cash(invoice.tax_total)}</dd></div>
       <div className="bill-doc-grand"><dt>Total</dt><dd>{cash(invoice.total)}</dd></div>
     </dl>
