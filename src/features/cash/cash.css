@@ -1,0 +1,58 @@
+.cash-page{min-width:0}
+.cash-page .management-page{width:100%}
+.cash-heading,.cash-heading>div,.cash-heading button,.cash-tabs button,.cash-inline,.cash-card footer button{display:flex;align-items:center;gap:8px}
+.cash-heading{justify-content:space-between;flex-wrap:wrap}
+.cash-heading h2,.cash-heading p,.cash-card h4,.cash-card p{margin:0;overflow-wrap:anywhere}
+.cash-heading p,.cash-card p{margin-top:4px}
+.cash-tabs{display:flex;gap:7px;flex-wrap:wrap;padding:8px}
+.cash-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px;margin:0}
+.cash-metric{display:flex;gap:9px;align-items:center;padding:12px;min-width:0}
+.cash-metric .management-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:#e8f0ff;color:#2458ca}
+.cash-metric dt,.cash-meta,.cash-metric small,.cash-filters label{font-size:.82rem}
+.cash-metric dd{margin:0;font-size:1.12rem;font-weight:700;overflow-wrap:anywhere}
+.cash-metric small{display:block;font-weight:400}
+.cash-results{min-width:0;padding:0}
+.cash-results>header{display:flex;align-items:center;gap:9px;padding:14px 17px}
+.cash-results h3{margin:0;font-size:1rem}
+.cash-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:end;gap:11px;padding:0 17px 16px}
+.cash-filters label,.cash-form-grid label{display:grid;gap:5px;min-width:0}
+.cash-filters :is(input,select){width:100%;min-width:0;background:var(--management-field);border-color:var(--management-line);color:var(--management-text)}
+.cash-search>span{display:block;position:relative}
+.cash-search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--management-muted);pointer-events:none}
+.cash-search input{padding-inline-start:33px}
+.cash-card-grid,.cash-shift-list{display:grid;gap:11px;padding:0 17px 16px}
+.cash-card-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.cash-card{min-width:0;background:var(--management-field);border:1px solid var(--management-line);border-radius:13px;padding:13px;display:grid;align-content:start;gap:8px}
+.cash-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cash-card header>div{min-width:0}
+.cash-code{font-weight:700;color:#2458ca}
+.cash-state{font-size:.75rem;font-weight:650;border-radius:16px;padding:4px 8px;background:#e7edf5;color:#32445f;max-width:100%;overflow-wrap:anywhere}
+.cash-state[data-state=open]{background:#dfebff;color:#164891}
+.cash-state[data-state=available]{background:#d7f5e9;color:#155b42}
+.cash-card footer,.cash-pages,.cash-form-footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cash-card footer button{font-size:.82rem}
+.cash-meta summary{cursor:pointer;width:fit-content}
+.cash-meta p{white-space:pre-wrap}
+.cash-pages,.cash-form-footer{justify-content:flex-end;padding:12px 17px}
+.cash-message,.cash-editor-status{padding:14px 17px;margin:0}
+.cash-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.cash-form-grid small{color:var(--management-muted)}
+.cash-form-wide{grid-column:1/-1}
+.cash-form-grid textarea{min-height:70px;resize:vertical}
+.cash-form-footer{padding-inline:0}
+.cash-checks{display:grid;gap:8px}
+.cash-checks label{display:flex;gap:8px;align-items:center;padding:8px;background:var(--management-field);border:1px solid var(--management-line);border-radius:10px}
+.cash-checks input[type=checkbox]{flex:none;width:16px;min-height:16px}
+.cash-page .muted,.cash-editor .muted{color:var(--management-muted)}
+.cash-page :is(button,input,select,summary):focus-visible,.cash-editor :is(button,input,select,textarea):focus-visible{outline:2px solid #5784eb;outline-offset:2px}
+[data-theme=dark] .cash-metric .management-icon{background:#203c66;color:#d7e8ff}
+[data-theme=dark] .cash-code{color:#aecaff}
+[data-theme=dark] .cash-state{background:#334155;color:#e2e8f0}
+[data-theme=dark] .cash-state[data-state=open]{background:#203c66;color:#d7e8ff}
+[data-theme=dark] .cash-state[data-state=available]{background:#164636;color:#bdffe0}
+@media(max-width:570px){
+  .cash-form-grid{grid-template-columns:minmax(0,1fr)}
+  .cash-card header{flex-wrap:wrap}
+  .cash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cash-metrics>div:last-child{grid-column:1/-1}
+}

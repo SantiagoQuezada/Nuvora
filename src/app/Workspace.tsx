@@ -7,6 +7,7 @@ import {roles} from '../lib/models'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Customers } from '../features/customers/Customers'
 import {CatalogPage} from '../features/catalog/CatalogPage'
+import {CashPage} from '../features/cash/CashPage'
 import { Orders } from '../features/orders/Orders'
 import {signOut} from '../features/auth/signOut'
 import { Deliveries } from '../features/delivery/Deliveries'
@@ -138,14 +139,15 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   </main>
   return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
-      {accountModule?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:tab!=='Catálogo'&&<BranchControls shop={laundry.id} role={role} scope={scope}/>}
+      {accountModule?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:tab!=='Catálogo'&&tab!=='Caja'&&<BranchControls shop={laundry.id} role={role} scope={scope}/>}
+      {tab==='Caja'&&(role==='owner'||role==='manager'||role==='cashier')&&<CashPage key={laundry.id} laundry={laundry} role={role} branches={scope.available} selectedBranch={branchId}/>}
       {tab==='Catálogo'&&role==='owner'&&<CatalogPage laundry={laundry} onChange={refresh}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
       {tab==='Clientes'&&<Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
       {tab==='Historial' && <Customers key={branchId??'todas'} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}
         openReceivable={branchId&&overview?.enabled&&(manager||role==='cashier')?id=>{setSalesHistory(undefined);setSalesOrder({id,advance:false,branch:branchId});setTab('Ventas')}:undefined}/>}
       {manager && scope.branches && tab==='Usuarios' && <Team key={branchId??'todas'} branchId={branchId} branches={scope.branches} canCreate={scope.canWrite} manager={role==='manager'} laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
-      <div hidden={accountModule||tab==='Usuarios'||tab==='Clientes'||tab==='Historial'||tab==='Catálogo'}>
+      <div hidden={accountModule||tab==='Usuarios'||tab==='Clientes'||tab==='Historial'||tab==='Catálogo'||tab==='Caja'}>
       {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
       {!data && !error && <p role="status">Cargando datos…</p>}
       {data && <>
