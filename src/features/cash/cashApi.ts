@@ -44,15 +44,17 @@ export async function cashAction(shop:string,command:'save'|'toggle'|'assign'|'o
   return data as string
 }
 
-export type PendingOpening={id:string;request:string}
-export type OpeningReceipt={id:string;number:number;status:'open'|'finished'}
+export type PendingOpening={id:string;request:string;fingerprint?:string}
+export type OpeningReceipt={status:'open'|'finished';number?:number}
+export type OpeningResult=OpeningReceipt|{status:'unknown';retryable:boolean}
 const pendingKey=(shop:string,actor:string)=>'nuvora.cash.opening.1:'+shop+':'+actor
 const isId=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)
 
 export function readPendingOpening(shop:string,actor:string):PendingOpening|undefined{
   try{
     const value=JSON.parse(sessionStorage.getItem(pendingKey(shop,actor))??'null')
-    if(isId(value?.id)&&isId(value?.request))return {id:value.id,request:value.request}
+    if(isId(value?.id)&&isId(value?.request))return {id:value.id,request:value.request,
+      fingerprint:typeof value.fingerprint==='string'&&/^[0-9a-f]{64}$/.test(value.fingerprint)?value.fingerprint:undefined}
   }catch{/* A browser can disable session storage. The open form still retains its request in memory. */}
 }
 export function storePendingOpening(shop:string,actor:string,pending?:PendingOpening){
@@ -63,12 +65,22 @@ export function storePendingOpening(shop:string,actor:string,pending?:PendingOpe
 }
 
 export async function readOpening(shop:string,pending:PendingOpening){
-  const {data,error}=await client().rpc('cash_read',{shop,branch:null,section:'opening',filters:pending})
+  const {data,error}=await client().rpc('cash_read',{shop,branch:null,section:'opening',filters:{id:pending.id,request:pending.request,version:2}})
   if(error)throw cashError(error,'No se pudo verificar la apertura. Revisa la conexión y vuelve a consultar.')
-  return data as OpeningReceipt|null
+  return (data??{status:'unknown',retryable:false}) as OpeningResult
 }
 export async function readOpeningRegister(shop:string,id:string){
   const {data,error}=await client().rpc('cash_read',{shop,branch:null,section:'registers',filters:{id}})
   if(error)throw cashError(error,'No se pudo consultar la caja de la apertura.')
   return (data as CashData).registers[0]
+}
+
+export async function openingFingerprint(
+  pending:Pick<PendingOpening,'id'|'request'>,actor:string,payload:{fund:string;notes:string;responsible:string|null},
+){
+  const [whole,fraction='']=payload.fund.split('.')
+  const fund=String(BigInt(whole))+'.'+fraction.padEnd(2,'0')
+  const normalized=[pending.request.toLowerCase(),pending.id.toLowerCase(),(payload.responsible||actor).toLowerCase(),fund,payload.notes.trim()]
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(normalized)))
+  return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
 }

@@ -3,19 +3,20 @@ import {Banknote,ClipboardCheck,UsersRound,X} from 'lucide-react'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import type {Role} from '../../lib/models'
 import {money} from '../../lib/supabase'
-import {CashRejectedError,cashAction,readCashStaff,readOpening,registerCode,shiftCode,type CashBranch,type CashStaff,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
+import {CashRejectedError,cashAction,readCashStaff,readOpening,openingFingerprint,registerCode,shiftCode,type CashBranch,type CashStaff,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
 
-export type CashEdit={kind:'save';register?:Register}|{kind:'assign';register:Register}|{kind:'open';register:Register;request?:string}|{kind:'finish';shift:Shift}
+export type CashEdit={kind:'save';register?:Register}|{kind:'assign';register:Register}|{kind:'open';register:Register;pending?:PendingOpening}|{kind:'finish';shift:Shift}
 const titles={save:'Registrar caja',assign:'Responsables autorizados',open:'Abrir turno',finish:'Finalizar turno provisionalmente'}
 const read=(values:FormData,key:string)=>String(values.get(key)??'').trim()
 const normalizeFund=(value:string)=>value.replace(',','.')
 
-export function CashEditor({shop,currency,role,branches,selectedBranch,edit,close,saved,onPending}:{shop:string;currency:string;role:Role;
+export function CashEditor({shop,actor,currency,role,branches,selectedBranch,edit,close,saved,onPending}:{shop:string;actor:string;currency:string;role:Role;
   branches:CashBranch[];selectedBranch?:string;edit:CashEdit;close:()=>void;saved:(receipt?:OpeningReceipt)=>void;onPending:(pending?:PendingOpening)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
-  const [request]=useState(()=>edit.kind==='open'&&edit.request?edit.request:crypto.randomUUID())
+  const request=useRef(edit.kind==='open'?edit.pending?.request:undefined)
+  const fingerprint=useRef(edit.kind==='open'?edit.pending?.fingerprint:undefined)
   const critical=useRef(false)
-  const inDoubt=useRef(edit.kind==='open'&&!!edit.request)
+  const inDoubt=useRef(edit.kind==='open'&&!!edit.pending)
   const [submitting,setSubmitting]=useState(false)
   const [staff,setStaff]=useState<CashStaff[]>()
   const [loadError,setLoadError]=useState('')
@@ -56,27 +57,36 @@ export function CashEditor({shop,currency,role,branches,selectedBranch,edit,clos
     })
     else if(edit.kind==='assign')await cashAction(shop,'assign',edit.register.id,{users:values.getAll('users'),revision:edit.register.revision})
     else if(edit.kind==='open'){
-      const pending={id:edit.register.id,request}
+      request.current??=crypto.randomUUID()
+      const pending={id:edit.register.id,request:request.current}
+      const payload={request:pending.request,fund:normalizeFund(read(values,'fund')),notes:read(values,'notes'),responsible:read(values,'responsible')||null}
       critical.current=true
       setSubmitting(true)
-      onPending(pending)
       try{
+        const original=await openingFingerprint(pending,actor,payload)
+        if(fingerprint.current&&fingerprint.current!==original)
+          throw Error('Los datos difieren de la apertura original. Revisa el responsable, el fondo y las observaciones.')
+        if(edit.pending&&!fingerprint.current)throw Error('Esta apertura anterior solo se puede verificar.')
+        fingerprint.current=original
+        onPending({...pending,fingerprint:original})
         try{
-          await cashAction(shop,'open',pending.id,{
-            request,fund:normalizeFund(read(values,'fund')),notes:read(values,'notes'),responsible:read(values,'responsible')||null,
-          })
+          await cashAction(shop,'open',pending.id,payload)
         }catch(error){
           if(error instanceof CashRejectedError){
             if(inDoubt.current){
               const confirmed=await readOpening(shop,pending).catch(()=>null)
-              if(confirmed){onPending(undefined);saved(confirmed);return}
-            }else onPending(undefined)
+              if(confirmed&&confirmed.status!=='unknown'){onPending(undefined);saved(confirmed);return}
+            }else{
+              request.current=undefined
+              fingerprint.current=undefined
+              onPending(undefined)
+            }
             throw Error((inDoubt.current?'Reintento rechazado. La operación original sigue pendiente de verificar. ':'Apertura rechazada. ')+error.message)
           }
         }
         inDoubt.current=true
         const receipt=await readOpening(shop,pending).catch(()=>null)
-        if(!receipt)throw Error('El resultado de la apertura sigue sin confirmar. Puedes verificarlo en Caja o reintentar con los mismos datos.')
+        if(!receipt||receipt.status==='unknown')throw Error('El resultado de la apertura sigue sin confirmar. Puedes verificarlo en Caja o reintentar con los mismos datos.')
         onPending(undefined)
         saved(receipt)
       }finally{
@@ -126,7 +136,7 @@ export function CashEditor({shop,currency,role,branches,selectedBranch,edit,clos
             <p className="muted">La sucursal aún no tiene cajeros activos disponibles.</p>}
         </div>}
         {edit.kind==='open'&&<div className="cash-form-grid">
-          {edit.request&&<p className="muted cash-form-wide">Vuelve a ingresar los datos de la apertura original. El reintento conserva su identificador.</p>}
+          {edit.pending&&<p className="muted cash-form-wide">Vuelve a ingresar los datos de la apertura original. El reintento conserva su identificador.</p>}
           {role==='owner'&&<label>Responsable<ManagementSelect name="responsible"><option value="">Mi usuario</option>
             {staff?.filter(person=>person.assigned&&person.enabled).map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
           </ManagementSelect></label>}
