@@ -7,12 +7,13 @@ import {FieldError,ManagementForm,ManagementSelect} from '../../components/Manag
 import {matchesCustomer} from '../customers/CustomerPicker'
 import {campaignAction,isCampaign,type Campaign,type CampaignEntity,type CampaignRow} from './campaignApi'
 import {commercialDate} from './commercialApi'
-import type {Discount} from './discountApi'
+import {discountUsageLabels,type Discount} from './discountApi'
+import type {Unit} from './catalogApi'
 
 const days=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
 const decimal=(value:string)=>value.replace(',','.')
-export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers,close,saved}:{
-  laundry:Laundry;entity:CampaignEntity;row?:CampaignRow;discounts:Discount[];campaigns:Campaign[];customers:Customer[];close:()=>void;saved:()=>void
+export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers,units,close,saved}:{
+  laundry:Laundry;entity:CampaignEntity;row?:CampaignRow;discounts:Discount[];campaigns:Campaign[];customers:Customer[];units:Unit[];close:()=>void;saved:()=>void
 }){
   const dialog=useRef<HTMLDialogElement>(null)
   const promotion=row&&isCampaign(row)?row:undefined
@@ -21,10 +22,12 @@ export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers
   const [campaign,setCampaign]=useState(coupon?.promotion_id??'')
   const [customerSearch,setCustomerSearch]=useState('')
   const [customer,setCustomer]=useState(coupon?.customer_id??'')
+  const [targetUnit,setTargetUnit]=useState(promotion?.target_unit_id??'')
   const isPromo=entity==='promotion'
   const title=isPromo?(row?'Editar promoción':'Nueva promoción'):(row?'Editar cupón':'Nuevo cupón')
   const selectedDiscount=discounts.find(d=>d.id===discount)
   const selectedCampaign=campaigns.find(p=>p.id===campaign)
+  const selectedUnit=units.find(unit=>unit.id===targetUnit)
   const today=commercialDate.format(new Date())
   const example=selectedDiscount?Math.min(1000,selectedDiscount.maximum_amount??1000,selectedDiscount.kind==='fixed'?selectedDiscount.value:1000*selectedDiscount.value/100):0
   const dismiss=()=>{if(!dialog.current?.querySelector('fieldset:disabled'))close()}
@@ -46,6 +49,11 @@ export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers
         if(value&&(!rule.test(value)||Number(value)>max))errors[key]='Ingresa un mínimo válido.'
       }
       if(!validInteger(read('priority')||'0',0,10000))errors.priority='Usa un entero entre 0 y 10 000.'
+      const quantity=decimal(read('minimum_quantity'))
+      const decimalPlaces=quantity.split('.')[1]?.replace(/0+$/,'').length??0
+      if(targetUnit&&(!selectedUnit||!(Number(quantity)>0)))errors.minimum_quantity='Indica una cantidad positiva para la unidad seleccionada.'
+      else if(selectedUnit&&decimalPlaces>selectedUnit.decimal_places)
+        errors.minimum_quantity='La cantidad admite hasta '+selectedUnit.decimal_places+' decimales en esta unidad.'
     }else{
       if(!selectedCampaign)errors.promotion_id='Selecciona una promoción mediante cupón.'
       if(read('code')&&!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(read('code').toUpperCase()))errors.code='Usa de 3 a 32 letras, números, guiones o guiones bajos.'
@@ -71,7 +79,7 @@ export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers
         const optional=(name:string)=>read(name)||null
         const values=isPromo?{name:read('name'),description:optional('description'),discount_id:discount,mode:promotion?.mode??read('mode'),status:read('status'),
           weekdays:form.getAll('weekday').map(Number),starts_at:optional('starts_at'),ends_at:optional('ends_at'),
-          minimum_amount:decimal(read('minimum_amount'))||'0',minimum_quantity:decimal(read('minimum_quantity'))||'0',first_purchase:form.has('first_purchase'),
+          minimum_amount:decimal(read('minimum_amount'))||'0',minimum_quantity:decimal(read('minimum_quantity'))||'0',target_unit_id:targetUnit||null,first_purchase:form.has('first_purchase'),
           total_limit:optional('total_limit'),customer_limit:optional('customer_limit'),priority:read('priority')||'0'}:
           {promotion_id:campaign,code:coupon?.code??optional('code'),customer_id:customer||null,usage_limit:optional('usage_limit'),active:read('active')==='true'}
         await campaignAction(laundry.id,entity,'save',row?.id??null,{...values,starts_on:optional('starts_on'),ends_on:optional('ends_on'),revision:row?.revision})
@@ -89,19 +97,23 @@ export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers
                 <option value="automatic">Automática</option><option value="coupon">Mediante cupón</option></ManagementSelect></label>
               <label className="management-wide">Descripción<textarea name="description" maxLength={500} defaultValue={promotion?.description??''}/></label>
               <label>Descuento asociado<ManagementSelect {...props('discount_id')} value={discount} disabled={!!promotion} onChange={e=>setDiscount(e.target.value)}>
-                <option value="">Seleccionar</option>{discounts.map(d=><option value={d.id} key={d.id}>{d.code} · {d.name}{d.active?'':' · Inactivo'}</option>)}</ManagementSelect>{feedback('discount_id')}</label>
+                <option value="">Seleccionar</option>{discounts.map(d=><option value={d.id} key={d.id}>{d.code} · {d.name} · {discountUsageLabels[d.usage_mode]}{d.active?'':' · Inactivo'}</option>)}</ManagementSelect>{feedback('discount_id')}</label>
               <label>Estado<ManagementSelect name="status" defaultValue={promotion?.status??'inactive'}><option value="inactive">Inactiva</option><option value="active">Activa</option></ManagementSelect></label>
               </>:<><label>Código<input {...props('code')} maxLength={32} defaultValue={coupon?.code} readOnly={!!coupon} placeholder="Generar automáticamente si queda vacío" autoFocus/>{feedback('code')}</label>
               <label>Campaña<ManagementSelect {...props('promotion_id')} value={campaign} disabled={!!coupon} onChange={e=>setCampaign(e.target.value)}>
                 <option value="">Seleccionar</option>{campaigns.filter(p=>p.mode==='coupon'&&(p.status!=='finished'||p.id===campaign)).map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</ManagementSelect>{feedback('promotion_id')}</label>
               <label>Estado<ManagementSelect name="active" defaultValue={String(coupon?.active??true)}><option value="true">Activo</option><option value="false">Inactivo</option></ManagementSelect></label></>}</div>
             {isPromo&&selectedDiscount&&<div className="catalog-discount-preview"><Calculator size={18}/><div><strong>Ejemplo con {money(1000,laundry.currency)} elegibles</strong>
-              <p>Beneficio de {money(example,laundry.currency)} antes de impuestos. Vincular el descuento lo reserva para campañas.</p></div></div>}
+              <p>{selectedDiscount.usage_mode==='manual'?'Este descuento está configurado para uso manual. Habilita su uso en promociones desde Descuentos.':
+                'Beneficio de '+money(example,laundry.currency)+' antes de impuestos.'}</p></div></div>}
           </section>
           <section className="catalog-discount-group management-wide"><h3>Condiciones</h3>
             {isPromo?<><div className="catalog-discount-grid">
               <label>Importe mínimo<input {...props('minimum_amount')} inputMode="decimal" maxLength={15} defaultValue={promotion?.minimum_amount??0}/>{feedback('minimum_amount')}</label>
-              <label>Cantidad mínima en una unidad<input {...props('minimum_quantity')} inputMode="decimal" maxLength={11} defaultValue={promotion?.minimum_quantity??0}/>{feedback('minimum_quantity')}</label>
+              <label>Cantidad mínima<input {...props('minimum_quantity')} inputMode="decimal" maxLength={11} defaultValue={promotion?.minimum_quantity??0}/>{feedback('minimum_quantity')}</label>
+              <label>Unidad de la cantidad mínima<ManagementSelect name="target_unit_id" value={targetUnit} onChange={e=>setTargetUnit(e.target.value)}>
+                <option value="">Cualquier grupo compatible</option>{units.filter(unit=>unit.active||unit.id===targetUnit).map(unit=>
+                  <option value={unit.id} key={unit.id}>{unit.name} · {unit.abbreviation}</option>)}</ManagementSelect></label>
             </div><div className="catalog-choices"><label><input name="first_purchase" type="checkbox" defaultChecked={promotion?.first_purchase}/> Solo primera compra</label></div></>:
               <div className="catalog-discount-grid">
                 <label>Buscar cliente<input type="search" maxLength={100} value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} placeholder="Nombre, documento o teléfono"/></label>

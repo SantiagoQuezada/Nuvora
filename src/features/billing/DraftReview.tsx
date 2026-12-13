@@ -15,7 +15,7 @@ type Quote=InvoiceTerms&{
   available_discounts?:CatalogDiscountOption[]
   excluded_promotions?:{id:string;name:string}[]
 }
-const catalogStatus={applied:'Aplicado',pending:'Pendiente de autorización',ineligible:'Ya no es elegible',incompatible:'Combinación no permitida'}
+const catalogStatus={applied:'Aplicado',pending:'Pendiente de autorización',ineligible:'Ya no es elegible',incompatible:'Combinación no permitida',no_balance:'Sin saldo elegible'}
 
 export function DraftReview({order,currency,api,canDiscount,canCharge,close,issued,discarded}:{
   order:BillingOrder;currency:string;api:BillingApi;canDiscount:boolean;canCharge:boolean;close:(saved?:boolean)=>void;issued:(id:string,charge:boolean)=>void;discarded:()=>void
@@ -98,7 +98,7 @@ export function DraftReview({order,currency,api,canDiscount,canCharge,close,issu
     }
   }
 
-  const blocked=!!quote?.configured?.some(discount=>discount.state!=='applied')
+  const blocked=!!quote?.configured?.some(discount=>discount.state!=='applied'&&discount.state!=='no_balance')
   const cannotIssue=busy||!quote||!!terms||confirmDiscard||blocked||quote.total<quote.advances||(!canDiscount&&quote.condition==='credit')
   return <dialog ref={dialog} className="order-editor bill-dialog billing-workflow-dialog" aria-labelledby="review-title"
     onCancel={e=>{e.preventDefault();if(!sending.current)close()}}>
@@ -173,7 +173,8 @@ export function DraftReview({order,currency,api,canDiscount,canCharge,close,issu
             {discount.promotion?.conditions&&<span>Hasta {discount.promotion.conditions.ends_on}
               {discount.promotion.conditions.first_purchase?' · Primera compra':''}
               {discount.promotion.conditions.minimum_amount>0?' · Mínimo '+cash(discount.promotion.conditions.minimum_amount):''}
-              {discount.promotion.conditions.minimum_quantity>0?' · Cantidad mínima '+discount.promotion.conditions.minimum_quantity+' por unidad compatible':''}</span>}</div>
+              {discount.promotion.conditions.minimum_quantity>0?' · Cantidad mínima '+discount.promotion.conditions.minimum_quantity+' '+
+                (discount.promotion.conditions.target_unit_label??'por unidad compatible'):''}</span>}</div>
           {discount.state==='applied'&&<b>{cash(discount.amount)}</b>}
           {canDiscount&&<div className="bill-actions">
             {discount.state==='pending'&&<button type="button" className="secondary" data-action="advance"

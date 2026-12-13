@@ -7,10 +7,12 @@ import type {Customer,Laundry} from '../../lib/models'
 import {money} from '../../lib/supabase'
 import {timestamp} from './commercialApi'
 import {discountCommand,loadDiscountOptions,normalizeDiscount,type Discount} from './discountApi'
+import {loadCatalogOptions,type Unit} from './catalogApi'
 import {CampaignEditor} from './CampaignEditor'
 import {availableCoupons,campaignAction,campaignState,isCampaign,type Campaign,type CampaignEntity,type CampaignRow,type Coupon,type Redemption} from './campaignApi'
 
-const states={active:'Vigente',inactive:'Inactivo',finished:'Finalizada',future:'Próximo',expired:'Vencido'}
+const states={active:'Activa',inactive:'Inactiva',finished:'Finalizada',future:'Programada',expired:'Vencida',
+  off_hours:'Fuera de horario',exhausted:'Agotada',discount_inactive:'Descuento desactivado',manual_only:'Descuento de uso manual'}
 const size=15
 const labels={promotion:{title:'Promociones',add:'Nueva promoción',icon:BadgePercent,search:'Nombre o código',nothing:'Aún no hay campañas registradas.'},
   coupon:{title:'Cupones',add:'Nuevo cupón',icon:Ticket,search:'Código o campaña',nothing:'Aún no hay cupones registrados.'}}
@@ -54,7 +56,7 @@ function History({row,entity,laundry,close}:{row:CampaignRow;entity:CampaignEnti
 }
 
 export function CampaignCatalog({entity,laundry}:{entity:CampaignEntity;laundry:Laundry}){
-  const [loaded,setLoaded]=useState<{rows:CampaignRow[];campaigns:Campaign[];discounts:Discount[];customers:Customer[]}>()
+  const [loaded,setLoaded]=useState<{rows:CampaignRow[];campaigns:Campaign[];discounts:Discount[];customers:Customer[];units:Unit[]}>()
   const [search,setSearch]=useState('')
   const [status,setStatus]=useState('')
   const [filter,setFilter]=useState('')
@@ -74,8 +76,9 @@ export function CampaignCatalog({entity,laundry}:{entity:CampaignEntity;laundry:
     const campaigns=campaignAction<Campaign[]>(shop,'promotion','list')
     Promise.all([entity==='promotion'?campaigns:campaignAction<Coupon[]>(shop,'coupon','list'),campaigns,
       entity==='promotion'?discountCommand(shop,'list'):Promise.resolve([]),
-      entity==='coupon'?loadDiscountOptions(shop).then(options=>options.customers):Promise.resolve([])])
-      .then(([rows,p,d,c])=>{if(live)setLoaded({rows,campaigns:p,discounts:d as Discount[],customers:c})})
+      entity==='coupon'?loadDiscountOptions(shop).then(options=>options.customers):Promise.resolve([]),
+      entity==='promotion'?loadCatalogOptions(shop).then(options=>options.units):Promise.resolve([])])
+      .then(([rows,p,d,c,units])=>{if(live)setLoaded({rows,campaigns:p,discounts:d as Discount[],customers:c,units})})
       .catch((error:Error)=>{if(live)setError(error.message)})
     return ()=>{live=false}
   },[shop,entity,version])
@@ -136,12 +139,13 @@ export function CampaignCatalog({entity,laundry}:{entity:CampaignEntity;laundry:
               <td data-label="Nombre"><strong>{promotion?row.name:row.promotion_name}</strong>
                 {promotion&&<small className="muted">{row.mode==='automatic'?'Automática':'Mediante cupón'} · Prioridad {row.priority}</small>}</td>
               <td data-label={promotion?'Beneficio':'Disponibles'}>{promotion?<>{row.discount_kind==='percent'?row.discount_value+' %':money(row.discount_value,laundry.currency)}
-                <small className="muted">{row.discount_name}</small></>:state==='active'?availableCoupons(row)??'Sin límite':0}</td>
+                <small className="muted">{row.discount_name}</small></>:availableCoupons(row)??'Sin límite'}</td>
               <td data-label="Vigencia">{from} a {until}{promotion&&row.starts_at&&row.ends_at&&<small className="muted">{row.starts_at.slice(0,5)} a {row.ends_at.slice(0,5)} · Santo Domingo</small>}</td>
               <td data-label="Usos"><strong>{row.uses}{limit===null?'':' / '+limit}</strong>
                 {limit!==null&&<progress max={limit} value={Math.min(limit,row.uses)} aria-label={'Usos de '+row.code}/>}
                 <small className="muted">{money(row.discounted,laundry.currency)} descontados</small></td>
-              <td data-label="Estado"><span className="catalog-status" data-validity={state} data-active={state==='active'}>{states[state]}</span></td>
+              <td data-label="Estado"><span className="catalog-status" data-validity={state} data-active={state==='active'}>{states[state]}</span>
+                {active&&state!=='active'&&state!=='finished'&&<small className="muted">Activada en administración</small>}</td>
               <td data-label="Acciones"><details className="catalog-actions"><summary aria-label={'Acciones de '+row.code}><Ellipsis size={18}/></summary><div>
                 {state!=='finished'&&<button className="secondary" data-action="edit" disabled={busy} onClick={()=>setEditor({row})}><Pencil size={14}/> Editar</button>}
                 {promotion&&<button className="secondary" disabled={busy} onClick={()=>void change(row,'duplicate')}><Copy size={14}/> Duplicar</button>}

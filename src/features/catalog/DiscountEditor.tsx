@@ -4,7 +4,7 @@ import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import {money} from '../../lib/supabase'
 import {timestamp} from './commercialApi'
-import {discountCommand,emptyScope,matchesScope,scopeKeys,scopeLabels,type Discount,type DiscountOptions,type ScopeKey} from './discountApi'
+import {discountCommand,discountUsageLabels,emptyScope,matchesScope,scopeKeys,scopeLabels,type Discount,type DiscountOptions,type ScopeKey} from './discountApi'
 
 const decimal=/^\d{1,12}(\.\d{1,2})?$/
 const parse=(text:string)=>text.replace(',','.')
@@ -51,7 +51,7 @@ export function DiscountEditor({shop,currency,discount,options,close,saved}:{
         await discountCommand(shop,'save',discount?.id??null,{revision:discount?.revision,name:read('name'),description:read('description'),
           kind,value:parse(value),maximum_amount:parse(maximum)||null,minimum_amount:parse(minimum)||'0',
           starts_on:read('starts_on')||null,ends_on:read('ends_on')||null,needs_approval:form.has('needs_approval'),stackable:form.has('stackable'),
-          active:read('active')==='true',scope})
+          active:read('active')==='true',usage_mode:read('usage_mode'),scope})
         saved()
       }}>{errors=>{
         const props=(name:string)=>({name,'aria-invalid':!!errors[name],'aria-describedby':errors[name]?'discount-error-'+name:undefined})
@@ -66,6 +66,9 @@ export function DiscountEditor({shop,currency,discount,options,close,saved}:{
             <div className="catalog-discount-grid">
               <label>Nombre<input {...props('name')} defaultValue={discount?.name} maxLength={100} autoFocus/>{feedback('name')}</label>
               <label>Estado<ManagementSelect name="active" defaultValue={String(discount?.active??true)}><option value="true">Activo</option><option value="false">Inactivo</option></ManagementSelect></label>
+              <label className="management-wide">Modalidad de utilización<ManagementSelect name="usage_mode" defaultValue={discount?.usage_mode??'manual'}>
+                {Object.entries(discountUsageLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+              </ManagementSelect></label>
               <label className="management-wide">Descripción<textarea name="description" maxLength={500} defaultValue={discount?.description??''}/></label>
             </div>
           </section>

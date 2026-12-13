@@ -7,7 +7,7 @@ declare
   approval jsonb; doc jsonb; issued jsonb; payload jsonb; saved jsonb; observed jsonb; inv public.invoices;
   today date:=(clock_timestamp() at time zone 'America/Santo_Domingo')::date;
   scope jsonb:='{"services":[],"categories":[],"branches":[],"customers":[],"lists":[]}';
-  base_rule jsonb:='{"name":"Regla de prueba","kind":"fixed","value":"15","active":true,"stackable":false,"needs_approval":false}';
+  base_rule jsonb:='{"name":"Regla de prueba","kind":"fixed","value":"15","active":true,"stackable":false,"needs_approval":false,"usage_mode":"campaign"}';
   base_campaign jsonb;
 begin
   insert into auth.users(id,email) values(owner_key,'promo-owner@example.invalid'),(cashier,'promo-cashier@example.invalid'),(stranger,'promo-other@example.invalid');
@@ -27,7 +27,7 @@ begin
   auto_d:=(public.manage_catalog_discount(shop,'save',null,base_rule||'{"name":"Beneficio mayor","needs_approval":true}')#>>'{}')::uuid;
   low_d:=(public.manage_catalog_discount(shop,'save',null,base_rule||'{"name":"Beneficio menor","value":"5"}')#>>'{}')::uuid;
   coupon_d:=(public.manage_catalog_discount(shop,'save',null,base_rule||'{"name":"Beneficio de cupón","value":"20"}')#>>'{}')::uuid;
-  manual_d:=(public.manage_catalog_discount(shop,'save',null,base_rule||'{"name":"Descuento reutilizable","value":"3"}')#>>'{}')::uuid;
+  manual_d:=(public.manage_catalog_discount(shop,'save',null,base_rule||'{"name":"Descuento reutilizable","value":"3","usage_mode":"manual"}')#>>'{}')::uuid;
   base_campaign:=jsonb_build_object('name','Automática preferida','mode','automatic','starts_on',today-1,'ends_on',today+1,
     'weekdays',array[1,2,3,4,5,6,7],'status','active','priority',20,'discount_id',auto_d);
   winning:=(public.manage_catalog_campaign(shop,'promotion','save',null,base_campaign)#>>'{}')::uuid;
