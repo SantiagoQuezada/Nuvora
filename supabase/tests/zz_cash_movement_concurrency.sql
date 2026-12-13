@@ -21,7 +21,6 @@ begin
   insert into public.memberships(laundry_id,user_id,role,staff_name) values(shop,cashier_id,'cashier','Cajero de concurrencia');
   insert into public.membership_branches values(shop,cashier_id,branch) on conflict do nothing;
   insert into nuvora_private.billing_enabled values(shop);
-  insert into nuvora_private.cash_ledger_enabled(laundry_id) values(shop);
   insert into public.customers(laundry_id,name) values(shop,'Cliente de concurrencia monetaria') returning id into customer;
   insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado para concurrencia','pieza',100) returning id into service;
   for pos in 1..6 loop
@@ -44,11 +43,12 @@ declare f jsonb:=current_setting('nuvora.cash_money_fixture')::jsonb;
   shop uuid:=(f->>'shop')::uuid; branch uuid:=(f->>'branch')::uuid; owner_id uuid:=(f->>'owner')::uuid; cashier_id uuid:=(f->>'cashier')::uuid;
   turn uuid:=(f->>'turn')::uuid; own_turn uuid:=(f->>'own_turn')::uuid; final_turn uuid;
   p1 int;p2 int;scenario int; a_actor uuid; b_actor uuid; a text; b text; state text; message text; wait_seen boolean;
-  chosen uuid; chosen_item uuid; initial_key uuid; payload jsonb; result jsonb; competitor jsonb;
+  chosen uuid; chosen_item uuid; alternate record; initial_key uuid; attempt_key uuid; payload jsonb; result jsonb; competitor jsonb;
   collect_template text:='select public.internal_billing(%L,%L,''collect'',%L)';
   corr_template text:='select public.internal_billing(%L,%L,''refund_item'',%L)';
   manual_template text:='select to_jsonb(public.cash_manual_movement(%L,%L,%L,%L))';
   finish_template text:='select to_jsonb(public.cash_command(%L,''finish'',%L,%L))';
+  close_template text:='select public.resolve_cash_request(%L,''movement'',%L,true)';
   conn text:=format('host=127.0.0.1 port=%s dbname=%s user=postgres',current_setting('port'),current_database());
 begin
   perform extensions.dblink_connect('money_a',conn);
@@ -58,7 +58,7 @@ begin
   perform extensions.dblink_exec('money_a','set role authenticated');
   perform extensions.dblink_exec('money_b','set role authenticated');
   perform extensions.dblink_exec('money_b','set statement_timeout=''12s''');
-  for scenario in 1..7 loop
+  for scenario in 1..10 loop
     a_actor:=cashier_id;b_actor:=cashier_id;state:=null;message:=null;
     payload:=jsonb_build_object('order',f->'orders'->(scenario-1),'balance',100,'expected_revision',0,'mode','partial',
       'key',gen_random_uuid(),'methods','[{"method":"cash","amount":10}]'::jsonb,'cash_shift',turn);
@@ -101,6 +101,28 @@ begin
         a:=format(collect_template,shop,branch,payload||jsonb_build_object('cash_shift',final_turn,'order',f->'orders'->5));
         b:=format(finish_template,shop,final_turn,'{"reason":"Compitiendo con cobro"}');
         state:='P0001';message:='El turno contiene movimientos y requiere un cierre financiero';
+      when 8 then
+        a_actor:=owner_id;b_actor:=owner_id;
+        select p.id,i.id into strict chosen,chosen_item from public.payments p join public.payment_items i on i.payment_id=p.id
+          where p.laundry_id=shop and p.idempotency_key<>initial_key order by p.payment_number limit 1;
+        select p.id payment,i.id item into strict alternate from public.payments p join public.payment_items i on i.payment_id=p.id
+          where p.laundry_id=shop and p.idempotency_key<>initial_key and p.id<>chosen order by p.payment_number limit 1;
+        payload:=jsonb_build_object('payment',chosen,'line',chosen_item,'amount',7,'reason','Dos devoluciones en un turno',
+          'reference','REF-EFECTIVO','refund_method','cash','cash_shift',final_turn,'key',gen_random_uuid());
+        a:=format(corr_template,shop,branch,payload);
+        b:=format(corr_template,shop,branch,payload||jsonb_build_object('payment',alternate.payment,'line',alternate.item,'key',gen_random_uuid()));
+        state:='NV005';message:='La devolución supera el efectivo disponible del turno';
+      when 9 then
+        a_actor:=owner_id;b_actor:=owner_id;attempt_key:=gen_random_uuid();
+        payload:=jsonb_build_object('kind','manual_in','amount','2','reason','Envío anterior al cierre','key',attempt_key);
+        a:=format(manual_template,shop,branch,final_turn,payload);
+        b:=format(close_template,shop,attempt_key);
+      when 10 then
+        a_actor:=owner_id;b_actor:=owner_id;attempt_key:=gen_random_uuid();
+        payload:=jsonb_build_object('kind','manual_in','amount','2','reason','Envío posterior al cierre','key',attempt_key);
+        a:=format(close_template,shop,attempt_key);
+        b:=format(manual_template,shop,branch,final_turn,payload);
+        state:='NV003';message:='Esta solicitud de movimiento se cerró sin registrar dinero';
     end case;
     perform extensions.dblink_exec('money_a',format('set request.jwt.claim.sub=%L',a_actor));
     perform extensions.dblink_exec('money_b',format('set request.jwt.claim.sub=%L',b_actor));
@@ -126,11 +148,13 @@ begin
         shop,branch,jsonb_build_object('key',initial_key))) r(v jsonb);
       if result->>'state' is distinct from 'processed' then raise exception 'No se recuperó el cobro confirmado'; end if;
     end if;
+    if scenario=9 and competitor#>>'{result,status}' is distinct from 'confirmed' then
+      raise exception 'El cierre ocultó un movimiento confirmado'; end if;
   end loop;
   if (select count(*) from public.payments where laundry_id=shop)<>4
-    or (select count(*) from public.refunds where laundry_id=shop)<>1
-    or (select count(*) from public.cash_movements where laundry_id=shop)<>6
-    or (select count(*) from public.audit_log where laundry_id=shop and action='cash_movement_recorded')<>6 then
+    or (select count(*) from public.refunds where laundry_id=shop)<>2
+    or (select count(*) from public.cash_movements where laundry_id=shop)<>8
+    or (select count(*) from public.audit_log where laundry_id=shop and action='cash_movement_recorded')<>8 then
     raise exception 'Los cobros, devoluciones, movimientos o eventos no conciliaron'; end if;
   if (select sum(m.direction*m.amount) from public.cash_movements m where m.shift_id=turn and m.physical_cash)<>-20 then
     raise exception 'Saldo efectivo inconsistente tras las carreras'; end if;

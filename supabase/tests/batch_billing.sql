@@ -18,6 +18,8 @@ begin
   shop:=public.create_laundry('Prueba de lotes','DOP');
   select id into strict branch from public.branches where laundry_id=shop and is_main;
   insert into nuvora_private.billing_enabled values(shop);
+  perform public.cash_command(shop,'open',public.cash_command(shop,'save',null,
+    jsonb_build_object('name','Caja de pruebas','branch',branch)),jsonb_build_object('request',gen_random_uuid(),'fund',10000));
   insert into public.store_settings(laundry_id,legal_name,tax_id) values(shop,'Razón social inicial','PRUEBA');
   insert into public.customers(laundry_id,name) values(shop,'María García de prueba') returning id into customer;
   insert into public.customers(laundry_id,name) values(shop,'Otro cliente') returning id into another_customer;
@@ -302,6 +304,15 @@ begin
     'key',gen_random_uuid(),'customer',history_customer,'currency','DOP','methods','[{"method":"cash","amount":200}]'::jsonb,
     'targets',jsonb_build_array(jsonb_build_object('invoice',first_history_invoice,'amount',100,'balance',800),
       jsonb_build_object('invoice',second_history_invoice,'amount',100,'balance',800))));
+  declare cashier uuid:=gen_random_uuid(); register_key uuid;
+  begin
+    insert into auth.users(id) values(cashier);
+    insert into public.memberships(laundry_id,user_id,role) values(shop,cashier,'cashier');
+    insert into public.membership_branches values(shop,cashier,scope_branch) on conflict do nothing;
+    register_key:=public.cash_command(shop,'save',null,jsonb_build_object('name','Caja de segunda sucursal','branch',scope_branch));
+    perform public.cash_command(shop,'assign',register_key,jsonb_build_object('revision',0,'users',array[cashier]));
+    perform public.cash_command(shop,'open',register_key,jsonb_build_object('request',gen_random_uuid(),'fund',0,'responsible',cashier));
+  end;
   perform public.internal_billing(shop,scope_branch,'collect',jsonb_build_object(
     'order',other_history_order,'invoice',other_history_invoice,'mode','partial','expected_revision',0,'balance',800,'key',gen_random_uuid(),
     'methods','[{"method":"cash","amount":50}]'::jsonb));

@@ -8,6 +8,8 @@ import {PaymentModal} from './PaymentModal'
 import {DraftReview} from './DraftReview'
 import {AllocationDialog,type AllocationContext,type AvailableFund,type BatchSelection} from './AllocationDialog'
 import {useCollectionRecovery} from './useCollectionRecovery'
+import {useCorrectionRecovery,type PendingCorrection} from './useCorrectionRecovery'
+import {resolveCashRequest} from '../cash/cashRequest'
 import {InvoiceFilters,InvoiceMetrics,SalesFilters,SalesMetrics,emptySalesFilter,salesHistoryToday,type SalesFilter} from './SalesCollections'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
@@ -26,6 +28,7 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
   const [allocation,setAllocation]=useState<AllocationContext>()
   const [batch,setBatch]=useState<BatchSelection>()
   const recovery=useCollectionRecovery(laundry.id,branch,!!apiOverride)
+  const corrections=useCorrectionRecovery(laundry.id,!!apiOverride)
   const {ask,confirmation}=useConfirmation()
   const success=useActionSuccess()
   const [tab,setTab]=useState<keyof List>(sales?(initialHistory?'history':initialOrder?.advance?'advances':'pending'):initialInvoice?.draft?'drafts':initialInvoice?.invoice?'issued':'unbilled'),[search,setSearch]=useState(initialHistory??initialOrder?.id??initialInvoice?.order??''),[page,setPage]=useState(0),[version,setVersion]=useState(0)
@@ -52,6 +55,8 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
     return ()=>{current=false}
   },[api,initialInvoice,sales])
   const [canCorrect,setCanCorrect]=useState(false),[correction,setCorrection]=useState<CorrectionTarget>(),[notice,setNotice]=useState('')
+  const [correctionRetry,setCorrectionRetry]=useState<PendingCorrection>()
+  const correctionCheck=useRef(false)
   useEffect(()=>{
     let current=true
     api<boolean>('correction_access',{}).then(allowed=>{if(current)setCanCorrect(allowed===true)}).catch(()=>{if(current)setCanCorrect(false)})
@@ -92,12 +97,46 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
       setVersion(v=>v+1)
     })
   }
+  async function checkCorrection(action:'check'|'retry'|'stop'){
+    const attempt=corrections.attempt
+    if(!attempt||busy||correctionCheck.current)return
+    correctionCheck.current=true
+    try{
+      if(action==='stop'&&!await ask({title:'Dejar de esperar',message:'Si la corrección ya se registró, se conserva. Si sigue pendiente, se bloqueará cualquier envío tardío.',action:'Consultar y cerrar'}))return
+      await act(async()=>{
+        const result=await resolveCashRequest(laundry.id,'correction',attempt.key,action==='stop')
+        if(result.status!=='unknown'){
+          corrections.resolved(attempt.key)
+          setVersion(v=>v+1)
+          if(result.status==='rejected'){setNotice('Solicitud cerrada sin registrar la corrección.');return}
+          const doc=result.document
+          success('Corrección confirmada.',doc&&result.branch===branch?()=>viewCorrection('refund',doc):undefined)
+          onMovement?.()
+          return
+        }
+        if(action==='retry'&&attempt.branch===branch&&canCorrect){
+          setCorrectionRetry(attempt)
+          setCorrection({kind:'payment',payment:attempt.payment,label:'Solicitud pendiente',currency:attempt.currency})
+          return
+        }
+        setNotice('La corrección sigue sin confirmar. Puedes volver a verificarla o cerrar la solicitud.')
+      })
+    }finally{correctionCheck.current=false}
+  }
   const activeTab=billingTabs.find(item=>item.key===tab)!
   const tabs=billingTabs.filter(item=>invoiceTabs.includes(item.key)!==sales)
   const count=list[tab].length
   return <section className="bill-page">
     <BillingToolbar sales={sales} onSales={onSales&&(()=>onSales())}/>
     {sales?<SalesMetrics api={api} version={version}/>:<InvoiceMetrics api={api} version={version} currency={laundry.currency}/>}
+    {corrections.attempt&&!correction&&<div className="billing-message" role="status">
+      <span>Hay una devolución o anulación pendiente de confirmar.</span>
+      <div className="bill-actions">
+        <button className="secondary" disabled={busy} onClick={()=>void checkCorrection('check')}>Verificar corrección</button>
+        {canCorrect&&corrections.attempt.branch===branch&&<button className="secondary" disabled={busy} onClick={()=>void checkCorrection('retry')}>Reintentar corrección</button>}
+        <button className="secondary" disabled={busy} onClick={()=>void checkCorrection('stop')}>Dejar de esperar</button>
+      </div>
+    </div>}
     <nav className="billing-tabs" aria-label="Consultas de facturación">{tabs.map(({key,label,icon:Icon})=>
       <button type="button" aria-current={tab===key?'page':undefined} key={key} onClick={()=>{setTab(key);setSearch('');setPage(0);setFilters(key==='history'?salesHistoryToday():emptySalesFilter)}}>
         <Icon size={17} aria-hidden="true"/>{label}
@@ -193,7 +232,10 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
     </DocumentDialog>}
     {correctionPaper&&<DocumentDialog title={correctionPaper.kind==='credit'?'Nota de crédito':'Devolución'} close={()=>setCorrectionPaper(undefined)}><CorrectionPaper document={correctionPaper}/></DocumentDialog>}
     {invoice&&<DocumentDialog title="Factura" close={()=>setInvoice(undefined)}><InvoiceDocument invoice={invoice}/></DocumentDialog>}
-    {correction&&<CorrectionDialog target={correction} api={api} close={refresh=>{setCorrection(undefined);if(refresh)setVersion(v=>v+1)}} done={(message,doc)=>{setCorrection(undefined);success(message,doc?()=>viewCorrection(doc.kind,doc.id):undefined);setVersion(v=>v+1);onMovement?.()}}/>}
+    {correction&&<CorrectionDialog target={correction} api={api} branch={branch} recovery={correctionRetry}
+      record={corrections.record} resolved={corrections.resolved}
+      close={refresh=>{setCorrection(undefined);setCorrectionRetry(undefined);if(refresh)setVersion(v=>v+1)}}
+      done={(message,doc)=>{setCorrection(undefined);setCorrectionRetry(undefined);success(message,doc?()=>viewCorrection(doc.kind,doc.id):undefined);setVersion(v=>v+1);onMovement?.()}}/>}
     {draft&&<DraftReview order={draft} currency={draft.currency??laundry.currency} api={api} canDiscount={canCorrect} canCharge={!!onSales}
       close={saved=>{setDraft(undefined);setVersion(v=>v+1);if(saved)success('Borrador guardado correctamente.')}}
       discarded={()=>{setDraft(undefined);success('Borrador descartado correctamente.');setVersion(v=>v+1)}}

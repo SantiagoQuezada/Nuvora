@@ -3,6 +3,7 @@ import {Wallet} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {shiftCode} from '../cash/cashApi'
 import type {BillingApi} from './billingApi'
+import './paymentTurn.css'
 
 export type CashTurn={id:string;number:number;register:string;branch:string;branch_id:string;currency:string;expected:number}
 export type TurnOptions={enabled:boolean;turns:CashTurn[];methods?:{code:string;name:string;requires_reference:boolean}[]}
@@ -25,15 +26,21 @@ export function usePaymentTurn(api:BillingApi,currency:string,required=true){
 }
 export function PaymentTurn({state,disabled=false}:{state:ReturnType<typeof usePaymentTurn>;disabled?:boolean}){
   if(state.options&&!state.options.enabled)return null
-  return <div className="billing-hint stack">
-    <strong><Wallet size={15} aria-hidden="true"/> Caja del movimiento</strong>
+  return <section className="billing-cash-turn" aria-label="Caja del movimiento">
+    <h3><Wallet size={16} aria-hidden="true"/> Caja del movimiento</h3>
     {state.error?<span role="alert">{state.error}</span>:!state.options?<span role="status">Consultando turnos…</span>:
       !state.options.turns.length?<span role="alert">Abre un turno autorizado en Caja antes de recibir o devolver dinero.</span>:
-        state.options.turns.length===1?<span>{state.turn?.register} · {shiftCode(state.turn!.number)}</span>:
+        state.options.turns.length===1?null:
           <label>Turno de caja<ManagementSelect value={state.choice} disabled={disabled} onChange={event=>state.setChoice(event.target.value)}>
-            <option value="">Selecciona una caja</option>
-            {state.options.turns.map(turn=><option key={turn.id} value={turn.id}>{turn.register} · {shiftCode(turn.number)}</option>)}
+            <option value="">Selecciona una caja y un turno</option>
+            {state.options.turns.map(turn=><option key={turn.id} value={turn.id}>{turn.register} · {shiftCode(turn.number)} · {turn.branch}</option>)}
           </ManagementSelect></label>}
+    {state.turn&&<dl>
+      <div><dt>Caja</dt><dd>{state.turn.register}</dd></div>
+      <div><dt>Turno</dt><dd>{shiftCode(state.turn.number)}</dd></div>
+      <div><dt>Sucursal</dt><dd>{state.turn.branch}</dd></div>
+      <div><dt>Moneda</dt><dd>{state.turn.currency}</dd></div>
+    </dl>}
     {(state.error||state.options?.turns.length===0)&&<button type="button" className="secondary" disabled={disabled} onClick={state.reload}>Actualizar turnos</button>}
-  </div>
+  </section>
 }

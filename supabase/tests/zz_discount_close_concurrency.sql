@@ -9,6 +9,8 @@ begin
   shop:=public.create_laundry('Prueba de concurrencia','DOP');
   select id into branch from public.branches where laundry_id=shop and is_main;
   insert into nuvora_private.billing_enabled values(shop);
+  perform public.cash_command(shop,'open',public.cash_command(shop,'save',null,
+    jsonb_build_object('name','Caja de pruebas','branch',branch)),jsonb_build_object('request',gen_random_uuid(),'fund',10000));
   insert into public.customers(laundry_id,name) values(shop,'Cliente de prueba') returning id into customer;
   insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','pieza',100) returning id into service;
   discount:=(public.manage_catalog_discount(shop,'save',null,
