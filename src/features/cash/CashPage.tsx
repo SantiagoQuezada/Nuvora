@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Banknote,Building2,CircleCheck,Clock3,History,LayoutGrid,Pencil,Plus,Power,Search,UsersRound,Wallet} from 'lucide-react'
+import {ArrowLeft,ArrowRight,Banknote,Building2,CircleCheck,Clock3,History,LayoutGrid,Pencil,Plus,Power,RefreshCw,Search,UsersRound,Wallet} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import type {Laundry,Role} from '../../lib/models'
 import {money} from '../../lib/supabase'
 import {CashEditor,type CashEdit} from './CashEditor'
-import {blankCashFilters,cashAction,dateTime,pageSize,readCash,registerCode,shiftCode,type CashBranch,type CashData,type CashFilters,type CashSection,type Register,type Shift} from './cashApi'
+import {blankCashFilters,cashAction,dateTime,pageSize,readCash,readOpening,readOpeningRegister,readPendingOpening,storePendingOpening,registerCode,shiftCode,type CashBranch,type CashData,type CashFilters,type CashSection,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
 import './cash.css'
 
 const sections=[{id:'summary',label:'Resumen',icon:LayoutGrid},{id:'registers',label:'Cajas',icon:Wallet},
@@ -15,7 +15,7 @@ const states={open:'Turno abierto',available:'Disponible',inactive:'Inactiva',fi
 const editSuccess={save:'Caja guardada correctamente.',assign:'Responsables actualizados.',open:'Turno abierto correctamente.',finish:'Turno finalizado provisionalmente.'}
 type CashRole=Extract<Role,'owner'|'manager'|'cashier'>
 
-export function CashPage({laundry,role,branches,selectedBranch}:{laundry:Laundry;role:CashRole;branches:CashBranch[];selectedBranch?:string}){
+export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:Laundry;actor:string;role:CashRole;branches:CashBranch[];selectedBranch?:string}){
   const [section,setSection]=useState<CashSection>('summary')
   const [branch,setBranch]=useState(selectedBranch??'')
   const [filters,setFilters]=useState<CashFilters>(blankCashFilters)
@@ -26,6 +26,11 @@ export function CashPage({laundry,role,branches,selectedBranch}:{laundry:Laundry
   const [actionError,setActionError]=useState('')
   const [busy,setBusy]=useState(false)
   const busyLock=useRef(false)
+  const requestTime=useRef(0)
+  const recoveryLock=useRef(false)
+  const [pending,setPending]=useState(()=>readPendingOpening(laundry.id,actor))
+  const [recovering,setRecovering]=useState(false)
+  const [recoveryMessage,setRecoveryMessage]=useState('')
   const {ask,confirmation}=useConfirmation()
   const success=useActionSuccess()
   const shop=laundry.id
@@ -39,6 +44,7 @@ export function CashPage({laundry,role,branches,selectedBranch}:{laundry:Laundry
     if(invalidRange)return
     let active=true
     const timer=setTimeout(()=>{
+      requestTime.current=Date.now()
       void readCash(shop,branch||undefined,section,filters,page).then(result=>{
         if(!active)return
         if(page>0&&page*pageSize>=result.total)setPage(Math.max(0,Math.ceil(result.total/pageSize)-1))
@@ -47,6 +53,50 @@ export function CashPage({laundry,role,branches,selectedBranch}:{laundry:Laundry
     },150)
     return ()=>{active=false;clearTimeout(timer)}
   },[shop,branch,section,filters,page,queryKey,invalidRange])
+
+  useEffect(()=>{
+    function refreshOnFocus(){
+      if(document.visibilityState==='visible'&&current&&Date.now()-requestTime.current>=15000){
+        requestTime.current=Date.now()
+        setVersion(value=>value+1)
+      }
+    }
+    window.addEventListener('focus',refreshOnFocus)
+    document.addEventListener('visibilitychange',refreshOnFocus)
+    return ()=>{
+      window.removeEventListener('focus',refreshOnFocus)
+      document.removeEventListener('visibilitychange',refreshOnFocus)
+    }
+  },[current])
+
+  function updatePending(value?:PendingOpening){
+    storePendingOpening(shop,actor,value)
+    setPending(value)
+    setRecoveryMessage('')
+  }
+  function openingConfirmed(receipt:OpeningReceipt){
+    updatePending()
+    refresh()
+    success(receipt.status==='finished'
+      ?'Apertura confirmada. El turno '+shiftCode(receipt.number)+' ya fue finalizado.'
+      :'Apertura confirmada. Turno '+shiftCode(receipt.number)+'.')
+  }
+  async function recover(retry:boolean){
+    if(!pending||recoveryLock.current)return
+    recoveryLock.current=true
+    setRecovering(true)
+    setRecoveryMessage('')
+    try{
+      const receipt=await readOpening(shop,pending)
+      if(receipt){openingConfirmed(receipt);return}
+      if(retry){
+        const register=await readOpeningRegister(shop,pending.id)
+        if(register){setEditor({kind:'open',register,request:pending.request});return}
+        setRecoveryMessage('La caja ya no está disponible para esta cuenta. Consulta al responsable autorizado.')
+      }else setRecoveryMessage('La apertura sigue sin confirmar. Puedes volver a verificar o reintentar la misma solicitud.')
+    }catch(error){setRecoveryMessage(error instanceof Error?error.message:'No se pudo verificar la apertura.')}
+    finally{recoveryLock.current=false;setRecovering(false)}
+  }
 
   function navigate(next:CashSection){
     setSection(next);setFilters(blankCashFilters);setPage(0);setActionError('')
@@ -74,14 +124,22 @@ export function CashPage({laundry,role,branches,selectedBranch}:{laundry:Laundry
   return <section className="cash-page stack" aria-label="Caja">
     <header className="panel management-page cash-heading">
       <div><span className="management-icon"><Wallet size={22}/></span><div><h2>Caja</h2><p className="muted">Administra las cajas y los turnos de trabajo de tu lavandería.</p></div></div>
+      <div className="cash-header-actions">
+      <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange}><RefreshCw size={16}/> Actualizar</button>
       {role==='owner'&&<button className="primary" data-action="create" disabled={!branches.some(b=>b.active)||busy} onClick={()=>setEditor({kind:'save'})}><Plus size={17}/> Nueva caja</button>}
+      </div>
     </header>
     <nav className="panel cash-tabs" aria-label="Secciones de caja">{sections.map(({id,label,icon:Icon})=>
       <button type="button" className="order-pill" aria-pressed={section===id} key={id} onClick={()=>navigate(id)}><Icon size={16}/>{label}</button>)}</nav>
+    {pending&&<section className="panel cash-recovery" aria-label="Apertura pendiente de verificar">
+      <div><strong>Apertura pendiente de verificar</strong><p className="muted" role="status">{recoveryMessage||'Consulta el resultado antes de iniciar otra apertura.'}</p></div>
+      <button type="button" className="secondary" disabled={recovering} onClick={()=>void recover(false)}>Verificar apertura</button>
+      <button type="button" className="secondary" disabled={recovering} onClick={()=>void recover(true)}>Reintentar apertura</button>
+    </section>}
     {data?.metrics&&<dl className="cash-metrics">
       <Metric icon={LayoutGrid} label="Cajas registradas" value={data.metrics.registered}/>
-      <Metric icon={Power} label="Cajas activas" value={data.metrics.active}/>
-      <Metric icon={CircleCheck} label="Cajas disponibles" value={data.metrics.available}/>
+      <Metric icon={Power} label="Cajas activas" hint="Estado administrativo" value={data.metrics.active}/>
+      <Metric icon={CircleCheck} label="Cajas disponibles" hint="Sucursales activas" value={data.metrics.available}/>
       <Metric icon={Clock3} label="Turnos abiertos" value={data.metrics.opened}/>
       <Metric icon={Banknote} label="Fondos iniciales" value={data.metrics.funds.map(row=>money(row.amount,row.currency)).join(' · ')||money(0,laundry.currency)} hint="Fondos de turnos abiertos"/>
     </dl>}
@@ -124,7 +182,7 @@ export function CashPage({laundry,role,branches,selectedBranch}:{laundry:Laundry
             <p>Creada · {dateTime.format(new Date(register.created_at))}</p><p>Actualizada · {dateTime.format(new Date(register.updated_at))}</p></details>}
           <footer>
             {register.open_shift&&<button className="secondary" onClick={()=>openShift(register)}><Clock3 size={15}/> Ver turno</button>}
-            {register.state==='available'&&role!=='manager'&&<button className="primary" data-action="advance" onClick={()=>setEditor({kind:'open',register})}><Plus size={15}/> Abrir turno</button>}
+            {register.state==='available'&&role!=='manager'&&<button className="primary" data-action="advance" disabled={!!pending} onClick={()=>setEditor({kind:'open',register})}><Plus size={15}/> Abrir turno</button>}
             {role==='owner'&&section==='registers'&&<>
               <button className="secondary" data-action="edit" onClick={()=>setEditor({kind:'save',register})}><Pencil size={14}/> Editar</button>
               <button className="secondary" onClick={()=>setEditor({kind:'assign',register})}><UsersRound size={15}/> Responsables</button>
@@ -142,7 +200,11 @@ export function CashPage({laundry,role,branches,selectedBranch}:{laundry:Laundry
       </footer>}
     </section>
     {editor&&<CashEditor shop={shop} currency={laundry.currency} role={role} branches={branches} selectedBranch={branch} edit={editor}
-      close={()=>setEditor(undefined)} saved={()=>{setEditor(undefined);refresh();success(editSuccess[editor.kind])}}/>}
+      onPending={updatePending} close={()=>setEditor(undefined)} saved={receipt=>{
+        setEditor(undefined)
+        if(receipt)openingConfirmed(receipt)
+        else{refresh();success(editSuccess[editor.kind])}
+      }}/>}
     {confirmation}
   </section>
 }
@@ -155,9 +217,11 @@ function ShiftRow({shift,finish}:{shift:Shift;finish:()=>void}){
     <header><div><small className="cash-code">{shiftCode(shift.number)}</small><h4>{shift.register_name} · {shift.responsible_name}</h4>
       <p className="muted">{shift.branch_name} · {dateTime.format(new Date(shift.opened_at))}</p></div>
       <span className="cash-state" data-state={shift.status}>{states[shift.status]}</span></header>
+    {shift.needs_supervision&&<span className="cash-state" data-state="supervision">Requiere supervisión</span>}
     <strong>{money(shift.opening_fund,shift.currency)} <small className="muted">Fondo inicial</small></strong>
     <details className="cash-meta"><summary>Detalle del turno</summary><p>Responsable · {shift.responsible_name}</p>
       <p>Apertura registrada por · {shift.opened_by_name}</p>
+      {shift.legacy_names&&<p className="muted">Registro anterior. Se muestran los nombres actuales de la caja y la sucursal.</p>}
       {shift.notes&&<p>Observaciones · {shift.notes}</p>}
       {shift.finished_at&&<p>Finalización provisional · {dateTime.format(new Date(shift.finished_at))} · {shift.finished_by_name}</p>}
       {shift.finish_reason&&<p>Motivo · {shift.finish_reason}</p>}

@@ -3,17 +3,20 @@ import {Banknote,ClipboardCheck,UsersRound,X} from 'lucide-react'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import type {Role} from '../../lib/models'
 import {money} from '../../lib/supabase'
-import {cashAction,readCashStaff,registerCode,shiftCode,type CashBranch,type CashStaff,type Register,type Shift} from './cashApi'
+import {CashRejectedError,cashAction,readCashStaff,readOpening,registerCode,shiftCode,type CashBranch,type CashStaff,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
 
-export type CashEdit={kind:'save';register?:Register}|{kind:'assign';register:Register}|{kind:'open';register:Register}|{kind:'finish';shift:Shift}
+export type CashEdit={kind:'save';register?:Register}|{kind:'assign';register:Register}|{kind:'open';register:Register;request?:string}|{kind:'finish';shift:Shift}
 const titles={save:'Registrar caja',assign:'Responsables autorizados',open:'Abrir turno',finish:'Finalizar turno provisionalmente'}
 const read=(values:FormData,key:string)=>String(values.get(key)??'').trim()
 const normalizeFund=(value:string)=>value.replace(',','.')
 
-export function CashEditor({shop,currency,role,branches,selectedBranch,edit,close,saved}:{shop:string;currency:string;role:Role;
-  branches:CashBranch[];selectedBranch?:string;edit:CashEdit;close:()=>void;saved:()=>void}){
+export function CashEditor({shop,currency,role,branches,selectedBranch,edit,close,saved,onPending}:{shop:string;currency:string;role:Role;
+  branches:CashBranch[];selectedBranch?:string;edit:CashEdit;close:()=>void;saved:(receipt?:OpeningReceipt)=>void;onPending:(pending?:PendingOpening)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
-  const [request]=useState(()=>crypto.randomUUID())
+  const [request]=useState(()=>edit.kind==='open'&&edit.request?edit.request:crypto.randomUUID())
+  const critical=useRef(false)
+  const inDoubt=useRef(edit.kind==='open'&&!!edit.request)
+  const [submitting,setSubmitting]=useState(false)
   const [staff,setStaff]=useState<CashStaff[]>()
   const [loadError,setLoadError]=useState('')
   const [attempt,setAttempt]=useState(0)
@@ -30,7 +33,7 @@ export function CashEditor({shop,currency,role,branches,selectedBranch,edit,clos
       .catch((e:Error)=>{if(current)setLoadError(e.message)})
     return ()=>{current=false}
   },[attempt,loadPeople,register,shop])
-  function dismiss(){dialog.current?.close();close()}
+  function dismiss(){if(!critical.current){dialog.current?.close();close()}}
   function validate(values:FormData){
     const errors:Record<string,string>={}
     if(edit.kind==='save'){
@@ -52,10 +55,41 @@ export function CashEditor({shop,currency,role,branches,selectedBranch,edit,clos
       description:read(values,'description'),revision:register?.revision,
     })
     else if(edit.kind==='assign')await cashAction(shop,'assign',edit.register.id,{users:values.getAll('users'),revision:edit.register.revision})
-    else if(edit.kind==='open')await cashAction(shop,'open',edit.register.id,{
-      request,fund:normalizeFund(read(values,'fund')),notes:read(values,'notes'),responsible:read(values,'responsible')||null,
-    })
-    else await cashAction(shop,'finish',edit.shift.id,{reason:read(values,'reason')})
+    else if(edit.kind==='open'){
+      const pending={id:edit.register.id,request}
+      critical.current=true
+      setSubmitting(true)
+      onPending(pending)
+      try{
+        try{
+          await cashAction(shop,'open',pending.id,{
+            request,fund:normalizeFund(read(values,'fund')),notes:read(values,'notes'),responsible:read(values,'responsible')||null,
+          })
+        }catch(error){
+          if(error instanceof CashRejectedError){
+            if(inDoubt.current){
+              const confirmed=await readOpening(shop,pending).catch(()=>null)
+              if(confirmed){onPending(undefined);saved(confirmed);return}
+            }else onPending(undefined)
+            throw Error((inDoubt.current?'Reintento rechazado. La operación original sigue pendiente de verificar. ':'Apertura rechazada. ')+error.message)
+          }
+        }
+        inDoubt.current=true
+        const receipt=await readOpening(shop,pending).catch(()=>null)
+        if(!receipt)throw Error('El resultado de la apertura sigue sin confirmar. Puedes verificarlo en Caja o reintentar con los mismos datos.')
+        onPending(undefined)
+        saved(receipt)
+      }finally{
+        critical.current=false
+        setSubmitting(false)
+      }
+      return
+    }else{
+      critical.current=true
+      setSubmitting(true)
+      try{await cashAction(shop,'finish',edit.shift.id,{reason:read(values,'reason')})}
+      finally{critical.current=false;setSubmitting(false)}
+    }
     saved()
   }
   const confirm=edit.kind==='open'?{title:'Confirmar apertura',message:'Se registrará el fondo inicial y comenzará el turno de '+edit.register.name+'.',action:'Confirmar apertura',tone:'advance' as const}:
@@ -67,7 +101,7 @@ export function CashEditor({shop,currency,role,branches,selectedBranch,edit,clos
       <div><h2 id="cash-editor-title">{title}</h2>
         {register&&<p>{registerCode(register.number)} · {register.branch_name}</p>}
         {edit.kind==='finish'&&<p>{shiftCode(edit.shift.number)} · {edit.shift.register_name}</p>}
-      </div><button type="button" aria-label="Cerrar" onClick={dismiss}><X size={18}/></button>
+      </div><button type="button" aria-label="Cerrar" disabled={submitting} onClick={dismiss}><X size={18}/></button>
     </header>
     {loadPeople&&!staff&&!loadError&&<p className="cash-editor-status" role="status">Consultando responsables…</p>}
     {loadError&&<p className="management-alert cash-editor-status" role="alert">{loadError} <button className="secondary" onClick={()=>{setLoadError('');setAttempt(n=>n+1)}}>Reintentar</button></p>}
@@ -84,12 +118,17 @@ export function CashEditor({shop,currency,role,branches,selectedBranch,edit,clos
           <p className="muted cash-form-wide">Moneda de la caja · {register?.currency??currency}</p>
         </div>}
         {edit.kind==='assign'&&<div className="cash-checks">
-          {staff?.length?staff.map(person=><label key={person.id}><input type="checkbox" name="users" value={person.id} defaultChecked={person.assigned}/><span>{person.name}</span></label>):
+          {staff?.length?staff.map(person=><label key={person.id}>
+            {person.locked&&<input type="hidden" name="users" value={person.id}/>}
+            <input type="checkbox" name={person.locked?undefined:'users'} value={person.id} disabled={person.locked} defaultChecked={person.assigned}/>
+            <span>{person.name}{person.locked&&<small className="muted"> · Responsable de un turno abierto</small>}</span>
+          </label>):
             <p className="muted">La sucursal aún no tiene cajeros activos disponibles.</p>}
         </div>}
         {edit.kind==='open'&&<div className="cash-form-grid">
+          {edit.request&&<p className="muted cash-form-wide">Vuelve a ingresar los datos de la apertura original. El reintento conserva su identificador.</p>}
           {role==='owner'&&<label>Responsable<ManagementSelect name="responsible"><option value="">Mi usuario</option>
-            {staff?.filter(person=>person.assigned).map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+            {staff?.filter(person=>person.assigned&&person.enabled).map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
           </ManagementSelect></label>}
           <label>Fondo inicial · {edit.register.currency}<input {...attrs('fund')} defaultValue="0" inputMode="decimal" maxLength={15}/>{message('fund')}</label>
           <p className="muted cash-form-wide">El fondo inicial es efectivo para operar. No se registra como venta ni ingreso.</p>

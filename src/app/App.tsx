@@ -77,7 +77,7 @@ function Account({ session }: { session: Session }) {
     setAttempt(value=>value+1)
   }}/>
   if(loading||(!current&&error))return <main className="gate">{loading?<p role="status">Cargando lavanderías…</p>:<section className="panel"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></section>}</main>
-  if(current?.laundries&&current.role!=='courier')return <Workspace displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role}
+  if(current?.laundries&&current.role!=='courier')return <Workspace actor={session.user.id} displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role}
     profile={profile} photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)}
     laundriesPage={<>{error&&<p role="alert" className="management-alert">{error} <button className="secondary" onClick={()=>setAttempt(value=>value+1)}>Reintentar</button></p>}{laundriesPage}</>}/>
   return <div className="shell">
@@ -91,7 +91,7 @@ function Account({ session }: { session: Session }) {
     </header>
     {current?.laundries?<>
       {error&&<p role="alert" className="management-alert">{error}</p>}
-      <Workspace displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role} profile={profile}
+      <Workspace actor={session.user.id} displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role} profile={profile}
         photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)}/>
     </>:<main className="management-onboarding">{laundriesPage}</main>}
   </div>

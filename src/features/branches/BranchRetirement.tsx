@@ -5,7 +5,7 @@ import {useActionSuccess} from '../../components/ActionFeedback'
 import {client} from '../../lib/supabase'
 
 type BranchSummary={id:string;name:string;active:boolean}
-type Usage={history:boolean;assigned:boolean;pending:boolean}
+type Usage={history:boolean;assigned:boolean;pending:boolean;cash_open?:boolean}
 type Action='delete'|'archive'|'restore'
 
 const changes:Record<Action,{title:string;label:string;success:string}> = {
@@ -42,6 +42,7 @@ export function BranchRetirement({shop,branch,onChanged}:{
       let detail='Volverá a estar disponible para operar y para el personal asignado.'
       if(branch.active){
         const usage=await request('inspect') as Usage
+        if(usage.cash_open)throw Error('Finaliza los turnos de caja abiertos antes de archivar la sucursal.')
         if(usage.pending)throw Error('Completa las órdenes y entregas pendientes antes de retirar esta sucursal.')
         if(usage.history||usage.assigned){
           action='archive'

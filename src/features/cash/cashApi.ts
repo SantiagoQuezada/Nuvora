@@ -2,13 +2,13 @@ import {client} from '../../lib/supabase'
 
 export type CashSection='summary'|'registers'|'shifts'|'history'
 export type CashBranch={id:string;name:string;active:boolean}
-export type CashStaff={id:string;name:string;assigned:boolean}
+export type CashStaff={id:string;name:string;assigned:boolean;locked:boolean;enabled:boolean}
 export type Register={id:string;number:number;name:string;description:string|null;branch_id:string;branch_name:string;
   branch_active:boolean;currency:string;active:boolean;revision:number;state:'available'|'open'|'inactive';has_history:boolean;
   created_at:string;updated_at:string;open_shift:string|null}
 export type Shift={id:string;number:number;status:'open'|'finished';opened_at:string;register_name:string;register_number:number;
   branch_name:string;opening_fund:number;currency:string;notes:string|null;responsible_name:string;opened_by_name:string;
-  finished_by_name:string|null;finished_at:string|null;finish_reason:string|null;can_finish:boolean}
+  finished_by_name:string|null;finished_at:string|null;finish_reason:string|null;can_finish:boolean;needs_supervision:boolean;legacy_names:boolean}
 export type CashData={total:number;registers:Register[];shifts:Shift[];metrics:{registered:number;active:number;available:number;opened:number;
   funds:{amount:number;currency:string}[]}|null}
 export const pageSize=12
@@ -18,9 +18,12 @@ export const dateTime=new Intl.DateTimeFormat('es-DO',{timeZone:'America/Santo_D
 export const registerCode=(number:number)=>'CAJ-'+String(number).padStart(4,'0')
 export const shiftCode=(number:number)=>'TUR-'+String(number).padStart(5,'0')
 
+export class CashRejectedError extends Error {}
+
 function cashError(error:{code:string;message:string},fallback:string){
-  if(error.code==='42501')return Error('No tienes permiso para consultar o realizar esta operación de caja.')
-  if(error.code==='P0001')return Error(error.message)
+  if(error.code==='42501')return new CashRejectedError('No tienes permiso para consultar o realizar esta operación de caja.')
+  if(error.code==='P0001')return new CashRejectedError(error.message)
+  if(/^22/.test(error.code))return new CashRejectedError('Revisa los datos de la operación de caja.')
   return Error(fallback)
 }
 export async function readCash(shop:string,branch:string|undefined,section:CashSection,filters:CashFilters,page:number){
@@ -39,4 +42,33 @@ export async function cashAction(shop:string,command:'save'|'toggle'|'assign'|'o
   const {data,error}=await client().rpc('cash_command',{shop,command,target,payload})
   if(error)throw cashError(error,'No se pudo completar la operación. Vuelve a intentar.')
   return data as string
+}
+
+export type PendingOpening={id:string;request:string}
+export type OpeningReceipt={id:string;number:number;status:'open'|'finished'}
+const pendingKey=(shop:string,actor:string)=>'nuvora.cash.opening.1:'+shop+':'+actor
+const isId=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)
+
+export function readPendingOpening(shop:string,actor:string):PendingOpening|undefined{
+  try{
+    const value=JSON.parse(sessionStorage.getItem(pendingKey(shop,actor))??'null')
+    if(isId(value?.id)&&isId(value?.request))return {id:value.id,request:value.request}
+  }catch{/* A browser can disable session storage. The open form still retains its request in memory. */}
+}
+export function storePendingOpening(shop:string,actor:string,pending?:PendingOpening){
+  try{
+    if(pending)sessionStorage.setItem(pendingKey(shop,actor),JSON.stringify(pending))
+    else sessionStorage.removeItem(pendingKey(shop,actor))
+  }catch{/* Keep the pending request available in memory. */}
+}
+
+export async function readOpening(shop:string,pending:PendingOpening){
+  const {data,error}=await client().rpc('cash_read',{shop,branch:null,section:'opening',filters:pending})
+  if(error)throw cashError(error,'No se pudo verificar la apertura. Revisa la conexión y vuelve a consultar.')
+  return data as OpeningReceipt|null
+}
+export async function readOpeningRegister(shop:string,id:string){
+  const {data,error}=await client().rpc('cash_read',{shop,branch:null,section:'registers',filters:{id}})
+  if(error)throw cashError(error,'No se pudo consultar la caja de la apertura.')
+  return (data as CashData).registers[0]
 }
