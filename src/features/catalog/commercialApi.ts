@@ -18,7 +18,7 @@ export function validity(rate:Rate,today:string){
   return 'current'
 }
 
-async function all<T>(shop:string,table:string,columns:string,order:string,ascending=true,secondary?:string){
+export async function all<T>(shop:string,table:string,columns:string,order:string,ascending=true,secondary?:string){
   const rows:T[]=[]
   const limit=250
   for(let start=0;;start+=limit){
@@ -30,6 +30,10 @@ async function all<T>(shop:string,table:string,columns:string,order:string,ascen
     if(data.length<limit)return rows
   }
 }
+export function loadCommercialCustomers(shop:string){
+  return all<Customer>(shop,'customers','id,name,phone,document_no,archived','name',true,'id')
+}
+
 export async function loadCommercial(shop:string){
   return Promise.all([
     all<CommercialService>(shop,'services','id,name,code,category,unit,price,active,available_everywhere,updated_at','name',true,'id'),
@@ -38,7 +42,7 @@ export async function loadCommercial(shop:string){
     all<PriceList>(shop,'catalog_price_lists','id,code,name,description,active,updated_at','name',true,'id'),
     all<Rate>(shop,'catalog_price_rates','*','valid_from',false,'id'),
     all<Assignment>(shop,'catalog_customer_lists','list_id,customer_id','customer_id'),
-    all<Customer>(shop,'customers','id,name,phone,document_no,archived','name',true,'id'),
+    loadCommercialCustomers(shop),
   ]).then(([services,branches,availability,lists,rates,assignments,customers])=>({services,branches,availability,lists,rates,assignments,customers}))
 }
 export type CommercialData=Awaited<ReturnType<typeof loadCommercial>>

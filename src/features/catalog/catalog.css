@@ -127,3 +127,38 @@
   .catalog-table td[data-label="Acciones"]{grid-column:1/-1}
   .catalog-actions div{display:flex;flex-wrap:wrap}
 }
+.catalog-insight,.catalog-insight-grid>*{min-width:0}
+.catalog-insight :where(p,h4){margin:0}
+.catalog-insight p,.catalog-insight li,.catalog-insight dd{overflow-wrap:anywhere}
+.catalog-insight-grid,.catalog-insight-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.catalog-insight-summary{grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:0 18px 16px}
+.catalog-insight-summary>div{padding:11px 13px;border:1px solid var(--management-line);border-radius:12px;background:var(--management-field)}
+.catalog-insight-summary dt,.catalog-simulation-fields small,.catalog-insight-list small{font-size:.82rem;color:var(--management-muted)}
+.catalog-insight-summary dd{margin:3px 0 0;font-weight:700}
+.catalog-insight-content{display:grid;justify-items:start;gap:11px;padding:0 18px 16px}
+.catalog-insight-content>*{min-width:0;max-width:100%}
+.catalog-insight-content>fieldset,.catalog-insight-list{width:100%}
+.catalog-context-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}
+.catalog-insight-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.catalog-insight-list>li{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 12px;
+  border:1px solid var(--management-line);background:var(--management-field);border-radius:10px}
+.catalog-insight-list>li>div{min-width:0}
+.catalog-insight-list small,.catalog-simulation-fields small{display:block;margin-top:3px}
+.catalog-insight-list details{margin-top:7px;font-size:.84rem}
+.catalog-simulation-fields{border-top:1px solid var(--management-line);padding-top:12px}
+.catalog-simulation-fields h4{margin:0 0 8px;font-size:.9rem}
+.catalog-simulation-fields input:not([type=checkbox]),.catalog-simulation-fields select{width:100%;min-width:0}
+.catalog-simulation-fields .catalog-service-matches{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.catalog-service-matches button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.catalog-service-matches button small{margin:0}
+.catalog-simulation-lines{margin-top:9px}
+.catalog-simulation-lines>li{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 7rem auto}
+.catalog-estimate-totals>div:last-child{border-color:#5784eb}
+.catalog-estimate-totals dd{font-size:1.1rem}
+.catalog-insight :is(button,input,select,summary):focus-visible{outline:2px solid #5784eb;outline-offset:2px}
+[data-theme=dark] .catalog-insight button.secondary:not([data-action]){background:var(--management-field);color:var(--management-text);border:1px solid var(--management-line)}
+@media(max-width:640px){
+  .catalog-insight-grid{grid-template-columns:minmax(0,1fr)}
+  .catalog-insight-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .catalog-simulation-lines>li{grid-template-columns:minmax(0,1fr) 5.5rem auto}
+}

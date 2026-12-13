@@ -4,8 +4,8 @@ import type {FinancialSummary} from '../../lib/models'
 export type BillingOrder={id:string;customer_id?:string;currency?:string;financial?:FinancialSummary;customer:string;revision:number;balance:number;received:number;provisional:number;invoice_total:number|null;invoice:string|null;invoice_number:string|null;status:string|null;order_number?:string;created_at?:string;issued_at?:string;services?:string;payment_condition?:'cash'|'credit'}
 export type CollectionMethod={method:'cash'|'debit'|'credit'|'transfer';amount:string;reference:string}
 export type CatalogDiscountOption={id:string;code:string;name:string;kind:'fixed'|'percent';value:number;needs_approval:boolean}
-export type ConfiguredDiscount=CatalogDiscountOption&{amount:number;state:'applied'|'pending'|'ineligible'|'incompatible'|'no_balance';promotion?:{
-  id:string;name?:string;code?:string;coupon_id:string|null;coupon_code?:string;error?:string;
+export type ConfiguredDiscount=CatalogDiscountOption&{amount:number;revision?:number;authorized_at?:string|null;lines?:{position:number;amount:number}[];state:'applied'|'pending'|'ineligible'|'incompatible'|'no_balance';promotion?:{
+  id:string;name?:string;code?:string;revision?:number;coupon_revision?:number|null;coupon_id:string|null;coupon_code?:string;error?:string;
   conditions?:{minimum_amount:number;minimum_quantity:number;first_purchase:boolean;ends_on:string;target_unit_label?:string|null}
 }|null}
 export type Receipt={id:string;number:string;order:string|null;allocations?:{invoice:string;number:string;order:string;amount:number;balance_after:number}[];invoice?:string;advance?:boolean;customer?:string;issuer?:string;issuer_legal_name?:string;issuer_logo?:string;issuer_tax_id?:string;branch?:string;paid_at:string;actor?:string;currency:string;amount:number;applied?:number;accumulated?:number;balance_after?:number;methods:{name:string;amount:number;reference_suffix?:string}[];status?:string;source?:string;voided_at?:string;void_reason?:string}

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,BadgePercent,Building2,Copy,Ellipsis,Layers3,ListChecks,Megaphone,Pencil,Plus,Ruler,Search,Tags,Ticket} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BadgePercent,Building2,Calculator,Copy,Ellipsis,Eye,Layers3,ListChecks,Megaphone,Pencil,Plus,Ruler,Search,Tags,Ticket} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {useConfirmation} from '../../components/useConfirmation'
@@ -9,17 +9,21 @@ import {CatalogEditor,catalogLabels} from './CatalogEditor'
 import {CommercialCatalog,type CommercialTab} from './CommercialCatalog'
 import {DiscountCatalog} from './DiscountCatalog'
 import {CampaignCatalog} from './CampaignCatalog'
-import {changeCatalog,loadCatalogCounts,loadCatalogOptions,loadCatalogServices,pageSize,type CatalogEntry,type CatalogSection,type ServiceFilters} from './catalogApi'
+import {CatalogServiceDetail} from './CatalogServiceDetail'
+import {CatalogSimulator} from './CatalogSimulator'
+import {loadServiceDetail} from './catalogIntegrationApi'
+import {changeCatalog,loadCatalogCounts,loadCatalogOptions,loadCatalogServices,pageSize,type CatalogEntry,type CatalogSection,type CatalogService,type ServiceFilters} from './catalogApi'
 import './catalog.css'
 
 const tabs=[{id:'services',label:'Servicios',icon:Tags},{id:'categories',label:'Categorías',icon:Layers3},{id:'units',label:'Unidades de medida',icon:Ruler},
   {id:'availability',label:'Disponibilidad',icon:Building2},{id:'pricing',label:'Listas de precios',icon:ListChecks},{id:'discounts',label:'Descuentos',icon:BadgePercent},
-  {id:'promotion',label:'Promociones',icon:Megaphone},{id:'coupon',label:'Cupones',icon:Ticket}] as const
+  {id:'promotion',label:'Promociones',icon:Megaphone},{id:'coupon',label:'Cupones',icon:Ticket},{id:'simulator',label:'Simulador',icon:Calculator}] as const
 const defaultFilters={search:'',category:'',unit:'',state:'',sort:'name',page:0}
 
 export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Promise<void>}){
   const [section,setSection]=useState<CatalogSection>('services')
-  const [commercial,setCommercial]=useState<CommercialTab|'discounts'|'promotion'|'coupon'>()
+  const [commercial,setCommercial]=useState<CommercialTab|'discounts'|'promotion'|'coupon'|'simulator'>()
+  const [detail,setDetail]=useState<CatalogService>()
   const [filters,setFilters]=useState<ServiceFilters>(defaultFilters)
   const [version,setVersion]=useState(0)
   const [options,setOptions]=useState<Awaited<ReturnType<typeof loadCatalogOptions>>>()
@@ -48,7 +52,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
   },[shop,version])
 
   useEffect(()=>{
-    if(section!=='services'||commercial)return
+    if(section!=='services'||commercial||detail)return
     let current=true
     setLoading(true);setListError('')
     const timer=setTimeout(()=>{
@@ -60,7 +64,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
       }).catch(error=>{if(current)setListError(error.message)}).finally(()=>{if(current)setLoading(false)})
     },180)
     return ()=>{current=false;clearTimeout(timer)}
-  },[shop,version,section,commercial,filters])
+  },[shop,version,section,commercial,filters,detail])
 
   function filter(patch:Partial<ServiceFilters>){setFilters(value=>({...value,page:0,...patch}))}
   function refreshed(){setVersion(value=>value+1);void onChange()}
@@ -71,7 +75,19 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
     setActionError('')
     const verb=operation==='duplicate'?'Duplicar':entry.active?'Desactivar':'Activar'
     try{
-      if(!await ask({title:verb+' '+labels.noun,message:'¿'+verb+' «'+entry.name+'»?',action:verb,danger:operation==='toggle'&&entry.active}))return
+      let impact=''
+      if(operation==='toggle'&&entry.active){
+        if('price' in entry){
+          const details=await loadServiceDetail(shop,entry.id)
+          impact=' Ya no estará disponible para órdenes nuevas.'
+          if(details.rates.length||details.discounts.length||details.campaigns.length)
+            impact+=' Sus tarifas y beneficios relacionados dejarán de aplicarse a nuevas líneas de este servicio.'
+        }else{
+          const count=entry.services?.[0]?.count??0
+          impact=' Ya no se podrá asignar a otros servicios.'+(count?' Hay '+count+' servicios vinculados. El servidor validará si todavía está en uso.':'')
+        }
+      }
+      if(!await ask({title:verb+' '+labels.noun,message:'¿'+verb+' «'+entry.name+'»?'+impact,action:verb,danger:operation==='toggle'&&entry.active}))return
       await changeCatalog(shop,section,entry.id,operation,operation==='toggle'?{active:!entry.active}:{})
       refreshed()
       success(operation==='duplicate'?'Servicio duplicado correctamente.':'Estado actualizado correctamente.')
@@ -83,6 +99,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
     return <details className="catalog-actions">
       <summary aria-label={'Acciones de '+entry.name}><Ellipsis size={18}/></summary>
       <div>
+        {'price' in entry&&<button className="secondary" onClick={()=>setDetail(entry)}><Eye size={14}/> Ver detalle</button>}
         <button className="secondary" data-action="edit" disabled={saving} onClick={()=>setEditor({section,entry})}><Pencil size={14}/> Editar</button>
         {section==='services'&&<button className="secondary" disabled={saving} onClick={()=>void change(entry,'duplicate')}><Copy size={14}/> Duplicar</button>}
         <button className="secondary" data-action={entry.active?'delete':'advance'} disabled={saving}
@@ -100,16 +117,20 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
     <header className="panel management-page catalog-heading">
       <div className="catalog-heading-copy"><span className="management-icon"><Tags size={22}/></span>
         <div><h2>Catálogo comercial</h2><p className="muted">Administra los servicios, sus unidades, disponibilidad y precios para las órdenes.</p></div></div>
-      {!commercial&&<button className="primary" data-action="create" disabled={!options||!!loadError||saving} onClick={()=>{setActionError('');setEditor({section})}}><Plus size={17}/> {labels.new}</button>}
+      {!commercial&&!detail&&<button className="primary" data-action="create" disabled={!options||!!loadError||saving} onClick={()=>{setActionError('');setEditor({section})}}><Plus size={17}/> {labels.new}</button>}
     </header>
     <nav className="catalog-tabs panel management-page" aria-label="Secciones del catálogo">{tabs.map(({id,label,icon:Icon})=>
       <button key={id} type="button" className="order-pill" aria-pressed={(commercial??section)===id} disabled={saving}
         onClick={()=>{
-          if(id==='availability'||id==='pricing'||id==='discounts'||id==='promotion'||id==='coupon')setCommercial(id)
+          setDetail(undefined)
+          if(id==='simulator'||id==='availability'||id==='pricing'||id==='discounts'||id==='promotion'||id==='coupon')setCommercial(id)
           else {setCommercial(undefined);setSection(id)}
           setActionError('');setListError('')
         }}><Icon size={16}/>{label}</button>)}</nav>
-    {commercial==='discounts'?<DiscountCatalog key={shop} laundry={laundry}/>
+    {detail?<CatalogServiceDetail key={shop+detail.id} shop={shop} service={detail} currency={laundry.currency}
+      back={()=>setDetail(undefined)} open={destination=>{setDetail(undefined);setCommercial(destination)}}/>
+      :commercial==='simulator'?<CatalogSimulator key={shop} laundry={laundry}/>
+      :commercial==='discounts'?<DiscountCatalog key={shop} laundry={laundry}/>
       :commercial==='promotion'||commercial==='coupon'?<CampaignCatalog key={shop+commercial} entity={commercial} laundry={laundry}/>
       :commercial?<CommercialCatalog laundry={laundry} section={commercial} onChange={refreshed}/>:<>
     {section==='services'&&counts&&<dl className="catalog-metrics">
