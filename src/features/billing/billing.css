@@ -162,6 +162,9 @@ dialog.billing-document-dialog{width:min(53rem,calc(100vw - 24px));padding:0}
 .billing-quote-lines li{display:flex;justify-content:space-between;gap:14px;padding:10px 12px}
 .billing-quote-lines li+li{border-top:1px solid var(--bill-line)}
 .billing-quote-lines span{display:block;color:var(--bill-muted);font-size:.82rem}
+.bill-campaign-controls .bill-actions button{display:inline-flex;align-items:center;gap:7px}
+.bill-campaign-lines li{flex-wrap:wrap}
+.bill-campaign-lines li>div:first-child{flex:1;min-width:min(100%,12rem);overflow-wrap:anywhere}
 .billing-quote-lines b,.billing-quote-totals dd{flex-shrink:0;font-variant-numeric:tabular-nums}
 .billing-quote-totals{display:grid;gap:5px;margin-block:12px}
 .billing-quote-totals div{display:flex;justify-content:space-between;gap:10px}

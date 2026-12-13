@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,BadgePercent,Building2,Copy,Ellipsis,Layers3,ListChecks,Pencil,Plus,Ruler,Search,Tags} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BadgePercent,Building2,Copy,Ellipsis,Layers3,ListChecks,Megaphone,Pencil,Plus,Ruler,Search,Tags,Ticket} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {useConfirmation} from '../../components/useConfirmation'
@@ -8,16 +8,18 @@ import {money} from '../../lib/supabase'
 import {CatalogEditor,catalogLabels} from './CatalogEditor'
 import {CommercialCatalog,type CommercialTab} from './CommercialCatalog'
 import {DiscountCatalog} from './DiscountCatalog'
+import {CampaignCatalog} from './CampaignCatalog'
 import {changeCatalog,loadCatalogCounts,loadCatalogOptions,loadCatalogServices,pageSize,type CatalogEntry,type CatalogSection,type ServiceFilters} from './catalogApi'
 import './catalog.css'
 
 const tabs=[{id:'services',label:'Servicios',icon:Tags},{id:'categories',label:'Categorías',icon:Layers3},{id:'units',label:'Unidades de medida',icon:Ruler},
-  {id:'availability',label:'Disponibilidad',icon:Building2},{id:'pricing',label:'Listas de precios',icon:ListChecks},{id:'discounts',label:'Descuentos',icon:BadgePercent}] as const
+  {id:'availability',label:'Disponibilidad',icon:Building2},{id:'pricing',label:'Listas de precios',icon:ListChecks},{id:'discounts',label:'Descuentos',icon:BadgePercent},
+  {id:'promotion',label:'Promociones',icon:Megaphone},{id:'coupon',label:'Cupones',icon:Ticket}] as const
 const defaultFilters={search:'',category:'',unit:'',state:'',sort:'name',page:0}
 
 export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Promise<void>}){
   const [section,setSection]=useState<CatalogSection>('services')
-  const [commercial,setCommercial]=useState<CommercialTab|'discounts'>()
+  const [commercial,setCommercial]=useState<CommercialTab|'discounts'|'promotion'|'coupon'>()
   const [filters,setFilters]=useState<ServiceFilters>(defaultFilters)
   const [version,setVersion]=useState(0)
   const [options,setOptions]=useState<Awaited<ReturnType<typeof loadCatalogOptions>>>()
@@ -103,11 +105,12 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
     <nav className="catalog-tabs panel management-page" aria-label="Secciones del catálogo">{tabs.map(({id,label,icon:Icon})=>
       <button key={id} type="button" className="order-pill" aria-pressed={(commercial??section)===id} disabled={saving}
         onClick={()=>{
-          if(id==='availability'||id==='pricing'||id==='discounts')setCommercial(id)
+          if(id==='availability'||id==='pricing'||id==='discounts'||id==='promotion'||id==='coupon')setCommercial(id)
           else {setCommercial(undefined);setSection(id)}
           setActionError('');setListError('')
         }}><Icon size={16}/>{label}</button>)}</nav>
     {commercial==='discounts'?<DiscountCatalog key={shop} laundry={laundry}/>
+      :commercial==='promotion'||commercial==='coupon'?<CampaignCatalog key={shop+commercial} entity={commercial} laundry={laundry}/>
       :commercial?<CommercialCatalog laundry={laundry} section={commercial} onChange={refreshed}/>:<>
     {section==='services'&&counts&&<dl className="catalog-metrics">
       <div className="panel management-page"><dt>Total de servicios</dt><dd>{counts.total}</dd></div>
