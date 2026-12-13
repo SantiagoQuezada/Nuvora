@@ -112,7 +112,8 @@ export function PaymentReceipt({receipt:r}:{receipt:Receipt}){
         <div><strong>{r.issuer}</strong>{r.issuer_legal_name&&r.issuer_legal_name!==r.issuer&&<p>{r.issuer_legal_name}</p>}{r.issuer_tax_id&&<p>RNC {r.issuer_tax_id}</p>}<p>{r.branch}</p></div></div>
       <div className="bill-doc-identification">
         <h2>{r.source==='legacy'?'Registro histórico':r.advance?'Recibo de anticipo':'Recibo de pago'} {r.number}</h2>
-        <p>{dateTime(r.paid_at)}</p><p>{r.invoice??(r.order?'Orden '+r.order.slice(0,8):r.allocations?.length+' facturas')}</p>
+        <p>{dateTime(r.paid_at)}</p>{r.cash_register&&<p>{r.cash_register} · Turno {r.cash_shift_number}</p>}
+        {r.cash_historical&&<p>Cobro anterior a la integración de Caja</p>}<p>{r.invoice??(r.order?'Orden '+r.order.slice(0,8):r.allocations?.length+' facturas')}</p>
       </div>
     </header>
     {r.customer&&<section className="bill-doc-customer"><span>Cliente</span><strong>{r.customer}</strong></section>}
