@@ -22,7 +22,7 @@ import type { Customer, Delivery, Laundry, Order, Role, Service } from '../lib/m
 import { client, result } from '../lib/supabase'
 import { allowedPaths, initialModule, moduleRoutes, type Module } from './moduleRoutes'
 
-export function Workspace({ laundry, role, profile, displayName,refreshProfile,laundryControls,photo,laundriesPage }: { laundry: Laundry; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode;photo?:string;laundriesPage?:React.ReactNode }) {
+export function Workspace({ laundry, actor, role, profile, displayName,refreshProfile,laundryControls,photo,laundriesPage }: { laundry: Laundry; actor:string; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;laundryControls:React.ReactNode;photo?:string;laundriesPage?:React.ReactNode }) {
   const scope=useBranches(laundry.id,role)
   const {branchId,consolidated}=scope
   const courier = role === 'courier'
@@ -140,7 +140,7 @@ export function Workspace({ laundry, role, profile, displayName,refreshProfile,l
   return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={scope.multiple&&role==='manager'?'Admin de sucursal':roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo} laundryControls={laundryControls}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
       {accountModule?<>{laundriesPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:tab!=='Catálogo'&&tab!=='Caja'&&<BranchControls shop={laundry.id} role={role} scope={scope}/>}
-      {tab==='Caja'&&(role==='owner'||role==='manager'||role==='cashier')&&<CashPage key={laundry.id} laundry={laundry} role={role} branches={scope.available} selectedBranch={branchId}/>}
+      {tab==='Caja'&&(role==='owner'||role==='manager'||role==='cashier')&&<CashPage key={laundry.id} actor={actor} laundry={laundry} role={role} branches={scope.available} selectedBranch={branchId}/>}
       {tab==='Catálogo'&&role==='owner'&&<CatalogPage laundry={laundry} onChange={refresh}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
       {tab==='Clientes'&&<Customers laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
