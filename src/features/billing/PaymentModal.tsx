@@ -2,6 +2,7 @@ import {CreditCard,Plus,X} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {money} from '../../lib/supabase'
 import {BillingError,type BillingApi,type BillingOrder,type CollectionContext,type CollectionMethod,type Receipt} from './billingApi'
+import {PaymentTurn,usePaymentTurn} from './PaymentTurn'
 import type {BatchSelection} from './AllocationDialog'
 import {billingCents as cents} from './billingAmounts'
 import type {CollectionTracker} from './useCollectionRecovery'
@@ -27,11 +28,17 @@ export function PaymentModal({order,batch,currency,api,close,done,tracker}:Payme
   const held=useRef<{command:string;payload:Record<string,unknown>}|null>(null)
   const revisionValid=!!batch||!!order?.id&&Number.isSafeInteger(order.revision)&&order.revision>=0&&
     (order.status!=='issued'||!!order.invoice)
+  const turn=usePaymentTurn(api,currency)
+  const methods=turn.options?.methods??[
+    {code:'cash',name:'Efectivo',requires_reference:false},{code:'debit',name:'Tarjeta de débito',requires_reference:false},
+    {code:'credit',name:'Tarjeta de crédito',requires_reference:false},{code:'transfer',name:'Transferencia',requires_reference:true},
+  ]
+  const requiresReference=(code:string)=>methods.some(method=>method.code===code&&method.requires_reference)
   const balance=Math.round(amount*100)
   const total=lines.reduce((sum,line)=>sum+cents(line.amount),0)
   const over=total>balance
-  const valid=!stale&&!blocking&&revisionValid&&Number.isSafeInteger(balance)&&balance>0&&
-    lines.every(line=>cents(line.amount)>0&&(line.method!=='transfer'||line.reference.trim()))
+  const valid=!stale&&!blocking&&(turn.ready||retry&&!!held.current)&&revisionValid&&Number.isSafeInteger(balance)&&balance>0&&
+    lines.every(line=>cents(line.amount)>0&&methods.some(method=>method.code===line.method)&&(!requiresReference(line.method)||line.reference.trim()))
     &&!over&&(!full||total===balance)
   const cash=(value:number)=>money(value/100,currency)
   const fmtBatch=(value:string)=>cash(cents(value))
@@ -57,9 +64,9 @@ export function PaymentModal({order,batch,currency,api,close,done,tracker}:Payme
       tracker?.record(key.current)
       const methods=lines.map(line=>({...line,amount:(cents(line.amount)/100).toFixed(2),reference:line.reference.trim()}))
       held.current??=batch
-        ?{command:'collect_batch',payload:{customer:batch.customerId,currency,targets:batch.targets,key:key.current,methods}}
+        ?{command:'collect_batch',payload:{customer:batch.customerId,currency,targets:batch.targets,key:key.current,methods,cash_shift:turn.turn?.id}}
         :{command:'collect',payload:{order:order!.id,invoice:order!.status==='issued'?order!.invoice:null,
-          balance:amount,expected_revision:order!.revision,mode:full?'full':'partial',key:key.current,methods}}
+          balance:amount,expected_revision:order!.revision,mode:full?'full':'partial',key:key.current,methods,cash_shift:turn.turn?.id}}
       const receipt=await api<Receipt>(held.current.command,held.current.payload)
       tracker?.resolved(key.current)
       done(receipt)
@@ -117,24 +124,25 @@ export function PaymentModal({order,batch,currency,api,close,done,tracker}:Payme
           const referenceError=touched['ref'+i]&&!line.reference.trim()
           return <div className="bill-method" key={i}>
             <label>Método {i+1}<select value={line.method} onChange={e=>update(i,{method:e.target.value as CollectionMethod['method'],reference:''})}>
-              <option value="cash">Efectivo</option><option value="debit">Tarjeta de débito</option><option value="credit">Tarjeta de crédito</option><option value="transfer">Transferencia</option>
+              {methods.map(method=><option key={method.code} value={method.code}>{method.name}</option>)}
             </select></label>
             <label>Monto<input inputMode="decimal" maxLength={15} placeholder="0.00" value={line.amount}
               aria-invalid={amountError||undefined} aria-describedby={amountError?'amount-error-'+i:undefined}
               onBlur={()=>setTouched(state=>({...state,['amount'+i]:true}))} onChange={e=>update(i,{amount:e.target.value})}/>
               {amountError&&<small className="billing-field-error" id={'amount-error-'+i}>Ingresa un monto mayor que cero, con hasta dos decimales.</small>}
             </label>
-            {line.method==='transfer'&&<label className="billing-transfer-reference">Referencia<input maxLength={60} value={line.reference} aria-required="true" placeholder="Referencia de la operación"
+            {requiresReference(line.method)&&<label className="billing-transfer-reference">Referencia<input maxLength={60} value={line.reference} aria-required="true" placeholder="Referencia de la operación"
               aria-invalid={referenceError||undefined} aria-describedby={referenceError?'ref-error-'+i:undefined}
               onBlur={()=>setTouched(state=>({...state,['ref'+i]:true}))} onChange={e=>update(i,{reference:e.target.value})}/>
               <small>Evita incluir números completos de tarjetas o cuentas.</small>
-              {referenceError&&<small className="billing-field-error" id={'ref-error-'+i}>Escribe la referencia de la transferencia.</small>}
+              {referenceError&&<small className="billing-field-error" id={'ref-error-'+i}>Escribe la referencia del pago.</small>}
             </label>}
             {lines.length>1&&<button type="button" data-action="delete" className="secondary" onClick={()=>{setTouched({});setLines(rows=>rows.filter((_,j)=>i!==j))}}>Quitar método {i+1}</button>}
           </div>
         })}
         <button type="button" className="secondary billing-add" disabled={lines.length>=12} onClick={()=>setLines([...lines,cashLine()])}><Plus size={16}/> Agregar otro método</button>
       </fieldset>
+      <PaymentTurn state={turn} disabled={busy||retry}/>
       <div className="billing-payment-summary" aria-live="polite">
         <span>Total del cobro <strong>{cash(Number.isFinite(total)?total:0)}</strong></span>
         <span>Saldo restante <strong>{Number.isFinite(total)&&!over?cash(balance-total):'—'}</strong></span>

@@ -124,6 +124,7 @@ export function createDemoBilling():BillingApi{
       case 'void_payment':
         result=ledger.corrections(command,payload,invoice)
         break
+      case 'cash_turns': result={enabled:false,turns:[]}; break
       case 'sales_due':
       case 'sales_advance':
       case 'orders':

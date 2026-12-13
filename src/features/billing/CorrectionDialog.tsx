@@ -2,6 +2,7 @@ import {RotateCcw} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {money} from '../../lib/supabase'
 import {BillingError,type BillingApi} from './billingApi'
+import {PaymentTurn,usePaymentTurn} from './PaymentTurn'
 import {billingCents} from './billingAmounts'
 
 export type CorrectionTarget =
@@ -25,6 +26,8 @@ export function CorrectionDialog({target,api,close,done}:{
   const [options,setOptions]=useState<Options>()
   const [operation,setOperation]=useState<Operation>(target.kind==='credit'?'credit_batch':'refund_item')
   const [line,setLine]=useState('')
+  const [refundMethod,setRefundMethod]=useState('')
+  const turn=usePaymentTurn(api,target.currency,operation==='refund_item')
   const [amount,setAmount]=useState('')
   const [creditLines,setCreditLines]=useState<Record<string,string>>({})
   const [reason,setReason]=useState('')
@@ -65,7 +68,7 @@ export function CorrectionDialog({target,api,close,done}:{
     return cents>0&&cents<=Math.round(max*100)
   })
   const valid=!!options&&reason.trim().length>=3
-    &&(usesAmount?(operation==='credit_batch'?creditValid:amountValid):!!options.canVoid)&&(operation!=='refund_item'||!!reference.trim())
+    &&(usesAmount?(operation==='credit_batch'?creditValid:amountValid):!!options.canVoid)&&(operation!=='refund_item'||!!reference.trim()&&(turn.ready||!!request.current))
 
   function dismiss(){
     if(pending.current)return
@@ -77,7 +80,7 @@ export function CorrectionDialog({target,api,close,done}:{
     event.preventDefault()
     if(!valid||pending.current)return
     if(!review){setReview(true);return}
-    const action=request.current??{command:operation,payload:{...params,line,amount:value,reason,reference,key:crypto.randomUUID(),lines:selected.map(([id,entry])=>({line:id,amount:(billingCents(entry)/100).toFixed(2)}))}}
+    const action=request.current??{command:operation,payload:{...params,line,amount:value,reason,reference,refund_method:refundMethod||undefined,cash_shift:turn.turn?.id,key:crypto.randomUUID(),lines:selected.map(([id,entry])=>({line:id,amount:(billingCents(entry)/100).toFixed(2)}))}}
     request.current=action
     pending.current=true
     setBusy(true)
@@ -121,6 +124,11 @@ export function CorrectionDialog({target,api,close,done}:{
         })}
         {operation==='void_payment'&&<p className="billing-hint">Usa la anulación para corregir un cobro que no ocurrió. Para dinero que ya devolviste, registra una devolución.</p>}
         {operation==='refund_item'&&<>
+          <PaymentTurn state={turn} disabled={busy||review}/>
+          {turn.options?.enabled&&<label>Medio de devolución<select value={refundMethod} onChange={e=>setRefundMethod(e.target.value)}>
+            <option value="">Mismo medio del cobro</option>
+            {turn.options.methods?.map(method=><option key={method.code} value={method.code}>{method.name}</option>)}
+          </select></label>}
           <label>{target.kind==='credit'?'Concepto de la factura':'Método original'}<select value={line} onChange={e=>{setLine(e.target.value);setAmount('')}}>
             {options.choices.map(item=><option key={item.id} value={item.id}>{item.name} · {money(item.available,target.currency)}</option>)}
           </select></label>

@@ -5,18 +5,19 @@ import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import type {Laundry,Role} from '../../lib/models'
 import {money} from '../../lib/supabase'
+import {CashMovements} from './CashMovements'
 import {CashEditor,type CashEdit} from './CashEditor'
 import {blankCashFilters,cashAction,dateTime,pageSize,readCash,readOpening,readOpeningRegister,readPendingOpening,storePendingOpening,registerCode,shiftCode,type CashBranch,type CashData,type CashFilters,type CashSection,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
 import './cash.css'
 
 const sections=[{id:'summary',label:'Resumen',icon:LayoutGrid},{id:'registers',label:'Cajas',icon:Wallet},
-  {id:'shifts',label:'Turnos',icon:Clock3},{id:'history',label:'Historial',icon:History}] as const
+  {id:'shifts',label:'Turnos',icon:Clock3},{id:'history',label:'Historial',icon:History},{id:'movements',label:'Movimientos',icon:Banknote}] as const
 const states={open:'Turno abierto',available:'Disponible',inactive:'Inactiva',finished:'Finalizado provisionalmente'}
 const editSuccess={save:'Caja guardada correctamente.',assign:'Responsables actualizados.',open:'Turno abierto correctamente.',finish:'Turno finalizado provisionalmente.'}
 type CashRole=Extract<Role,'owner'|'manager'|'cashier'>
 
 export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:Laundry;actor:string;role:CashRole;branches:CashBranch[];selectedBranch?:string}){
-  const [section,setSection]=useState<CashSection>('summary')
+  const [section,setSection]=useState<CashSection|'movements'>('summary')
   const [branch,setBranch]=useState(selectedBranch??'')
   const [filters,setFilters]=useState<CashFilters>(blankCashFilters)
   const [page,setPage]=useState(0)
@@ -42,7 +43,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
   const displaysRegisters=section==='summary'||section==='registers'
 
   useEffect(()=>{
-    if(invalidRange)return
+    if(invalidRange||section==='movements')return
     let active=true
     const timer=setTimeout(()=>{
       requestTime.current=Date.now()
@@ -121,7 +122,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     }finally{recoveryLock.current=false;setRecovering(false)}
   }
 
-  function navigate(next:CashSection){
+  function navigate(next:CashSection|'movements'){
     setSection(next);setFilters(blankCashFilters);setPage(0);setActionError('')
   }
   function setFilter<K extends keyof CashFilters>(key:K,value:CashFilters[K]){
@@ -148,7 +149,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     <header className="panel management-page cash-heading">
       <div><span className="management-icon"><Wallet size={22}/></span><div><h2>Caja</h2><p className="muted">Administra las cajas y los turnos de trabajo de tu lavandería.</p></div></div>
       <div className="cash-header-actions">
-      <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange}><RefreshCw size={16}/> Actualizar</button>
+      <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange&&section!=='movements'}><RefreshCw size={16}/> Actualizar</button>
       {role==='owner'&&<button className="primary" data-action="create" disabled={!branches.some(b=>b.active)||busy} onClick={()=>setEditor({kind:'save'})}><Plus size={17}/> Nueva caja</button>}
       </div>
     </header>
@@ -160,6 +161,13 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
       <button type="button" className="secondary" disabled={recovering||!pending.fingerprint||retryable===false} onClick={()=>void recover(true)}>Reintentar apertura</button>
       <button type="button" className="secondary" disabled={recovering} onClick={()=>void stopWaiting()}>Dejar de esperar</button>
     </section>}
+    {section==='movements'?<>
+      {branches.length>1&&<div className="panel management-page cash-filters"><label>Sucursal
+        <ManagementSelect value={branch} onChange={event=>setBranch(event.target.value)}>
+          <option value="">Todas las sucursales</option>{branches.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
+        </ManagementSelect></label></div>}
+      <CashMovements key={(branch||'all')+':'+version} shop={shop} actor={actor} branch={branch||undefined} role={role}/>
+    </>:<>
     {data?.metrics&&<dl className="cash-metrics">
       <Metric icon={LayoutGrid} label="Cajas registradas" value={data.metrics.registered}/>
       <Metric icon={Power} label="Cajas activas" hint="Estado administrativo" value={data.metrics.active}/>
@@ -223,6 +231,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
         <button className="secondary" disabled={(page+1)*pageSize>=data.total} aria-label="Página siguiente" onClick={()=>setPage(page+1)}><ArrowRight size={16}/></button>
       </footer>}
     </section>
+    </>}
     {editor&&<CashEditor shop={shop} actor={actor} currency={laundry.currency} role={role} branches={branches} selectedBranch={branch} edit={editor}
       onPending={updatePending} close={()=>setEditor(undefined)} saved={receipt=>{
         setEditor(undefined)

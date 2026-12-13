@@ -62,3 +62,11 @@
 .cash-recovery p{margin:3px 0 0}
 .cash-state[data-state=supervision]{justify-self:start;background:#ffedc2;color:#70410b}
 [data-theme=dark] .cash-state[data-state=supervision]{background:#523a1f;color:#ffe1a2}
+
+.cash-movement-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;padding:0 17px 14px}
+.cash-movement-summary dl{margin:0;display:grid;gap:5px}
+.cash-movement-summary dl div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cash-movement-summary dt,.cash-movement-summary dd{margin:0;overflow-wrap:anywhere}
+.cash-movement-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 17px 14px}
+.cash-movement-actions button{display:inline-flex;align-items:center;gap:6px}
+.cash-movement-badge{justify-self:start}

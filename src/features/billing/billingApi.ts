@@ -8,7 +8,7 @@ export type ConfiguredDiscount=CatalogDiscountOption&{amount:number;revision?:nu
   id:string;name?:string;code?:string;revision?:number;coupon_revision?:number|null;coupon_id:string|null;coupon_code?:string;error?:string;
   conditions?:{minimum_amount:number;minimum_quantity:number;first_purchase:boolean;ends_on:string;target_unit_label?:string|null}
 }|null}
-export type Receipt={id:string;number:string;order:string|null;allocations?:{invoice:string;number:string;order:string;amount:number;balance_after:number}[];invoice?:string;advance?:boolean;customer?:string;issuer?:string;issuer_legal_name?:string;issuer_logo?:string;issuer_tax_id?:string;branch?:string;paid_at:string;actor?:string;currency:string;amount:number;applied?:number;accumulated?:number;balance_after?:number;methods:{name:string;amount:number;reference_suffix?:string}[];status?:string;source?:string;voided_at?:string;void_reason?:string}
+export type Receipt={id:string;number:string;order:string|null;allocations?:{invoice:string;number:string;order:string;amount:number;balance_after:number}[];invoice?:string;advance?:boolean;customer?:string;issuer?:string;issuer_legal_name?:string;issuer_logo?:string;issuer_tax_id?:string;branch?:string;paid_at:string;actor?:string;currency:string;amount:number;applied?:number;accumulated?:number;balance_after?:number;methods:{name:string;amount:number;reference_suffix?:string}[];status?:string;source?:string;voided_at?:string;void_reason?:string;cash_register?:string;cash_shift_number?:number;cash_historical?:boolean}
 export type Invoice={id:string;invoice_number:string|null;status:string;customer_name_snapshot:string|null;customer_tax_id_snapshot?:string;customer_address_snapshot?:string;due_at?:string;payment_condition?:'cash'|'credit';order_id?:string;order_number?:string;issuer_snapshot:{name:string;legal_name?:string;logo?:string;branch:string;tax_id?:string;address?:string;phone?:string;email?:string}|null;currency:string;subtotal:number;discount_total:number;tax_total:number;total:number;issued_at:string|null;configured_discounts?:ConfiguredDiscount[]|null;lines:{id:string;description_snapshot:string;quantity:number;unit_snapshot:string;unit_price:number;discount_amount?:number;tax_amount?:number;embedded_tax?:number;total:number}[]}
 export type BillingApi=<T>(command:string,payload:Record<string,unknown>)=>Promise<T>
 export type BillingErrorKind='stale_order'|'stale_balance'|'conflict'|'forbidden'|'validation'|'unknown'
@@ -26,6 +26,7 @@ function requestError(code:string,message:string,status:number){
     case 'NV002': return new BillingError(message,'stale_balance')
     case 'NV003': return new BillingError('La clave corresponde a otro cobro. Actualiza la lista.','conflict')
     case '42501': return new BillingError('Tu cuenta no tiene permiso para esta operación.','forbidden')
+    case 'NV005':
     case 'P0001': return new BillingError(message,'validation')
   }
   if((status>=400&&status<500&&status!==408&&status!==429)||code?.startsWith('22')){
