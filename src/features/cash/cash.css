@@ -91,3 +91,60 @@
 @media(max-width:355px){
   .cash-history-filters{grid-template-columns:minmax(0,1fr)}
 }
+
+.cash-close-body{padding:0 17px 16px;display:grid;gap:15px}
+.cash-close-workspace header>svg,.cash-close-turn strong{color:var(--management-text)}
+.cash-close-turn{border:1px solid var(--management-line);border-radius:12px;background:var(--management-field);padding:12px 14px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.cash-close-turn p,.cash-close-review h4,.cash-close-actions p{margin:0}
+.cash-close-turn p{margin-top:3px}
+.cash-close-body .management-fields{display:grid;gap:12px;padding:0}
+.cash-close-body :is(textarea,input){width:100%;min-width:0}
+.cash-close-body textarea{resize:vertical;min-height:74px}
+.cash-denominations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:8px}
+.cash-denominations label{padding:9px 10px;border:1px solid var(--management-line);border-radius:10px;background:var(--management-field);font-weight:600}
+.cash-close-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+.cash-close-actions p{margin-right:auto;flex:1 1 220px}
+.cash-close-actions button,.cash-close-cancel summary{display:inline-flex;gap:7px;align-items:center}
+.cash-close-cancel{border-top:1px solid var(--management-line);padding-top:13px}
+.cash-close-cancel summary{cursor:pointer}
+.cash-close-cancel form{margin-top:12px}
+.cash-close-review{display:grid;gap:10px}
+.cash-close-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin:0}
+.cash-close-totals>div{border:1px solid var(--management-line,#dce4ef);border-radius:10px;padding:9px 11px}
+.cash-close-totals dt{font-size:.83em}
+.cash-close-totals dd{font-weight:700;margin:3px 0 0;overflow-wrap:anywhere}
+.cash-close-result{justify-self:start;align-self:center;color:#176140;background:#dcf7e9;border-radius:8px;padding:4px 8px;font-weight:650}
+.cash-close-result[data-result="1"]{color:#724100;background:#fff0c8}
+.cash-close-result[data-result="-1"]{color:#8a2030;background:#ffe5e8}
+[data-theme=dark] .cash-close-workspace .cash-close-result,[data-theme=dark] .cash-close-history .cash-close-result{color:#c5f6db;background:#194336}
+[data-theme=dark] .cash-close-workspace .cash-close-result[data-result="1"],[data-theme=dark] .cash-close-history .cash-close-result[data-result="1"]{color:#ffdfa1;background:#553b18}
+[data-theme=dark] .cash-close-workspace .cash-close-result[data-result="-1"],[data-theme=dark] .cash-close-history .cash-close-result[data-result="-1"]{color:#ffc9d0;background:#532732}
+.cash-close-history{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px}
+.cash-close-history button{white-space:nowrap}
+.cash-close-notice{margin:0;padding:12px 16px;overflow-wrap:anywhere}
+.cash-close-document .cash-close-prose{white-space:pre-wrap;overflow-wrap:anywhere}
+.cash-close-document .cash-close-reference{font-size:.87em;overflow-wrap:anywhere}
+.cash-close-document caption{text-align:left;font-weight:700;padding:10px 0 5px}
+.cash-close-doc-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));gap:8px;margin:10px 0}
+.cash-close-doc-meta dd{margin:2px 0 0;font-weight:600}
+.cash-close-adjustments{border-top:1px solid #dce4ef;padding-top:10px;margin-top:10px}
+.cash-close-adjustments>div{border-top:1px solid #dce4ef;padding:8px 0}
+.cash-close-adjustments h4,.cash-close-adjustments p{margin:2px 0}
+.billing-paper-preview[data-thermal=true] .cash-close-totals,.billing-print.thermal .cash-close-totals{grid-template-columns:1fr}
+@media(max-width:620px){
+  .cash-close-history{grid-template-columns:1fr}
+  .cash-close-history button{justify-self:start}
+}
+@media print{
+  .billing-print .cash-close-totals>div,.billing-print .cash-close-adjustments>div{break-inside:avoid}
+  .billing-print .cash-close-result{color:#111;background:white}
+}
+.cash-close-review-action{flex:1 0 100%}
+.cash-close-review-action summary{cursor:pointer}
+.cash-close-review-action form{margin-top:8px}
+.cash-close-review-action textarea{min-height:65px;width:100%}
+[data-theme=dark] .cash-close-history-panel .secondary,[data-theme=dark] .cash-recovery[aria-label="Recuperación de arqueos y cierres"] .secondary{background:#22314a;color:#dceafe;border-color:#506888}
+[data-theme=dark] .cash-close-history-panel .secondary:disabled{color:#9cacc3;opacity:1}
+@media(max-width:460px){
+  .cash-close-workspace .cash-filters{grid-template-columns:minmax(0,1fr)}
+}
