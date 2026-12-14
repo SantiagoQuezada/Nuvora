@@ -546,8 +546,13 @@ begin
     or not nuvora_private.branch_access(file.laundry_id,file.branch_id) then return false; end if;
   if upload then
     if file.created_by<>actor or file.created_at<now()-interval '30 minutes' then return false; end if;
-    if meta->>'mimetype' is distinct from file.mime or coalesce(meta->>'size','') !~ '^[0-9]{1,8}$' then return false; end if;
-    if (meta->>'size')::integer<>file.size_bytes then return false; end if;
+    -- Storage's authorization probe supplies MIME and contentLength. The completed
+    -- object supplies size and is checked against the reservation below.
+    if meta ? 'mimetype' and meta->>'mimetype' is distinct from file.mime then return false; end if;
+    if meta ? 'size' then
+      if coalesce(meta->>'size','') !~ '^[0-9]{1,8}$' then return false; end if;
+      if (meta->>'size')::integer<>file.size_bytes then return false; end if;
+    end if;
     begin
       staff:=nuvora_private.expense_scope(file.laundry_id,file.branch_id,true);
     exception when insufficient_privilege then return false; end;
@@ -565,13 +570,30 @@ with check(bucket_id='expense-evidence' and nuvora_private.expense_attachment_ac
 
 create function nuvora_private.audit_expense_attachment_upload() returns trigger
 language plpgsql security definer set search_path='' as $$
-declare f public.expense_attachments;
+declare f public.expense_attachments; e public.expenses;
 begin
-  select * into f from public.expense_attachments where path=new.name;
-  if found then
-    perform nuvora_private.append_audit(f.laundry_id,f.branch_id,f.created_by,'expense_activity',f.expense_id,
-      jsonb_build_object('operation','attachment_uploaded','attachment',f.id));
+  if not coalesce(new.metadata ? 'size',false) then return new; end if;
+  select * into strict f from public.expense_attachments where path=new.name;
+  perform 1 from auth.users u where u.id=f.created_by for share;
+  perform 1 from public.memberships m where (m.laundry_id,m.user_id)=(f.laundry_id,f.created_by) for share;
+  perform 1 from public.branches b where (b.laundry_id,b.id)=(f.laundry_id,f.branch_id) for share;
+  perform 1 from public.membership_branches s
+    where (s.laundry_id,s.branch_id,s.user_id)=(f.laundry_id,f.branch_id,f.created_by) for share;
+  select * into strict e from public.expenses where id=f.expense_id for share;
+  if e.state not in ('draft','pending') or f.created_at<now()-interval '30 minutes'
+    or new.metadata->>'mimetype' is distinct from f.mime
+    or coalesce(new.metadata->>'size','') !~ '^[0-9]{1,8}$'
+    or not nuvora_private.account_ready(f.created_by)
+    or not exists(select from public.memberships m join public.branches b on (b.laundry_id,b.id)=(m.laundry_id,f.branch_id)
+      where m.laundry_id=f.laundry_id and m.user_id=f.created_by and m.active and b.active
+      and (m.role='owner' or (m.role in ('manager','cashier') and exists(
+        select from public.membership_branches s where (s.laundry_id,s.branch_id,s.user_id)=(f.laundry_id,f.branch_id,f.created_by))
+        and (m.role<>'cashier' or e.created_by=f.created_by)))) then
+    raise insufficient_privilege;
   end if;
+  if (new.metadata->>'size')::integer<>f.size_bytes then raise insufficient_privilege; end if;
+  perform nuvora_private.append_audit(f.laundry_id,f.branch_id,f.created_by,'expense_activity',f.expense_id,
+    jsonb_build_object('operation','attachment_uploaded','attachment',f.id));
   return new;
 end $$;
 create trigger audit_expense_attachment_upload after insert on storage.objects
@@ -672,7 +694,7 @@ begin
       'payer',nuvora_private.cash_member_name(shop,e.paid_by),
       'files',(select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'path',f.path,'mime',f.mime,'created_at',f.created_at)
         order by f.created_at),'[]') from public.expense_attachments f join storage.objects o on o.bucket_id='expense-evidence' and o.name=f.path
-        where f.expense_id=e.id),
+        where f.expense_id=e.id and o.metadata ? 'size'),
       'disbursements',(select coalesce(jsonb_agg(to_jsonb(d)||jsonb_build_object('actor_name',nuvora_private.cash_member_name(shop,d.actor),
         'turn',s.number,'register',s.register_name_snapshot) order by d.occurred_at),'[]')
         from public.expense_disbursements d join public.cash_shifts s on (s.laundry_id,s.id)=(d.laundry_id,d.shift_id) where d.expense_id=e.id),

@@ -54,6 +54,8 @@ begin
   if (own_count->>'total')::int<>1 then raise exception 'El cajero vio solicitudes ajenas'; end if;
   evidence:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',cash_expense,'mime','application/pdf','name','recibo.pdf','size',20))#>>'{}';
   reserve_after:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',cash_expense,'mime','image/png','name','otro.png','size',19))#>>'{}';
+  if not nuvora_private.expense_attachment_access(evidence,true,'{"mimetype":"application/pdf","contentLength":20}') then
+    raise exception 'No se autorizó la comprobación previa de Storage'; end if;
   insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',evidence,'{"mimetype":"application/pdf","size":20}');
   begin
     insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',evidence||'-otra','{"mimetype":"application/pdf","size":20}');
