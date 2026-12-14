@@ -7,7 +7,7 @@ export async function cashRequestFingerprint(data:object){
   return Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join('')
 }
 
-export async function resolveCashRequest(shop:string,channel:'movement'|'correction',key:string,stopWaiting=false){
+export async function resolveCashRequest(shop:string,channel:'movement'|'correction'|'expense',key:string,stopWaiting=false){
   const {data,error}=await client().rpc('resolve_cash_request',{shop,channel_key:channel,attempt:key,stop_waiting:stopWaiting})
   if(error||!data)throw Error('No se pudo comprobar el resultado. La solicitud sigue pendiente.')
   return data as CashRequestOutcome

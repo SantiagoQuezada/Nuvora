@@ -167,8 +167,7 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
         {tab === 'Facturación' && (branchId?<BillingPage key={'billing:'+branchId} laundry={laundry} branch={branchId} initialInvoice={invoiceLink?.branch===branchId?invoiceLink:undefined} onSales={link=>{setSalesHistory(undefined);setSalesOrder(link&&{...link,branch:branchId});setTab('Ventas')}} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para consultar facturación.</p>)}
         {tab === 'Ventas' && (overview?.enabled?(branchId?<BillingPage key={'sales:'+branchId} laundry={laundry} branch={branchId} sales initialOrder={salesOrder?.branch===branchId?salesOrder:undefined} initialHistory={salesHistory?.branch===branchId?salesHistory.reference:undefined} onMovement={()=>refreshBilling(n=>n+1)}/>:<p className="panel">Selecciona una sucursal para registrar o consultar cobros.</p>):overview?<PaymentRegister laundry={laundry} {...data} refresh={refresh} />:financialStatus)}
         {tab === 'Reportes' && report}
-        {tab === 'Gastos' && !overview && financialStatus}
-        {tab === 'Gastos' && overview && <Expenses billing={overview} branches={scope.multiple?scope.branches:undefined} key={branchId??'todas'} branchId={branchId} canCreate={scope.canWrite} laundry={laundry} darkMode={dark} />}
+        {tab === 'Gastos' && <Expenses key={laundry.id+':'+(branchId??'todas')} laundry={laundry} actor={actor} role={role} branchId={branchId} branches={scope.available} />}
 
         {tab === 'Configuración' && <StoreSettings laundry={laundry} />}
         {tab === 'Configuración' && role==='owner' && overview?.enabled && <section className="panel stack">

@@ -3,12 +3,15 @@ insert into auth.users(id) values ('00a60001-0000-4000-8000-000000000001'),('00a
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000001',true);
 do $$
-declare shop uuid; c uuid; s uuid; o uuid; d uuid; pickup uuid; code text; wrong text; alt uuid;
+declare shop uuid; c uuid; s uuid; o uuid; d uuid; pickup uuid; code text; wrong text; alt uuid; expense_branch uuid;
 begin
   shop := public.create_laundry('Tienda sintética','DOP');
   insert into public.store_settings(laundry_id,email) values(shop,'test@example.invalid');
   update public.store_settings set hours='Horario de prueba' where laundry_id=shop;
-  insert into public.expenses(laundry_id,category,description,amount,spent_on) values(shop,'otros','Gasto sintético',10,current_date);
+  select id into strict expense_branch from public.branches where laundry_id=shop and is_main;
+  perform public.expense_command(shop,expense_branch,'create',jsonb_build_object('concept','Gasto sintético',
+    'category_id',public.expense_read(shop,expense_branch,'categories','{}')->0->>'id','amount','10',
+    'spent_on',(now() at time zone 'America/Santo_Domingo')::date));
   perform public.assign_staff(shop,'00a60001-0000-4000-8000-000000000002','courier');
   insert into public.customers(laundry_id,name) values(shop,'Cliente sintético') returning id into c;
   s:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','10',
