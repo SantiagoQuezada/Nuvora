@@ -1,15 +1,15 @@
 begin;
 do $$
-declare owner_id uuid:=gen_random_uuid(); cashier uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
+declare owner_id uuid:=gen_random_uuid(); cashier uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
   shop uuid; branch uuid; box uuid; turn uuid; new_turn uuid; customer uuid; service uuid; category uuid;
-  control_count_id uuid; surplus uuid; pending uuid; final_count uuid; closure uuid; payload jsonb; close_payload jsonb; control_key uuid:=gen_random_uuid();
+  control_count_id uuid; surplus uuid; pending uuid; cancelled_request uuid; cancelled_count uuid; final_count uuid; closure uuid; payload jsonb; close_payload jsonb; control_key uuid:=gen_random_uuid();
   counts jsonb:='{"1":0,"5":0,"10":0,"20":0,"25":0,"50":0,"100":1,"200":0,"500":0,"1000":0,"2000":0}';
   manual jsonb; other_shift uuid; other_box uuid; move uuid; order_key uuid;
   charge uuid; voidable uuid; component uuid; refund_payload jsonb; void_payload jsonb; refund_result uuid;
   paid uuid; refundable uuid; spend jsonb; e uuid; correction jsonb; recovery jsonb; snap jsonb; report jsonb;
 begin
   insert into auth.users(id,email) values(owner_id,'closure-owner@example.invalid'),(cashier,'closure-cashier@example.invalid'),
-    (outsider,'closure-outsider@example.invalid');
+    (outsider,'closure-outsider@example.invalid'),(manager,'closure-manager@example.invalid');
   perform set_config('request.jwt.claim.sub',outsider::text,true);
   perform public.create_laundry('Otra lavandería','DOP');
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
@@ -17,7 +17,8 @@ begin
   select id into strict branch from public.branches b where b.laundry_id=shop and b.is_main;
   insert into nuvora_private.billing_enabled values(shop);
   insert into public.memberships(laundry_id,user_id,role,staff_name) values(shop,cashier,'cashier','Cajero de arqueo');
-  insert into public.membership_branches values(shop,cashier,branch) on conflict do nothing;
+  insert into public.memberships(laundry_id,user_id,role) values(shop,manager,'manager');
+  insert into public.membership_branches values(shop,cashier,branch),(shop,manager,branch) on conflict do nothing;
   insert into public.customers(laundry_id,name) values(shop,'Cliente cierre') returning id into customer;
   insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado cierre','pieza',100) returning id into service;
   select id into strict category from public.expense_categories where laundry_id=shop and legacy_code='otros';
@@ -50,7 +51,8 @@ begin
   perform public.cash_closure_command(shop,turn,'control',jsonb_build_object('key',gen_random_uuid(),'counts',counts||'{"100":0,"50":1}'));
   pending:=public.cash_closure_command(shop,turn,'request',jsonb_build_object('key',gen_random_uuid()));
   close_payload:=jsonb_build_object('close',pending);
-  perform public.cash_closure_command(shop,turn,'final',close_payload||jsonb_build_object('key',gen_random_uuid(),'counts',counts));
+  cancelled_request:=pending;
+  cancelled_count:=public.cash_closure_command(shop,turn,'final',close_payload||jsonb_build_object('key',gen_random_uuid(),'counts',counts));
   begin
     perform public.cash_closure_command(shop,turn,'confirm',close_payload||jsonb_build_object('key',gen_random_uuid()));
     raise exception 'Cajero confirmó su cierre';
@@ -99,6 +101,11 @@ begin
   pending:=public.cash_closure_command(shop,turn,'request',jsonb_build_object('key',gen_random_uuid()));
   close_payload:=jsonb_build_object('close',pending);
   begin
+    perform public.cash_closure_command(shop,turn,'final',
+      jsonb_build_object('close',cancelled_request,'key',gen_random_uuid(),'counts',counts));
+    raise exception 'Se aceptó un nuevo arqueo de una solicitud cancelada';
+  exception when sqlstate 'NV005' then null; end;
+  begin
     perform public.cash_command(shop,'open',other_box,jsonb_build_object('request',gen_random_uuid(),'fund',0,'responsible',cashier));
     raise exception 'Se abrió otro turno para el responsable revocado';
   exception when insufficient_privilege then null; end;
@@ -143,7 +150,20 @@ begin
   new_turn:=public.cash_command(shop,'open',box,jsonb_build_object('request',gen_random_uuid(),'fund',25));
   refund_payload:=jsonb_build_object('key',gen_random_uuid(),'payment',charge,'line',component,'amount','5','refund_method','cash',
     'reference','CAJA-DEV','reason','Devolución real posterior','cash_shift',new_turn);
+  perform set_config('request.jwt.claim.sub',manager::text,true);
   refund_result:=(public.internal_billing(shop,branch,'refund_item',refund_payload)#>>'{}')::uuid;
+  if public.internal_billing(shop,branch,'refund_item',refund_payload) is distinct from to_jsonb(refund_result) then
+    raise exception 'La devolución del turno nuevo cambió en su reintento'; end if;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  perform public.set_staff_active(shop,manager,false);
+  perform set_config('request.jwt.claim.sub',manager::text,true);
+  if public.resolve_cash_request(shop,'correction',(refund_payload->>'key')::uuid,false) is distinct from '{"status":"confirmed"}'::jsonb then
+    raise exception 'La recuperación con permiso revocado reveló detalles o perdió la confirmación'; end if;
+  begin
+    perform public.internal_billing(shop,branch,'refund_item',refund_payload||jsonb_build_object('key',gen_random_uuid()));
+    raise exception 'El administrador revocado ejecutó una devolución';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
   recovery:=jsonb_build_object('id',refundable,'key',gen_random_uuid(),'revision',3,'amount','10','method','cash',
     'shift',new_turn,'reason','Recuperación real posterior');
   perform public.expense_command(shop,branch,'recover',recovery);
@@ -151,12 +171,24 @@ begin
   if report#>'{rows,0,detail,snapshot}' is distinct from snap or jsonb_array_length(report#>'{rows,0,detail,adjustments}')<>2 then
     raise exception 'Ajustes posteriores cambiaron el comprobante histórico o se duplicaron';
   end if;
+  report:=public.cash_movements_read(shop,branch,jsonb_build_object('summary_shift',new_turn));
+  if (report#>>'{summary,expected}')::numeric is distinct from 30
+    or (report#>>'{summary,expense_correction_cash}')::numeric is distinct from 0
+    or (report#>>'{summary,expense_recovery_cash}')::numeric is distinct from 10 then
+    raise exception 'Una corrección administrativa se duplicó en el efectivo actual: %',report->'summary';
+  end if;
   perform set_config('request.jwt.claim.sub',outsider::text,true);
   begin
     perform public.cash_closure_read(shop,branch,'closures',jsonb_build_object('id',closure));
     raise exception 'Se filtró un cierre de otra lavandería';
   exception when insufficient_privilege then null; end;
   reset role;
+  if not exists(select from nuvora_private.cash_counts c join nuvora_private.cash_close_requests r on r.id=c.request_id
+    where c.id=cancelled_count and r.id=cancelled_request and r.status='cancelled' and c.counted=100 and c.expected=100)
+    or not exists(select from public.audit_log a where a.entity_id=cancelled_request and a.action='cash_close_cancelled'
+      and a.actor_id=cashier and a.cash_context->>'reason'='Revisar la caja')
+    or not exists(select from nuvora_private.cash_closures c where c.id=closure and c.count_id=final_count and c.request_id<>cancelled_request)
+    then raise exception 'No se conservó el conteo cancelado o se reutilizó en el cierre definitivo'; end if;
   if (select expected from nuvora_private.cash_counts where id=control_count_id) is distinct from 100
     or (select count(*) from nuvora_private.cash_counts where laundry_id=shop and request_id is null and difference in (0,5,-50))<>3
     or (select count(*) from public.cash_movements where shift_id=turn)<>5
@@ -166,6 +198,16 @@ begin
     or (select opening_fund from public.cash_shifts where id=new_turn)<>25 then
     raise exception 'Conteo, ajustes o movimientos no concilian';
   end if;
+  if not exists(
+    select from nuvora_private.cash_post_close_corrections a join public.cash_movements m on m.id=a.original_movement
+      join public.payment_voids v on v.payment_id=a.payment_id
+    where a.shift_id=turn and a.amount=m.amount and a.payment_id=m.payment_id and v.payment_id=voidable
+  ) or not exists(
+    select from nuvora_private.cash_post_close_corrections a join public.cash_movements m on m.id=a.original_movement
+      join public.expense_disbursements d on d.id=a.disbursement_id
+    where a.shift_id=turn and a.amount=d.amount and a.amount=m.amount and m.expense_disbursement_id=d.original_id
+      and d.kind='correction' and d.expense_id=paid
+  ) then raise exception 'Las correcciones no concilian con su operación original'; end if;
   if exists(select from pg_proc p where p.oid in ('nuvora_private.cash_lock_for_closing(uuid,uuid)'::regprocedure,
     'nuvora_private.cash_record_post_close(public.cash_movements,uuid,uuid,text)'::regprocedure)
     and has_function_privilege('authenticated',p.oid,'execute')) then raise exception 'Privilegios de Caja demasiado amplios'; end if;

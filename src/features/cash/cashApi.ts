@@ -5,11 +5,11 @@ export type CashBranch={id:string;name:string;active:boolean}
 export type CashStaff={id:string;name:string;assigned:boolean;locked:boolean;enabled:boolean}
 export type Register={id:string;number:number;name:string;description:string|null;branch_id:string;branch_name:string;
   branch_active:boolean;currency:string;active:boolean;revision:number;state:'available'|'open'|'inactive';has_history:boolean;
-  created_at:string;updated_at:string;open_shift:string|null;closing?:boolean}
+  created_at:string;updated_at:string;open_shift:string|null;closing?:boolean;currency_supported?:boolean}
 export type Shift={id:string;number:number;status:'open'|'finished';opened_at:string;register_name:string;register_number:number;
   branch_name:string;opening_fund:number;currency:string;notes:string|null;responsible_name:string;opened_by_name:string;
   finished_by_name:string|null;finished_at:string|null;finish_reason:string|null;can_finish:boolean;needs_supervision:boolean;legacy_names:boolean;closing?:boolean;definitive?:boolean}
-export type CashData={total:number;registers:Register[];shifts:Shift[];metrics:{registered:number;active:number;available:number;opened:number;
+export type CashData={total:number;currency_supported?:boolean;registers:Register[];shifts:Shift[];metrics:{registered:number;active:number;available:number;opened:number;
   funds:{amount:number;currency:string}[]}|null}
 export const pageSize=12
 export const blankCashFilters={search:'',state:'',register:'',responsible:'',from:'',to:''}
@@ -22,7 +22,7 @@ export class CashRejectedError extends Error {}
 
 function cashError(error:{code:string;message:string},fallback:string){
   if(error.code==='42501')return new CashRejectedError('No tienes permiso para consultar o realizar esta operación de caja.')
-  if(error.code==='P0001')return new CashRejectedError(error.message)
+  if(error.code==='P0001'||error.code==='NV005')return new CashRejectedError(error.message)
   if(/^22/.test(error.code))return new CashRejectedError('Revisa los datos de la operación de caja.')
   return Error(fallback)
 }
