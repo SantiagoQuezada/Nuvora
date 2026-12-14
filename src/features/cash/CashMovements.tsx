@@ -10,15 +10,17 @@ import {dateTime,shiftCode} from './cashApi'
 import {cashRequestFingerprint,resolveCashRequest} from './cashRequest'
 
 const labels={collection:'Cobro',advance:'Anticipo',refund:'Devolución',manual_in:'Entrada manual',
-  manual_out:'Retiro manual',compensation:'Compensación',void:'Corrección de cobro'} as const
+  manual_out:'Retiro manual',compensation:'Compensación',void:'Corrección de cobro',
+  expense_payment:'Pago de gasto',expense_correction:'Corrección de gasto sin desembolso real',expense_recovery:'Recuperación de gasto'} as const
 type Kind=keyof typeof labels
 type Row={id:string;number:number;shift_id:string;turn_number:number;branch_id:string;register:string;branch:string;
   kind:Kind;direction:number;amount:number;currency:string;method_code:string;physical_cash:boolean;reason:string;
   reference:string|null;recorded_by_name:string;authorized_by_name?:string;occurred_at:string;payment_number:string|null;receipt_number:string|null;historical_origin:boolean;
-  compensates:number|null;compensated:boolean;can_compensate:boolean}
+  compensates:number|null;compensated:boolean;can_compensate:boolean;expense_number?:number}
 type Summary={id:string;register:string;branch:string;number:number;currency:string;opening_fund:number;expected:number;entries:number;
   withdrawals:number;cash_receipts:number;electronic_receipts:number;cash_refunds:number;electronic_refunds:number;
-  adjustments:number;methods:{method:string;incoming:number|null;outgoing:number|null}[]}
+  adjustments:number;expense_cash?:number;expense_electronic?:number;expense_recovery_cash?:number;expense_recovery_electronic?:number;
+  expense_correction_cash?:number;expense_correction_electronic?:number;methods:{method:string;incoming:number|null;outgoing:number|null}[]}
 type Feed=TurnOptions&{total:number;rows:Row[];summary:Summary|null;history_turns:Pick<CashTurn,'id'|'number'|'register'>[];methods:{code:string;name:string}[]}
 type Edit={kind:'manual_in'|'manual_out';turn:CashTurn}|{kind:'compensation';turn:CashTurn;row:Row}
 const empty={shift:'',register:'',kind:'',method:'',from:'',to:''}
@@ -157,12 +159,13 @@ export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string
         <header><div><small className="cash-code">MOV-{row.number}</small><h4>{labels[row.kind]} · {row.register}</h4>
           <p className="muted">{row.branch} · {shiftCode(row.turn_number)} · {dateTime.format(new Date(row.occurred_at))}</p></div>
           <strong>{row.direction===1?'+':'−'} {money(row.amount,row.currency)}</strong></header>
-        <p className="muted">{methodName(row.method_code)} · {row.physical_cash?'Efectivo físico':'Medio electrónico u otro'}</p>
+        <p className="muted">{methodName(row.method_code)} · {row.kind==='expense_correction'?'Corrección del registro original':row.physical_cash?'Efectivo físico':'Medio electrónico u otro'}</p>
         {row.compensated&&<span className="cash-state cash-movement-badge">Compensado</span>}
         <details className="cash-meta"><summary>Detalle y origen</summary>
           <p>{row.reason}</p><p>Registró · {row.recorded_by_name}</p>{row.authorized_by_name&&<p>Autorizó · {row.authorized_by_name}</p>}{row.reference&&<p>Referencia · {row.reference}</p>}
           {row.payment_number&&<p>Cobro original · {row.payment_number}</p>}
           {row.receipt_number&&<p>Recibo de devolución · {row.receipt_number}</p>}
+          {row.expense_number&&<p>Gasto · GAS-{String(row.expense_number).padStart(5,'0')}</p>}
           {row.historical_origin&&<p>Cobro original anterior a la integración de Caja.</p>}
           {row.compensates&&<p>Compensa · MOV-{row.compensates}</p>}
         </details>
@@ -183,7 +186,12 @@ function MovementSummary({data,methodName}:{data:Summary;methodName:(code:string
   const values=[['opening','Fondo inicial',data.opening_fund],['in','Cobros en efectivo',data.cash_receipts],
     ['electronic','Cobros electrónicos',data.electronic_receipts],['in','Entradas manuales',data.entries],
     ['out','Retiros manuales',data.withdrawals],['out','Devoluciones en efectivo',data.cash_refunds],
-    ['electronic','Devoluciones electrónicas',data.electronic_refunds],['opening','Correcciones de efectivo',data.adjustments]] as const
+    ['electronic','Devoluciones electrónicas',data.electronic_refunds],['opening','Correcciones de efectivo',data.adjustments],
+    ['out','Gastos en efectivo',data.expense_cash??0],['electronic','Gastos electrónicos',data.expense_electronic??0],
+    ['in','Recuperaciones de gastos en efectivo',data.expense_recovery_cash??0],
+    ['electronic','Recuperaciones electrónicas de gastos',data.expense_recovery_electronic??0],
+    ['opening','Correcciones de gastos en efectivo',data.expense_correction_cash??0],
+    ['electronic','Correcciones de gastos electrónicos',data.expense_correction_electronic??0]] as const
   return <div className="cash-movement-summary">
     <div className="cash-card cash-expected"><h4>Efectivo esperado</h4><strong>{money(data.expected,data.currency)}</strong>
       <small>{data.register} · {shiftCode(data.number)} · {data.branch} · {data.currency}</small></div>

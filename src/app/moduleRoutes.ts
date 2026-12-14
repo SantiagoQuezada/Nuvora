@@ -19,7 +19,8 @@ export function allowedPaths(role:Role){
     if(role==='operator')return path==='/app/orders'||path==='/app/customers'||path==='/app/history'
     if(path==='/app/settings')return role==='owner'
     if(path==='/app/users')return role==='owner'||role==='manager'
-    if(path==='/app/reports'||path==='/app/expenses')return role==='owner'||role==='manager'
+    if(path==='/app/reports')return role==='owner'||role==='manager'
+    if(path==='/app/expenses')return role==='owner'||role==='manager'||role==='cashier'
     return true
   })
 }

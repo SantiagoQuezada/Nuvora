@@ -26,8 +26,11 @@ begin
     values(shop,branch_a,customer,service,1,'ready') returning id into order_a;
   insert into public.orders(laundry_id,branch_id,customer_id,service_id,quantity)
     values(shop,branch_b,customer,service,1) returning id into order_b;
-  insert into public.expenses(laundry_id,branch_id,category,description,amount,spent_on)
-    values(shop,branch_a,'otros','Gasto de A',10,current_date),(shop,branch_b,'otros','Gasto de B',10,current_date);
+  foreach actor_id in array array[branch_a,branch_b] loop
+    perform public.expense_command(shop,actor_id,'create',jsonb_build_object('concept','Gasto de prueba',
+      'category_id',public.expense_read(shop,actor_id,'categories','{}')->0->>'id','amount','10',
+      'spent_on',(now() at time zone 'America/Santo_Domingo')::date));
+  end loop;
   insert into public.deliveries(laundry_id,order_id,courier_id,direction,contact_name,address,scheduled_at)
     values(shop,order_a,courier,'dropoff','Cliente A','Calle de prueba',now()) returning id into delivery_a;
   insert into public.deliveries(laundry_id,order_id,direction,contact_name,address,scheduled_at)
@@ -41,8 +44,14 @@ begin
     or (select count(*) from public.deliveries where laundry_id=shop)<>2 then raise exception 'Alcance A incorrecto'; end if;
   update public.orders set status='washing' where id=order_b;
   if found then raise exception 'Actualización fuera de alcance'; end if;
-  delete from public.expenses where laundry_id=shop and branch_id=branch_b;
-  if found then raise exception 'Gasto fuera de alcance'; end if;
+  begin
+    delete from public.expenses where laundry_id=shop and branch_id=branch_b;
+    raise exception 'El borrado directo de gastos está disponible';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.expense_read(shop,branch_b,'list','{}');
+    raise exception 'Gasto fuera de alcance';
+  exception when insufficient_privilege then null; end;
   begin
     perform public.record_payment(shop,order_b,'cash');
     raise exception 'Cobro fuera de alcance';

@@ -16,13 +16,14 @@ begin
   service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado de prueba','price','100',
     'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
     'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='pieza')));
-  insert into public.expenses(laundry_id,branch_id,category,description,amount,spent_on)
-    values(shop,second_branch,'otros','Gasto temporal',75,current_date) returning id into expense;
+  expense:=(public.expense_command(shop,second_branch,'create',jsonb_build_object('concept','Gasto temporal',
+    'category_id',public.expense_read(shop,second_branch,'categories','{}')->0->>'id','amount','75',
+    'spent_on',(now() at time zone 'America/Santo_Domingo')::date))#>>'{}')::uuid;
   if not exists(select from public.expenses where id=expense and amount=75 and branch_id=second_branch) then
     raise exception 'El gasto registrado perdió el importe o la sucursal';
   end if;
-  delete from public.expenses where id=expense;
-  if not found or exists(select from public.expenses where id=expense) then raise exception 'El gasto no se eliminó'; end if;
+  perform public.expense_command(shop,second_branch,'void',jsonb_build_object('id',expense,'revision',0,'key',gen_random_uuid(),'reason','Anulación de prueba'));
+  if not exists(select from public.expenses where id=expense and state='voided') then raise exception 'El gasto no se anuló'; end if;
   update public.customers set name='Cliente actualizado' where id=customer;
   items:=jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1));
   first_order:=public.create_branch_order(shop,principal,customer,now()+interval '1 day','normal','',items);

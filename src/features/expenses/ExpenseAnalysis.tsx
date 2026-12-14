@@ -1,8 +1,20 @@
 import {money} from '../../lib/supabase'
 import type {Expense} from './ExpenseBoard'
+import type {Series} from './expenseApi'
 import './expenses.css'
 
 export type Period={mode:'all'|'day'|'month'|'year'|'range';day:string;month:string;year:string;from:string;to:string}
+export function periodDates(p:Period):{from?:string;to?:string}|undefined{
+  if(p.mode==='all')return {}
+  if(p.mode==='day')return p.day?{from:p.day,to:p.day}:undefined
+  if(p.mode==='range')return p.from&&p.to&&p.from<=p.to?{from:p.from,to:p.to}:undefined
+  if(p.mode==='year')return /^\d{4}$/.test(p.year)&&Number(p.year)>0?{from:p.year+'-01-01',to:p.year+'-12-31'}:undefined
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month))return
+  const [year,month]=p.month.split('-').map(Number)
+  const end=new Date(0)
+  end.setUTCFullYear(year,month,0)
+  return {from:p.month+'-01',to:p.month+'-'+String(end.getUTCDate()).padStart(2,'0')}
+}
 export function inPeriod(date:string,p:Period){
   switch(p.mode){
     case 'all':return true
@@ -40,5 +52,13 @@ export function ExpenseCharts({rows,currency,period}:{rows:Expense[];currency:st
   }
   return <div className="expense-analysis"><Bars title={monthly?'Evolución mensual del gasto':'Evolución diaria del gasto'} entries={[...byTime].sort(([a],[b])=>a.localeCompare(b))} currency={currency}/>
     <Bars title="Gastos por categoría · Selección" entries={[...byCategory].sort((a,b)=>b[1]-a[1])} currency={currency}/></div>
+}
+
+export function ServerExpenseCharts({currency,categories,trend}:{currency:string;categories:Series[];trend:Series[]}){
+  const values=(rows:Series[]):[string,number][]=>rows.filter(row=>row.currency===currency).map(row=>[row.label,Math.round(row.amount*100)])
+  return <div className="expense-analysis">
+    <Bars title="Desembolsos mensuales" entries={values(trend).reverse()} currency={currency}/>
+    <Bars title="Desembolsos por categoría" entries={values(categories)} currency={currency}/>
+  </div>
 }
 
