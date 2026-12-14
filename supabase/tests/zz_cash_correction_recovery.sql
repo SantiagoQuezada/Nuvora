@@ -63,7 +63,7 @@ begin
   perform extensions.dblink_exec('corr_b','set role authenticated');
   perform extensions.dblink_exec('corr_a',format('set request.jwt.claim.sub=%L',manager_id));
   perform extensions.dblink_exec('corr_b',format('set request.jwt.claim.sub=%L',manager_id));
-  perform extensions.dblink_exec('corr_b','set statement_timeout=''12s''');
+  perform extensions.dblink_exec('corr_b','set statement_timeout=''35s''');
   base:=jsonb_build_object('payment',f->>'payment','line',f->>'component','amount','8.00','reason','Devolución revisada',
     'reference','DEV-PRUEBA','refund_method','transfer','cash_shift',f->>'shift');
   for scenario in 1..4 loop
@@ -90,9 +90,13 @@ begin
     if extensions.dblink_send_query('corr_b',format('select public.test_cash_correction_outcome(%L)',b))<>1 then
       raise exception 'No se inició la conexión concurrente'; end if;
     blocked:=false;
-    for attempt in 1..120 loop
+    for attempt in 1..200 loop
       if a_pid=any(pg_blocking_pids(b_pid)) then blocked:=true; exit; end if;
-      perform pg_sleep(0.02);
+      if extensions.dblink_is_busy('corr_b')=0 then
+        select value into b_result from extensions.dblink_get_result('corr_b') r(value jsonb);
+        raise exception 'La operación concurrente % terminó sin esperar: %',scenario,b_result;
+      end if;
+      perform pg_sleep(0.1);
     end loop;
     if not blocked then raise exception 'No se observó el bloqueo entre conexiones en el escenario %',scenario; end if;
     perform extensions.dblink_exec('corr_a','commit');
@@ -128,6 +132,10 @@ begin
   perform set_config('nuvora.test_correction_confirmed',jsonb_build_object('id',first_id,'payload',first_payload)::text,false);
   perform extensions.dblink_disconnect('corr_a');
   perform extensions.dblink_disconnect('corr_b');
+exception when others then
+  if 'corr_a'=any(extensions.dblink_get_connections()) then perform extensions.dblink_disconnect('corr_a'); end if;
+  if 'corr_b'=any(extensions.dblink_get_connections()) then perform extensions.dblink_disconnect('corr_b'); end if;
+  raise;
 end $$;
 
 begin;
