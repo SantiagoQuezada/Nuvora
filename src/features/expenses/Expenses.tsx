@@ -158,10 +158,10 @@ export function Expenses({laundry,actor,role,branchId,branches}:{laundry:Laundry
           <label>Buscar<span className="expense-search"><Search size={16}/><input value={search} type="search" maxLength={120}
             placeholder="Concepto, proveedor o número" onChange={event=>{setSearch(event.target.value);setPage(0)}}/></span></label>
           <label>Categoría<ManagementSelect value={category} onChange={event=>{setCategory(event.target.value);setPage(0)}}>
-            <option value="">Todas las categorías</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="">Todas</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
           </ManagementSelect></label>
           <label>Estado<ManagementSelect value={status} onChange={event=>{setStatus(event.target.value);setPage(0)}}>
-            <option value="">Todos los estados</option>{Object.entries(expenseStates).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+            <option value="">Todos</option>{Object.entries(expenseStates).map(([id,label])=><option key={id} value={id}>{label}</option>)}
             <option value="overdue">Vencido</option>
           </ManagementSelect></label>
         </div>
