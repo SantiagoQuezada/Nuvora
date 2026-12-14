@@ -1,23 +1,27 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Banknote,Building2,CircleCheck,Clock3,History,LayoutGrid,Pencil,Plus,Power,RefreshCw,Search,UsersRound,Wallet} from 'lucide-react'
+import {ArrowLeft,ArrowRight,Banknote,Building2,CircleCheck,Clock3,ClipboardCheck,FileLock2,History,LayoutGrid,Pencil,Plus,Power,RefreshCw,Search,UsersRound,Wallet} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import type {Laundry,Role} from '../../lib/models'
 import {money} from '../../lib/supabase'
 import {CashMovements} from './CashMovements'
+import {CashClosures} from './CashClosures'
+import type {ClosureSection} from './cashClosureApi'
 import {CashEditor,type CashEdit} from './CashEditor'
 import {blankCashFilters,cashAction,dateTime,pageSize,readCash,readOpening,readOpeningRegister,readPendingOpening,storePendingOpening,registerCode,shiftCode,type CashBranch,type CashData,type CashFilters,type CashSection,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
 import './cash.css'
 
 const sections=[{id:'summary',label:'Resumen',icon:LayoutGrid},{id:'registers',label:'Cajas',icon:Wallet},
-  {id:'shifts',label:'Turnos',icon:Clock3},{id:'history',label:'Historial',icon:History},{id:'movements',label:'Movimientos',icon:Banknote}] as const
+  {id:'shifts',label:'Turnos',icon:Clock3},{id:'movements',label:'Movimientos',icon:Banknote},
+  {id:'counts',label:'Arqueos',icon:ClipboardCheck},{id:'closures',label:'Cierres',icon:FileLock2},{id:'history',label:'Historial',icon:History}] as const
 const states={open:'Turno abierto',available:'Disponible',inactive:'Inactiva',finished:'Finalizado provisionalmente'}
 const editSuccess={save:'Caja guardada correctamente.',assign:'Responsables actualizados.',open:'Turno abierto correctamente.',finish:'Turno finalizado provisionalmente.'}
+type CashTab=CashSection|'movements'|ClosureSection
 type CashRole=Extract<Role,'owner'|'manager'|'cashier'>
 
 export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:Laundry;actor:string;role:CashRole;branches:CashBranch[];selectedBranch?:string}){
-  const [section,setSection]=useState<CashSection|'movements'>('summary')
+  const [section,setSection]=useState<CashTab>('summary')
   const [branch,setBranch]=useState(selectedBranch??'')
   const [filters,setFilters]=useState<CashFilters>(blankCashFilters)
   const [page,setPage]=useState(0)
@@ -43,7 +47,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
   const displaysRegisters=section==='summary'||section==='registers'
 
   useEffect(()=>{
-    if(invalidRange||section==='movements')return
+    if(invalidRange||section==='movements'||section==='counts'||section==='closures')return
     let active=true
     const timer=setTimeout(()=>{
       requestTime.current=Date.now()
@@ -122,7 +126,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     }finally{recoveryLock.current=false;setRecovering(false)}
   }
 
-  function navigate(next:CashSection|'movements'){
+  function navigate(next:CashTab){
     setSection(next);setFilters(blankCashFilters);setPage(0);setActionError('')
   }
   function setFilter<K extends keyof CashFilters>(key:K,value:CashFilters[K]){
@@ -149,7 +153,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     <header className="panel management-page cash-heading">
       <div><span className="management-icon"><Wallet size={22}/></span><div><h2>Caja</h2><p className="muted">Administra las cajas y los turnos de trabajo de tu lavandería.</p></div></div>
       <div className="cash-header-actions">
-      <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange&&section!=='movements'}><RefreshCw size={16}/> Actualizar</button>
+      <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange&&section!=='movements'&&section!=='counts'&&section!=='closures'}><RefreshCw size={16}/> Actualizar</button>
       {role==='owner'&&<button className="primary" data-action="create" disabled={!branches.some(b=>b.active)||busy} onClick={()=>setEditor({kind:'save'})}><Plus size={17}/> Nueva caja</button>}
       </div>
     </header>
@@ -161,7 +165,8 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
       <button type="button" className="secondary" disabled={recovering||!pending.fingerprint||retryable===false} onClick={()=>void recover(true)}>Reintentar apertura</button>
       <button type="button" className="secondary" disabled={recovering} onClick={()=>void stopWaiting()}>Dejar de esperar</button>
     </section>}
-    {section==='movements'?<>
+    {section==='counts'||section==='closures'?<CashClosures key={section+':'+branch} shop={shop} actor={actor} branch={branch} branches={branches}
+      chooseBranch={setBranch} section={section} version={version} refresh={refresh}/>:section==='movements'?<>
       {branches.length>1&&<div className="panel management-page cash-filters"><label>Sucursal
         <ManagementSelect value={branch} onChange={event=>setBranch(event.target.value)}>
           <option value="">Todas las sucursales</option>{branches.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
@@ -207,7 +212,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
       {displaysRegisters&&!!data?.registers.length&&<div className="cash-card-grid">{data.registers.map(register=>
         <article className="cash-card" key={register.id}>
           <header><div><small className="cash-code">{registerCode(register.number)}</small><h4>{register.name}</h4></div>
-            <span className="cash-state" data-state={register.state}>{states[register.state]}</span></header>
+            <span className="cash-state" data-state={register.closing?'supervision':register.state}>{register.closing?'Cierre pendiente':states[register.state]}</span></header>
           <p className="muted cash-inline"><Building2 size={14}/> {register.branch_name} · {register.currency}</p>
           {register.description&&<p className="muted">{register.description}</p>}
           {section==='registers'&&<details className="cash-meta"><summary>Información de la caja</summary>
@@ -249,7 +254,7 @@ function ShiftRow({shift,finish}:{shift:Shift;finish:()=>void}){
   return <article className="cash-card cash-shift">
     <header><div><small className="cash-code">{shiftCode(shift.number)}</small><h4>{shift.register_name} · {shift.responsible_name}</h4>
       <p className="muted">{shift.branch_name} · {dateTime.format(new Date(shift.opened_at))}</p></div>
-      <span className="cash-state" data-state={shift.status}>{states[shift.status]}</span></header>
+      <span className="cash-state" data-state={shift.closing?'supervision':shift.status}>{shift.definitive?'Cierre definitivo':shift.closing?'Cierre pendiente':states[shift.status]}</span></header>
     {shift.needs_supervision&&<span className="cash-state" data-state="supervision">Requiere supervisión</span>}
     <strong>{money(shift.opening_fund,shift.currency)} <small className="muted">Fondo inicial</small></strong>
     <details className="cash-meta"><summary>Detalle del turno</summary><p>Responsable · {shift.responsible_name}</p>
