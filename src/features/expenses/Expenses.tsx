@@ -17,12 +17,14 @@ const tabs=[['summary','Resumen',ChartNoAxesCombined],['list','Registro',Clipboa
   ['recurrences','Recurrentes',CalendarClock],['history','Historial',History]] as const
 type Tab=typeof tabs[number][0]
 type DialogKind='detail'|'edit'|'reject'|'review_historical'|MoneyOperation
-type Pending={key:string;fingerprint:string;id:string;branch:string;operation:MoneyOperation}
+type RequestOperation=MoneyOperation|'create'
+type Pending={key:string;fingerprint:string;id?:string;branch:string;operation:RequestOperation}
 
 function readPending(storage:string):Pending|undefined{
   try{
     const value=JSON.parse(localStorage.getItem(storage)??'null')
-    return value&&typeof value.key==='string'&&typeof value.fingerprint==='string'&&Object.hasOwn(moneyLabels,value.operation)?value:undefined
+    return value&&typeof value.key==='string'&&typeof value.fingerprint==='string'&&
+      (value.operation==='create'||Object.hasOwn(moneyLabels,value.operation))?value:undefined
   }catch{return undefined}
 }
 
@@ -34,7 +36,7 @@ export function Expenses({laundry,actor,role,branchId,branches}:{laundry:Laundry
   const [category,setCategory]=useState(''),[status,setStatus]=useState(''),[search,setSearch]=useState(''),[page,setPage]=useState(0)
   const [categories,setCategories]=useState<Category[]>([]),[version,setVersion]=useState(0)
   const [data,setData]=useState<{key:string;value?:ExpenseSummary|ExpensesPage;error?:string}>()
-  const [popup,setPopup]=useState<{kind:DialogKind;id:string;branch:string}>(),[newExpense,setNewExpense]=useState(false)
+  const [popup,setPopup]=useState<{kind:DialogKind;id:string;branch:string}>(),[newExpense,setNewExpense]=useState<string>()
   const [detail,setDetail]=useState<ExpenseDetail>(),[detailError,setDetailError]=useState('')
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
   const locked=useRef(false)
@@ -96,22 +98,28 @@ export function Expenses({laundry,actor,role,branchId,branches}:{laundry:Laundry
       success('Cambios guardados.')
     }catch(e){setError((e as Error).message)}finally{locked.current=false;setBusy(false)}
   }
-  async function saveMoney(operation:MoneyOperation,row:ExpenseDetail,body:Record<string,unknown>){
+  async function submitRequest(operation:RequestOperation,branch:string,body:Record<string,unknown>){
     const previous=readPending(storage)
-    const fingerprint=await cashRequestFingerprint({operation,branch:row.branch_id,...body})
-    if(previous&&(previous.id!==row.id||previous.operation!==operation||previous.fingerprint!==fingerprint)){
+    const id=typeof body.id==='string'?body.id:undefined
+    const fingerprint=await cashRequestFingerprint({operation,branch,...body})
+    if(previous&&(previous.id!==id||previous.operation!==operation||previous.fingerprint!==fingerprint)){
       throw Error('Verifica primero la solicitud pendiente. Para reintentar, conserva sus datos originales.')
     }
-    const attempt=previous??{key:crypto.randomUUID(),fingerprint,id:row.id,branch:row.branch_id,operation}
+    const attempt=previous??{key:crypto.randomUUID(),fingerprint,id,branch,operation}
     try{localStorage.setItem(storage,JSON.stringify(attempt))}catch{throw Error('El navegador no pudo guardar la recuperación de la solicitud.')}
     setPending(attempt)
     try{
-      await expenseCommand(shop,row.branch_id,operation,{...body,key:attempt.key})
-      clear(attempt.key);setPopup(undefined);change();success('Operación registrada correctamente.')
+      const result=await expenseCommand(shop,branch,operation,{...body,key:attempt.key})
+      clear(attempt.key)
+      return result
     }catch(e){
       if(!previous&&e instanceof ExpenseError&&!e.unknown)clear(attempt.key)
       throw e
     }
+  }
+  async function saveMoney(operation:MoneyOperation,row:ExpenseDetail,body:Record<string,unknown>){
+    await submitRequest(operation,row.branch_id,body)
+    setPopup(undefined);change();success('Operación registrada correctamente.')
   }
   async function recover(action:'check'|'retry'|'stop'){
     if(!pending||locked.current)return
@@ -122,7 +130,11 @@ export function Expenses({laundry,actor,role,branchId,branches}:{laundry:Laundry
       const outcome=await resolveCashRequest(shop,'expense',pending.key,action==='stop')
       if(outcome.status==='confirmed'){clear(pending.key);change();success('Operación confirmada.');return}
       if(outcome.status==='rejected'){clear(pending.key);setNotice('Solicitud cerrada sin registrar la operación.');return}
-      if(action==='retry'){open(pending.operation,{id:pending.id,branch_id:pending.branch});return}
+      if(action==='retry'){
+        if(pending.operation==='create')setNewExpense(pending.branch)
+        else if(pending.id)open(pending.operation,{id:pending.id,branch_id:pending.branch})
+        return
+      }
       setNotice('La solicitud todavía está sin confirmar. Puedes verificarla o cerrar el intento.')
     }catch(e){setError((e as Error).message)}finally{locked.current=false;setBusy(false)}
   }
@@ -134,17 +146,17 @@ export function Expenses({laundry,actor,role,branchId,branches}:{laundry:Laundry
   return <section className="expense-page stack" aria-label="Gestión de gastos">
     <header className="panel management-page expense-heading">
       <span className="management-icon"><Wallet size={22}/></span><div><h2>Gastos</h2><p>{branchName??'Sucursales autorizadas'}</p></div>
-      <button className="primary" data-action="create" disabled={!branchId||busy} onClick={()=>setNewExpense(true)}><Plus size={17}/> Nuevo gasto</button>
+      <button className="primary" data-action="create" disabled={!branchId||blocked} onClick={()=>setNewExpense(branchId)}><Plus size={17}/> Nuevo gasto</button>
     </header>
     <nav className="panel management-page expense-tabs" aria-label="Secciones de gastos">
       {tabs.filter(([id])=>manager||id!=='recurrences'&&id!=='categories').map(([id,label,Icon])=>
         <button type="button" key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setPage(0)}}><Icon size={16}/>{label}</button>)}
     </nav>
     {pending&&<section className="panel management-page expense-recovery" aria-label="Solicitud pendiente">
-      <div><strong>Operación de gasto pendiente de verificar</strong><p className="muted">{moneyLabels[pending.operation]}</p></div>
+      <div><strong>Operación de gasto pendiente de verificar</strong><p className="muted">{pending.operation==='create'?'Registro de borrador':moneyLabels[pending.operation]}</p></div>
       <div className="expense-actions">
         <button className="secondary" disabled={busy} onClick={()=>void recover('check')}>Verificar solicitud</button>
-        {manager&&<button className="secondary" disabled={busy} onClick={()=>void recover('retry')}>Reintentar con los mismos datos</button>}
+        {(manager||pending.operation==='create')&&<button className="secondary" disabled={busy} onClick={()=>void recover('retry')}>Reintentar con los mismos datos</button>}
         <button className="secondary" disabled={busy} onClick={()=>void recover('stop')}>Dejar de esperar</button>
       </div>
     </section>}
@@ -223,13 +235,15 @@ export function Expenses({laundry,actor,role,branchId,branches}:{laundry:Laundry
         </footer>}
       </section>}
     </>}
-    {newExpense&&branchId&&<ExpenseEditor shop={shop} branch={branchId} categories={categories} currency={laundry.currency} close={()=>setNewExpense(false)}
-      save={id=>{setNewExpense(false);setTab('list');change();success('Borrador registrado.',()=>open('detail',{id,branch_id:branchId}));}}/>}
+    {newExpense&&<ExpenseEditor categories={categories} currency={laundry.currency} close={()=>setNewExpense(undefined)}
+      write={payload=>submitRequest('create',newExpense,payload)}
+      save={id=>{setNewExpense(undefined);setTab('list');change();success('Borrador registrado.',()=>open('detail',{id,branch_id:newExpense}));}}/>}
     {popup&&!shownDetail&&<p role={detailError?'alert':'status'} className="expense-note">
       {detailError||'Consultando detalle…'} <button className="secondary" onClick={()=>setPopup(undefined)}>Cerrar</button>
     </p>}
     {popup&&shownDetail&&popup.kind==='detail'&&<ExpenseDetails shop={shop} expense={shownDetail} close={()=>setPopup(undefined)} changed={change}/>}
-    {popup&&shownDetail&&popup.kind==='edit'&&<ExpenseEditor shop={shop} branch={popup.branch} expense={shownDetail} categories={categories}
+    {popup&&shownDetail&&popup.kind==='edit'&&<ExpenseEditor expense={shownDetail} categories={categories}
+      write={payload=>expenseCommand(shop,popup.branch,'edit',payload)}
       currency={shownDetail.currency} close={()=>setPopup(undefined)} save={id=>{change();open('detail',{id,branch_id:popup.branch});success('Gasto actualizado.')}}/>}
     {popup&&shownDetail&&(popup.kind==='reject'||popup.kind==='review_historical')&&<ExpenseDecision row={shownDetail} operation={popup.kind}
       close={()=>setPopup(undefined)} save={async payload=>{await expenseCommand(shop,popup.branch,popup.kind,{...payload,id:popup.id,revision:shownDetail.revision});

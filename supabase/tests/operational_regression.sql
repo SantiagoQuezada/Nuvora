@@ -16,7 +16,7 @@ begin
   service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado de prueba','price','100',
     'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
     'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='pieza')));
-  expense:=(public.expense_command(shop,second_branch,'create',jsonb_build_object('concept','Gasto temporal',
+  expense:=(public.expense_command(shop,second_branch,'create',jsonb_build_object('key',gen_random_uuid(),'concept','Gasto temporal',
     'category_id',public.expense_read(shop,second_branch,'categories','{}')->0->>'id','amount','75',
     'spent_on',(now() at time zone 'America/Santo_Domingo')::date))#>>'{}')::uuid;
   if not exists(select from public.expenses where id=expense and amount=75 and branch_id=second_branch) then
