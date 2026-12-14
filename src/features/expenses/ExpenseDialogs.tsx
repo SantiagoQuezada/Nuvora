@@ -22,8 +22,8 @@ export function ExpenseDialog({title,subtitle,children,close,busy=false}:{title:
 
 const formText=(f:FormData,name:string)=>String(f.get(name)??'').trim()
 const fiscalAmount=(f:FormData)=>formText(f,'amount').replace(',','.')
-export function ExpenseEditor({shop,branch,expense,categories,currency,save,close}:{shop:string;branch:string;expense?:ExpenseDetail;
-  categories:Category[];currency:string;save:(id:string)=>void;close:()=>void}){
+export function ExpenseEditor({expense,categories,currency,write,save,close}:{expense?:ExpenseDetail;
+  categories:Category[];currency:string;write:(payload:Record<string,unknown>)=>Promise<string>;save:(id:string)=>void;close:()=>void}){
   const [busy,setBusy]=useState(false),[error,setError]=useState('')
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
@@ -33,9 +33,9 @@ export function ExpenseEditor({shop,branch,expense,categories,currency,save,clos
     if(formText(f,'due_on')&&formText(f,'due_on')<formText(f,'spent_on')){setError('El vencimiento debe ser igual o posterior a la fecha del gasto.');return}
     setBusy(true)
     try{
-      const id=await expenseCommand(shop,branch,expense?'edit':'create',{
+      const id=await write({
         id:expense?.id,revision:expense?.revision,category_id:formText(f,'category'),concept:formText(f,'concept'),
-        description:formText(f,'description'),provider:formText(f,'provider'),amount,spent_on:formText(f,'spent_on'),
+        description:formText(f,'description'),provider:formText(f,'provider'),amount:(billingCents(amount)/100).toFixed(2),spent_on:formText(f,'spent_on'),
         due_on:formText(f,'due_on')||null,reference:formText(f,'reference'),notes:formText(f,'notes'),
       })
       save(id)
@@ -154,10 +154,14 @@ export function ExpenseDecision({row,operation,save,close}:{row:ExpenseRow;opera
   </ExpenseDialog>
 }
 
+// Storage checks size and declared MIME. This local header check is a convenience,
+// not server-side inspection of the uploaded bytes.
 const fileSignatures:Record<string,number[]>={'application/pdf':[37,80,68,70,45],'image/jpeg':[255,216,255],'image/png':[137,80,78,71,13,10,26,10]}
 const verbs:Record<string,string>={create:'Creado',edit:'Editado',submit:'Enviado a aprobación',revise:'Devuelto a borrador',approve:'Aprobado',reject:'Rechazado',
   pay:'Pagado',void:'Anulado',correct:'Desembolso corregido',recover:'Dinero recuperado',review_historical:'Histórico revisado',
   recurrence_generate:'Generado por recurrencia',attachment_reserved:'Comprobante reservado',attachment_uploaded:'Comprobante adjuntado'}
+const auditFields={concept:'Concepto',description:'Descripción',amount:'Importe',category:'Categoría',provider:'Beneficiario',
+  spent_on:'Fecha del gasto',due_on:'Vencimiento',reference:'Referencia documental'}
 
 export function ExpenseDetails({shop,expense,close,changed}:{shop:string;expense:ExpenseDetail;close:()=>void;changed:()=>void}){
   const [busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -203,7 +207,11 @@ export function ExpenseDetails({shop,expense,close,changed}:{shop:string;expense
           {d.reference&&<p>Referencia {d.reference}</p>}<p>{d.reason}</p></article>)}</section>}
       {!!expense.events.length&&<section className="expense-detail-section"><h3>Actividad</h3>
         {expense.events.map(e=><article key={e.id}><strong>{verbs[e.details.operation]??'Actualizado'}</strong>
-          <small>{e.actor} · {expenseTime.format(new Date(e.occurred_at))}</small>{e.details.reason&&<p>{e.details.reason}</p>}</article>)}</section>}
+          <small>{e.actor} · {expenseTime.format(new Date(e.occurred_at))}</small>{e.details.reason&&<p>{e.details.reason}</p>}
+          {e.details.before&&e.details.after&&<details><summary>Ver valores modificados</summary>
+            {Object.entries(auditFields).filter(([field])=>Object.hasOwn(e.details.after??{},field)).map(([field,label])=>
+              <p key={field}><strong>{label}</strong> {e.details.before?.[field]??'Sin dato'} → {e.details.after?.[field]??'Sin dato'}</p>)}
+          </details>}</article>)}</section>}
       {error&&<p className="management-alert" role="alert">{error}</p>}
       <footer><button type="button" className="secondary" disabled={busy} onClick={close}>Cerrar</button></footer>
     </div>

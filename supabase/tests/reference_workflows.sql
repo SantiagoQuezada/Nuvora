@@ -9,7 +9,7 @@ begin
   insert into public.store_settings(laundry_id,email) values(shop,'test@example.invalid');
   update public.store_settings set hours='Horario de prueba' where laundry_id=shop;
   select id into strict expense_branch from public.branches where laundry_id=shop and is_main;
-  perform public.expense_command(shop,expense_branch,'create',jsonb_build_object('concept','Gasto sintético',
+  perform public.expense_command(shop,expense_branch,'create',jsonb_build_object('key',gen_random_uuid(),'concept','Gasto sintético',
     'category_id',public.expense_read(shop,expense_branch,'categories','{}')->0->>'id','amount','10',
     'spent_on',(now() at time zone 'America/Santo_Domingo')::date));
   perform public.assign_staff(shop,'00a60001-0000-4000-8000-000000000002','courier');

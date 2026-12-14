@@ -36,7 +36,7 @@ begin
 
   perform set_config('request.jwt.claim.sub',cashier_id::text,true);
   set local role authenticated;
-  cash_expense:=(public.expense_command(shop,branch,'create',input)#>>'{}')::uuid;
+  cash_expense:=(public.expense_command(shop,branch,'create',input||jsonb_build_object('key',gen_random_uuid()))#>>'{}')::uuid;
   perform public.expense_command(shop,branch,'submit',jsonb_build_object('id',cash_expense,'revision',0));
   begin
     perform public.expense_command(shop,branch,'approve',jsonb_build_object('id',cash_expense,'revision',1));
@@ -47,7 +47,7 @@ begin
     raise exception 'Un cajero pagó un gasto';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.expense_command(shop,other_branch,'create',input);
+    perform public.expense_command(shop,other_branch,'create',input||jsonb_build_object('key',gen_random_uuid()));
     raise exception 'Un cajero operó otra sucursal';
   exception when insufficient_privilege then null; end;
   own_count:=public.expense_read(shop,branch,'list','{}');
@@ -123,7 +123,7 @@ begin
   exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',manager_id::text,true);
   for i in 1..2 loop
-    d:=(public.expense_command(shop,branch,'create',input||jsonb_build_object('amount',case when i=1 then '35' else '30' end))#>>'{}')::uuid;
+    d:=(public.expense_command(shop,branch,'create',input||jsonb_build_object('key',gen_random_uuid())||jsonb_build_object('amount',case when i=1 then '35' else '30' end))#>>'{}')::uuid;
     perform public.expense_command(shop,branch,'submit',jsonb_build_object('id',d,'revision',0));
     perform public.expense_command(shop,branch,'approve',jsonb_build_object('id',d,'revision',1));
     if i=1 then online_expense:=d; else small_expense:=d; end if;
@@ -184,7 +184,7 @@ begin
   exception when sqlstate 'NV005' then null; end;
   perform public.expense_command(shop,null,'category_toggle',jsonb_build_object('id',category,'revision',1));
   begin
-    perform public.expense_command(shop,branch,'create',input);
+    perform public.expense_command(shop,branch,'create',input||jsonb_build_object('key',gen_random_uuid()));
     raise exception 'Se usó una categoría desactivada';
   exception when sqlstate 'NV005' then null; end;
   r:=public.cash_movements_read(shop,branch,jsonb_build_object('summary_shift',turn));

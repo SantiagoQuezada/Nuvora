@@ -27,7 +27,7 @@ begin
   insert into public.orders(laundry_id,branch_id,customer_id,service_id,quantity)
     values(shop,branch_b,customer,service,1) returning id into order_b;
   foreach actor_id in array array[branch_a,branch_b] loop
-    perform public.expense_command(shop,actor_id,'create',jsonb_build_object('concept','Gasto de prueba',
+    perform public.expense_command(shop,actor_id,'create',jsonb_build_object('key',gen_random_uuid(),'concept','Gasto de prueba',
       'category_id',public.expense_read(shop,actor_id,'categories','{}')->0->>'id','amount','10',
       'spent_on',(now() at time zone 'America/Santo_Domingo')::date));
   end loop;

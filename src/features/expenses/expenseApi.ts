@@ -13,7 +13,8 @@ export type Disbursement={id:string;kind:'payment'|'recovery'|'correction';amoun
 export type ExpenseDetail=ExpenseRow&{description:string;notes:string|null;provider:string|null;reference:string|null;
   creator:string;approver:string|null;payer:string|null;reason:string|null;created_at:string;paid_at:string|null;approved_at:string|null;
   files:{id:string;name:string;path:string;mime:string;created_at:string}[];disbursements:Disbursement[];
-  events:{id:number;actor:string;occurred_at:string;details:{operation:string;state?:ExpenseState;reason?:string}}[]}
+  events:{id:number;actor:string;occurred_at:string;details:{operation:string;state?:ExpenseState;reason?:string;
+    before?:Record<string,string|number|null>;after?:Record<string,string|number|null>}}[]}
 export type ExpensesPage={rows:ExpenseRow[];total:number}
 export type ExpenseTotals={currency:string;registered:number;pending:number;approved:number;overdue:number;historical_count:number;
   historical:number;unpaid:number;paid:number;recovered:number}
