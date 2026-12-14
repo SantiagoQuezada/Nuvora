@@ -148,3 +148,21 @@
 @media(max-width:460px){
   .cash-close-workspace .cash-filters{grid-template-columns:minmax(0,1fr)}
 }
+
+.cash-reconciliation-content{display:grid;gap:12px;padding:0 17px 16px;min-width:0}
+.cash-reconciliation-content>p,.cash-reconciliation-content h3{margin:0}
+.cash-reconciliation-period{margin:0;padding:0 17px 16px;font-size:.875rem}
+.cash-reconciliation-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:10px}
+.cash-reconciliation-values{display:grid;gap:6px;margin:0;font-size:.85rem}
+.cash-reconciliation-values>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cash-reconciliation-values dd{margin:0;font-weight:650;text-align:right;overflow-wrap:anywhere}
+.cash-reconciliation-switch{padding:0 17px 12px;display:flex;flex-wrap:wrap;gap:8px}
+.cash-reconciliation-dialog .cash-reconciliation-content{padding:15px 20px 20px}
+.cash-reconciliation-ids{font-size:.83rem;overflow-wrap:anywhere}
+.cash-reconciliation-ids dd{margin:0 0 6px;color:var(--management-muted)}
+.cash-reconciliation-dialog summary,.cash-reconciliation-cards summary{cursor:pointer}
+[data-theme=dark] .cash-reconciliation-switch .order-pill:not([aria-pressed=true]),
+[data-theme=dark] .cash-reconciliation .secondary,.cash-reconciliation-dialog[data-theme=dark] .secondary{
+  background:#22314a;color:#dceafe;border-color:#506888
+}
+.cash-reconciliation :focus-visible,.cash-reconciliation-dialog :focus-visible{outline:2px solid #5784eb;outline-offset:2px}

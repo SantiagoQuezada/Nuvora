@@ -182,6 +182,19 @@ begin
     perform public.cash_closure_read(shop,branch,'closures',jsonb_build_object('id',closure));
     raise exception 'Se filtró un cierre de otra lavandería';
   exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  report:=public.cash_reconciliation(shop,jsonb_build_object('branch',branch,'status','all'));
+  if (report#>>'{counts,difference}')::int is distinct from 0 or (report#>>'{counts,matched}')::int<12
+    or (report#>>'{adjustments,0,voids}')::numeric is distinct from 40
+    or (report#>>'{adjustments,0,expense_corrections}')::numeric is distinct from 20
+    or not exists(select from jsonb_array_elements(report->'totals') t where t->>'method_code' is null
+      and (t->>'gross')::numeric=80 and (t->>'refunds')::numeric=5 and (t->>'recoveries')::numeric=10 and (t->>'expenses')::numeric=40)
+    then raise exception 'Conciliación falsa o ajustes incorrectos: %, %, %',report->'counts',report->'totals',report->'adjustments';
+  end if;
+  report:=public.cash_reconciliation(shop,jsonb_build_object('branch',branch,'shift',new_turn,'status','all'));
+  if (report#>>'{balances,0,expected}')::numeric is distinct from 30 or jsonb_array_length(report->'adjustments')<>0
+    or (report#>>'{counts,difference}')::int is distinct from 0 then
+    raise exception 'El turno nuevo recibió ajustes o efectivo ficticio'; end if;
   reset role;
   if not exists(select from nuvora_private.cash_counts c join nuvora_private.cash_close_requests r on r.id=c.request_id
     where c.id=cancelled_count and r.id=cancelled_request and r.status='cancelled' and c.counted=100 and c.expected=100)
