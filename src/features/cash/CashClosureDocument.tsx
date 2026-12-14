@@ -2,9 +2,8 @@ import type {ReactNode} from 'react'
 import {FieldError,ManagementForm} from '../../components/ManagementForm'
 import {DocumentDialog} from '../billing/BillingDocuments'
 import '../billing/billing.css'
-import {money} from '../../lib/supabase'
 import {dateTime,shiftCode} from './cashApi'
-import {closureNumber,countNumber,type HistoryRow} from './cashClosureApi'
+import {closureMoney,closureNumber,countNumber,type HistoryRow} from './cashClosureApi'
 import {CountTotals} from './CashClosureForm'
 
 const movementLabels:Record<string,string>={collection:'Cobro',advance:'Anticipo',refund:'Devolución',manual_in:'Entrada manual',
@@ -15,7 +14,7 @@ const instant=(value:string)=>dateTime.format(new Date(value))
 export function CashClosureDocument({row,close,children,review}:{row:HistoryRow;close:()=>void;children?:ReactNode;review?:(reason:string)=>Promise<void>}){
   const {snapshot,number,resolution,adjustments}=row.detail
   const code=snapshot?closureNumber(number):countNumber(number)
-  const format=(value:number)=>money(value,row.currency)
+  const format=(value:number)=>closureMoney(value,row.currency)
   const reason=(data:FormData)=>String(data.get('resolution')??'').trim()
   const reviewAction=review&&<details className="cash-close-review-action"><summary>Revisar diferencia</summary>
     <ManagementForm validate={(data):Record<string,string>=>reason(data).length<3?{resolution:'Escribe el motivo y la resolución de la diferencia.'}:{}}
@@ -42,6 +41,7 @@ export function CashClosureDocument({row,close,children,review}:{row:HistoryRow;
           <div><dt>Confirmado por</dt><dd>{snapshot.supervisor}</dd></div>
         </dl>
         <CountTotals {...snapshot} currency={row.currency}/>
+        {snapshot.count_source==='supervised_total'&&<p className="cash-close-prose"><strong>Conteo supervisado en moneda histórica</strong> {snapshot.count_justification}</p>}
         {resolution&&<p className="cash-close-prose"><strong>Resolución administrativa</strong> {resolution}</p>}
         {snapshot.movements.length>0&&<table className="bill-receipt-allocations">
           <caption>Movimientos incluidos en el corte</caption>
@@ -63,9 +63,10 @@ export function CashClosureDocument({row,close,children,review}:{row:HistoryRow;
         {children}
         {row.detail.review?<p className="cash-close-prose"><strong>Revisión de {row.detail.review.supervisor} · {instant(row.detail.review.date)}</strong> {row.detail.review.resolution}</p>:
           !row.detail.request_id&&row.difference!==0&&<p>Pendiente de revisión administrativa.</p>}
-        {row.detail.denominations&&<table className="bill-receipt-allocations">
+        {row.detail.denominations&&Object.keys(row.detail.denominations).length===0&&<p>Conteo por total físico supervisado.</p>}
+        {!!Object.keys(row.detail.denominations??{}).length&&<table className="bill-receipt-allocations">
           <caption>Denominaciones contadas</caption><thead><tr><th scope="col">Denominación</th><th scope="col">Cantidad</th></tr></thead>
-          <tbody>{Object.entries(row.detail.denominations).sort(([a],[b])=>Number(b)-Number(a)).map(([key,quantity])=>
+          <tbody>{Object.entries(row.detail.denominations??{}).sort(([a],[b])=>Number(b)-Number(a)).map(([key,quantity])=>
             <tr key={key}><td>{format(Number(key))}</td><td>{quantity}</td></tr>)}</tbody>
         </table>}
         {row.detail.notes&&<p className="cash-close-prose"><strong>Observaciones</strong> {row.detail.notes}</p>}

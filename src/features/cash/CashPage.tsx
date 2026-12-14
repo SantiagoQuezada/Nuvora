@@ -154,11 +154,14 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
       <div><span className="management-icon"><Wallet size={22}/></span><div><h2>Caja</h2><p className="muted">Administra las cajas y los turnos de trabajo de tu lavandería.</p></div></div>
       <div className="cash-header-actions">
       <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange&&section!=='movements'&&section!=='counts'&&section!=='closures'}><RefreshCw size={16}/> Actualizar</button>
-      {role==='owner'&&<button className="primary" data-action="create" disabled={!branches.some(b=>b.active)||busy} onClick={()=>setEditor({kind:'save'})}><Plus size={17}/> Nueva caja</button>}
+      {role==='owner'&&<button className="primary" data-action="create" disabled={!branches.some(b=>b.active)||busy||loaded?.data?.currency_supported===false} onClick={()=>setEditor({kind:'save'})}><Plus size={17}/> Nueva caja</button>}
       </div>
     </header>
     <nav className="panel cash-tabs" aria-label="Secciones de caja">{sections.map(({id,label,icon:Icon})=>
       <button type="button" className="order-pill" aria-pressed={section===id} key={id} onClick={()=>navigate(id)}><Icon size={16}/>{label}</button>)}</nav>
+    {loaded?.data?.currency_supported===false&&role==='owner'&&<p className="management-alert cash-message" role="status">
+      Caja no admite nuevas cajas en {laundry.currency}. Los turnos de esa moneda que siguen abiertos requieren un cierre supervisado.
+    </p>}
     {pending&&<section className="panel cash-recovery" aria-label="Apertura pendiente de verificar">
       <div><strong>Apertura pendiente de verificar</strong><p className="muted" role="status">{recoveryMessage||(pending.fingerprint?'Consulta el resultado antes de iniciar otra apertura.':'Puedes verificar esta solicitud anterior o dejar de esperar.')}</p></div>
       <button type="button" className="secondary" disabled={recovering} onClick={()=>void recover(false)}>Verificar apertura</button>
@@ -219,7 +222,8 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
             <p>Creada · {dateTime.format(new Date(register.created_at))}</p><p>Actualizada · {dateTime.format(new Date(register.updated_at))}</p></details>}
           <footer>
             {register.open_shift&&<button className="secondary" onClick={()=>openShift(register)}><Clock3 size={15}/> Ver turno</button>}
-            {register.state==='available'&&role!=='manager'&&<button className="primary" data-action="advance" disabled={!!pending} onClick={()=>setEditor({kind:'open',register})}><Plus size={15}/> Abrir turno</button>}
+            {register.currency_supported===false&&<p className="muted">Moneda histórica · apertura no disponible</p>}
+            {register.state==='available'&&register.currency_supported!==false&&role!=='manager'&&<button className="primary" data-action="advance" disabled={!!pending} onClick={()=>setEditor({kind:'open',register})}><Plus size={15}/> Abrir turno</button>}
             {role==='owner'&&section==='registers'&&<>
               <button className="secondary" data-action="edit" onClick={()=>setEditor({kind:'save',register})}><Pencil size={14}/> Editar</button>
               <button className="secondary" onClick={()=>setEditor({kind:'assign',register})}><UsersRound size={15}/> Responsables</button>

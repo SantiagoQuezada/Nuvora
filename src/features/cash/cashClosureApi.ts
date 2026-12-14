@@ -10,11 +10,15 @@ export type ClosingTurn={id:string;number:number;register:string;branch:string;c
 type Adjustment={id:string;amount:number;method:string;actor:string;reason:string;date:string;payment:string|null;disbursement:string|null;origin:string}
 type Breakdown={kind:string;method_code:string;method_name:string|null;direction:number;amount:number}
 export type ClosureSnapshot={shift_number:number;register:string;branch:string;responsible:string;requester:string;counter:string;supervisor:string;
-  opened_at:string;requested_at:string;opening_fund:number;expected:number;counted:number;difference:number;movements:Breakdown[]}
+  opened_at:string;requested_at:string;opening_fund:number;expected:number;counted:number;difference:number;count_source?:'supervised_total';count_justification?:string;movements:Breakdown[]}
 export type HistoryRow={id:string;occurred_at:string;difference:number;branch:string;register:string;responsible_name:string;shift_number:number;currency:string;
   detail:{number:number;shift_id?:string;review?:{supervisor:string;date:string;resolution:string};snapshot?:ClosureSnapshot;resolution?:string;adjustments?:Adjustment[];denominations?:Record<string,number>;
     actor_name?:string;expected?:number;counted?:number;notes?:string;justification?:string;request_id?:string;close_status?:string}}
 type ClosureData={supervisor:boolean;turns:ClosingTurn[];rows:HistoryRow[]}
+
+export const closureMoney=(value:number,currency:string)=>new Intl.NumberFormat(currency==='DOP'?'es-DO':'es',{
+  style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2,
+}).format(value)
 
 export const closurePageSize=12
 export const blankClosureFilters:ClosureFilters={from:'',to:'',register:'',responsible:'',result:''}

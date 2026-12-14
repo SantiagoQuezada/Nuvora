@@ -3,10 +3,9 @@ import {ArrowLeft,ArrowRight,ClipboardCheck,FileLock2} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
-import {money} from '../../lib/supabase'
 import {CashRejectedError,dateTime,shiftCode,type CashBranch} from './cashApi'
 import {cashRequestFingerprint,resolveCashRequest} from './cashRequest'
-import {blankClosureFilters,clearClosingJournal,closingJournalKey,closureNumber,closurePageSize,countNumber,pendingFinancialOperations,
+import {blankClosureFilters,clearClosingJournal,closingJournalKey,closureMoney,closureNumber,closurePageSize,countNumber,pendingFinancialOperations,
   readClosingJournal,readClosures,sendClosure,storeClosingJournal,type ClosureFilters,type ClosureOperation,type ClosureSection,type HistoryRow} from './cashClosureApi'
 import {CashClosureForm,CountTotals,countResult} from './CashClosureForm'
 import {CashClosureDocument} from './CashClosureDocument'
@@ -115,7 +114,7 @@ export function CashClosures({shop,actor,branch,branches,chooseBranch,section,ve
         <button className="secondary" disabled={checking} onClick={()=>void verify(true)}>Descartar envío</button></>}
     </section>}
     {!!external.length&&<div className="management-alert cash-close-notice" role="status">
-      Pendientes de verificar en este navegador: {external.join(', ')}. Consulta su resultado en el módulo correspondiente.
+      Solicitudes guardadas en este navegador: {external.join(', ')}. Consulta su resultado en el módulo correspondiente.
     </div>}
     <section className="panel management-page cash-results cash-close-workspace" aria-label={section==='counts'?'Arqueos':'Cierres'}>
       <header><Icon size={19} aria-hidden="true"/><h3>{section==='counts'?'Arqueo de control':'Cierre de turno'}</h3></header>
@@ -133,6 +132,7 @@ export function CashClosures({shop,actor,branch,branches,chooseBranch,section,ve
           <p className="muted">{turn.branch} · {turn.responsible} · {turn.currency}</p></div>
           <span className="cash-state" data-state={turn.close?'supervision':'open'}>{turn.close?'Cierre pendiente':'Turno operativo'}</span>
         </div>
+        {section==='closures'&&!turn.close&&<p className="muted">El aviso de recuperación solo revisa este navegador. Verifica cualquier envío pendiente desde el dispositivo donde se inició.</p>}
         <CashClosureForm key={section+turn.id+(turn.close??'')+(turn.count?'counted':'')} turn={turn} section={section}
           supervisor={!!data?.supervisor} submit={submit}/>
       </div>}
@@ -159,7 +159,7 @@ export function CashClosures({shop,actor,branch,branches,chooseBranch,section,ve
           <div><strong>{section==='counts'?countNumber(row.detail.number):closureNumber(row.detail.number)}</strong>
             <p className="muted">{row.register} · {shiftCode(row.shift_number)} · {row.branch}</p>
             <p className="muted">{row.responsible_name} · {dateTime.format(new Date(row.occurred_at))}</p></div>
-          <span className="cash-close-result" data-result={Math.sign(row.difference)}>{countResult(row.difference)} · {money(row.difference,row.currency)}</span>
+          <span className="cash-close-result" data-result={Math.sign(row.difference)}>{countResult(row.difference)} · {closureMoney(row.difference,row.currency)}</span>
           <button className="secondary" onClick={()=>void openDetails(row)}>{section==='counts'?'Ver arqueo':'Ver comprobante'}</button>
         </article>)}</div>}
       {(page>0||(data?.rows.length??0)>closurePageSize)&&<nav className="cash-pages" aria-label="Páginas de historial">

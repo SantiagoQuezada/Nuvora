@@ -16,7 +16,7 @@ begin;
 do $$
 declare owner_id uuid:=gen_random_uuid(); manager_id uuid:=gen_random_uuid();
   shop uuid; branch uuid; box uuid; turn uuid; customer uuid; service uuid; category uuid;
-  charge uuid; component uuid; expense uuid; ord uuid; paid jsonb;
+  charge uuid; collection_key uuid:=gen_random_uuid(); component uuid; expense uuid; ord uuid; paid jsonb;
 begin
   insert into auth.users(id,email) values(owner_id,'race-close-owner@example.invalid'),(manager_id,'race-close-manager@example.invalid');
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
@@ -35,7 +35,7 @@ begin
       jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
     if i=1 then
       paid:=public.internal_billing(shop,branch,'collect',jsonb_build_object('order',ord,'balance',100,
-        'expected_revision',0,'mode','partial','key',gen_random_uuid(),'cash_shift',turn,'methods','[{"method":"cash","amount":40}]'::jsonb));
+        'expected_revision',0,'mode','partial','key',collection_key,'cash_shift',turn,'methods','[{"method":"cash","amount":40}]'::jsonb));
       charge:=(paid->>'id')::uuid;
       select id into strict component from public.payment_items where payment_id=charge;
     end if;
@@ -45,14 +45,14 @@ begin
   perform public.expense_command(shop,branch,'submit',jsonb_build_object('id',expense,'revision',0));
   perform public.expense_command(shop,branch,'approve',jsonb_build_object('id',expense,'revision',1));
   perform set_config('nuvora.test_close_fixture',jsonb_build_object('shop',shop,'branch',branch,'owner',owner_id,'manager',manager_id,
-    'turn',turn,'order',ord,'payment',charge,'line',component,'expense',expense)::text,false);
+    'turn',turn,'order',ord,'payment',charge,'collection_key',collection_key,'line',component,'expense',expense)::text,false);
 end $$;
 commit;
 
 do $$
 declare f jsonb:=current_setting('nuvora.test_close_fixture')::jsonb;
   shop uuid:=(f->>'shop')::uuid; branch uuid:=(f->>'branch')::uuid; turn uuid:=(f->>'turn')::uuid;
-  key uuid; pending uuid; final_count uuid; a_pid integer; b_pid integer; scenario int; t int;
+  key uuid; prior_key uuid; pending uuid; final_count uuid; a_pid integer; b_pid integer; scenario int; t int;
   a text; b text; result jsonb; expected numeric; raw jsonb;
   conn text:=format('host=127.0.0.1 port=%s dbname=%s user=postgres',current_setting('port'),current_database());
   closing text:='select public.cash_closure_command(%L,%L,%L,%L)';
@@ -69,8 +69,9 @@ begin
   perform extensions.dblink_exec('closing_b','set statement_timeout=''20s''');
 
   -- Commit a withdrawal while the close is waiting on the same turn.
+  prior_key:=gen_random_uuid();
   a:=format('select public.cash_manual_movement(%L,%L,%L,%L)',shop,branch,turn,
-    jsonb_build_object('kind','manual_out','amount','5','key',gen_random_uuid(),'reason','Retiro anterior al corte'));
+    jsonb_build_object('kind','manual_out','amount','5','key',prior_key,'reason','Retiro anterior al corte'));
   b:=format(closing,shop,turn,'request',jsonb_build_object('key',gen_random_uuid()));
   perform extensions.dblink_exec('closing_a','begin');
   perform id from extensions.dblink('closing_a',a) r(id uuid);
@@ -86,8 +87,16 @@ begin
   if (select r.expected from nuvora_private.cash_close_requests r where r.id=pending) is distinct from 135 then
     raise exception 'El saldo de cierre no vio el retiro confirmado';
   end if;
+  -- A second device still sees a pending close while cancellation is uncommitted.
+  perform extensions.dblink_exec('closing_a','begin');
   perform id from extensions.dblink('closing_a',format(closing,shop,turn,'cancel',
     jsonb_build_object('key',gen_random_uuid(),'close',pending,'reason','Seguir pruebas de concurrencia'))) r(id uuid);
+  key:=gen_random_uuid();
+  b:=format('select public.cash_manual_movement(%L,%L,%L,%L)',shop,branch,turn,
+    jsonb_build_object('kind','manual_in','amount','1','key',key,'reason','Envío desde otro dispositivo'));
+  select value into result from extensions.dblink('closing_b',format('select public.test_closure_result(%L)',b)) r(value jsonb);
+  if result->>'code' is distinct from 'NV005' then raise exception 'La cancelación no comprometida admitió un movimiento: %',result; end if;
+  perform extensions.dblink_exec('closing_a','commit');
 
   for scenario in 1..6 loop
     key:=gen_random_uuid();
@@ -130,6 +139,66 @@ begin
         jsonb_build_object('key',gen_random_uuid(),'close',pending,'reason','Reabrir operación para la siguiente carrera'))) r(id uuid);
     end if;
   end loop;
+  -- Reconnect the second device as the same account. The committed operation is
+  -- recovered by its original key, even though the cash shift is now closed.
+  perform extensions.dblink_exec('closing_b',format('set request.jwt.claim.sub=%L',f->>'owner'));
+  select value into result from extensions.dblink('closing_b',format(
+    'select public.resolve_cash_request(%L,''movement'',%L,false)',shop,prior_key)) r(value jsonb);
+  if result->>'status' is distinct from 'confirmed' then raise exception 'El retiro confirmado no se recuperó'; end if;
+  a:=format('select to_jsonb(public.cash_manual_movement(%L,%L,%L,%L))',shop,branch,turn,
+    jsonb_build_object('kind','manual_out','amount','5','key',prior_key,'reason','Retiro anterior al corte'));
+  select value into result from extensions.dblink('closing_b',format('select public.test_closure_result(%L)',a)) r(value jsonb);
+  if (result->>'result')::uuid is distinct from (select m.id from public.cash_movements m where m.request_id=prior_key) then
+    raise exception 'El reintento no devolvió el identificador original: %',result;
+  end if;
+
+  select value into result from extensions.dblink('closing_b',format(
+    'select public.internal_billing(%L,%L,''collection_status'',%L)',shop,branch,jsonb_build_object('key',f->>'collection_key'))) r(value jsonb);
+  if result->>'state' is distinct from 'processed' or result#>>'{receipt,id}' is distinct from f->>'payment' then
+    raise exception 'No se recuperó el cobro confirmado en el turno cerrado'; end if;
+
+  key:=gen_random_uuid();
+  a:=format('select public.resolve_cash_request(%L,''movement'',%L,%L)',shop,key,false);
+  select value into result from extensions.dblink('closing_b',a) r(value jsonb);
+  if result->>'status' is distinct from 'unknown' then raise exception 'Respuesta desconocida tratada como confirmada'; end if;
+  a:=format('select public.resolve_cash_request(%L,''movement'',%L,true)',shop,key);
+  b:=format('select public.cash_manual_movement(%L,%L,%L,%L)',shop,branch,turn,
+    jsonb_build_object('kind','manual_in','amount','1','key',key,'reason','Solicitud descartada'));
+  perform extensions.dblink_exec('closing_a','begin');
+  select value into result from extensions.dblink('closing_a',a) r(value jsonb);
+  if result->>'status' is distinct from 'rejected' then raise exception 'No quedó constancia del descarte'; end if;
+  if extensions.dblink_send_query('closing_b',format('select public.test_closure_result(%L)',b))<>1 then
+    raise exception 'No arrancó el reintento descartado'; end if;
+  for t in 1..150 loop
+    exit when a_pid=any(pg_blocking_pids(b_pid));
+    perform pg_sleep(0.02);
+  end loop;
+  if not a_pid=any(pg_blocking_pids(b_pid)) then raise exception 'El reintento no respetó el bloqueo de recuperación'; end if;
+  perform extensions.dblink_exec('closing_a','commit');
+  select value into result from extensions.dblink_get_result('closing_b') r(value jsonb);
+  perform value from extensions.dblink_get_result('closing_b') r(value jsonb);
+  if result->>'code' is distinct from 'NV003' then raise exception 'Se ejecutó el envío descartado: %',result; end if;
+
+  key:=gen_random_uuid();
+  a:=format('select public.internal_billing(%L,%L,''void_payment'',%L)',shop,branch,
+    jsonb_build_object('payment',f->>'payment','key',key,'reason','Cobro histórico registrado por error'));
+  perform extensions.dblink_exec('closing_a','begin');
+  perform value from extensions.dblink('closing_a',a) r(value jsonb);
+  if extensions.dblink_send_query('closing_b',format('select public.test_closure_result(%L)',a))<>1 then
+    raise exception 'No arrancó el reintento de anulación administrativa';
+  end if;
+  for t in 1..150 loop
+    exit when a_pid=any(pg_blocking_pids(b_pid));
+    perform pg_sleep(0.02);
+  end loop;
+  if not a_pid=any(pg_blocking_pids(b_pid)) then raise exception 'La corrección concurrente no esperó la primera';
+  end if;
+  perform extensions.dblink_exec('closing_a','commit');
+  select value into result from extensions.dblink_get_result('closing_b') r(value jsonb);
+  perform value from extensions.dblink_get_result('closing_b') r(value jsonb);
+  if result->'result' is distinct from 'true'::jsonb
+    or (select count(*) from nuvora_private.cash_post_close_corrections c where c.shift_id=turn and c.payment_id=(f->>'payment')::uuid)<>1 then
+    raise exception 'Se duplicó la anulación administrativa: %',result; end if;
   perform extensions.dblink_disconnect('closing_a');
   perform extensions.dblink_disconnect('closing_b');
   select snapshot into strict raw from nuvora_private.cash_closures where shift_id=turn;
