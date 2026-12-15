@@ -1,12 +1,14 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.98.0'
+import {readBytes,responseHeaders} from '../_shared/requests.ts'
 
 const limit=2*1024*1024
-const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST,DELETE,OPTIONS',
-  'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info,x-photo-shop,x-photo-member','Cache-Control':'no-store'}
-const reply=(status:number,error?:string)=>Response.json(error?{error}:{saved:true},{status,headers})
 const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/
 
 Deno.serve(async request=>{
+  const {headers,allowed:originAllowed}=responseHeaders(request,Deno.env.get('NUVORA_ALLOWED_ORIGINS')??'',
+    'POST, DELETE, OPTIONS',', x-photo-shop, x-photo-member')
+  const reply=(status:number,error?:string)=>Response.json(error?{error}:{saved:true},{status,headers})
+  if(!originAllowed)return reply(403,'Origen no autorizado.')
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers})
   if(!['POST','DELETE'].includes(request.method))return reply(405,'Método no permitido.')
   const token=request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]
@@ -18,6 +20,9 @@ Deno.serve(async request=>{
   const caller=createClient(url,Deno.env.get('SUPABASE_ANON_KEY')!,{auth,global:{headers:{Authorization:'Bearer '+token}}})
   const {data:allowed,error}=await caller.rpc('may_manage_staff_photo',{shop,member})
   if(error||allowed!==true)return reply(403,'No puedes modificar la foto de este usuario.')
+  const {data:withinLimit,error:limitError}=await caller.rpc('consume_edge_limit',{p_action:'staff-photo'})
+  if(limitError)return reply(503,'No se pudo comprobar el límite de solicitudes.')
+  if(withinLimit!==true)return reply(429,'Espera antes de volver a intentarlo.')
   const storage=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth}).storage.from('staff-photos')
   const path=shop+'/'+member+'.webp'
   if(request.method==='DELETE'){
@@ -25,15 +30,9 @@ Deno.serve(async request=>{
     return error?reply(502,'No se pudo quitar la foto.'):reply(200)
   }
   if(request.headers.get('content-type')!=='image/webp'||!request.body)return reply(415,'La foto debe estar en formato WebP.')
-  const reader=request.body.getReader()
-  const bytes=new Uint8Array(limit)
-  let size=0
-  for(;;){
-    const {done,value}=await reader.read()
-    if(done)break
-    if(size+value.length>limit){await reader.cancel();return reply(413,'El tamaño máximo es 2 MB.')}
-    bytes.set(value,size);size+=value.length
-  }
+  const bytes=await readBytes(request,limit).catch(()=>null)
+  if(!bytes)return reply(413,'El tamaño máximo es 2 MB.')
+  const size=bytes.length
   const kind=(offset:number,length:number)=>String.fromCharCode(...bytes.subarray(offset,offset+length))
   const view=new DataView(bytes.buffer)
   if(size<31||kind(0,4)!=='RIFF'||kind(8,4)!=='WEBP'||view.getUint32(4,true)!==size-8)

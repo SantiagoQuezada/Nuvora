@@ -24,6 +24,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: node --test supabase/tests/edge_requests.mjs
+      - run: npx --yes deno@2.9.9 test --no-lock --allow-env=NUVORA_ALLOWED_ORIGINS supabase/tests/edge_handlers_test.ts
       - run: npm run build
 
   postgres:
@@ -60,9 +62,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/security_catalog.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/security_accounts.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/company_architecture.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/support/company_regression_fixture.sql
           for test in supabase/tests/*.sql; do
-            if [[ "$test" == supabase/tests/company_architecture.sql ]]; then continue; fi
+            case "$test" in
+              supabase/tests/company_architecture.sql|supabase/tests/security_*.sql) continue ;;
+            esac
             psql -X -v ON_ERROR_STOP=1 -f "$test"
           done

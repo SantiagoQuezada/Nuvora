@@ -1,0 +1,39 @@
+project_id = "nuvora-local"
+
+# Defaults for the local stack. Hosted settings are managed separately.
+[api]
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://127.0.0.1:4183"
+additional_redirect_urls = ["http://localhost:4183", "http://127.0.0.1:5173", "http://localhost:5173"]
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 12
+jwt_expiry = 3600
+
+[auth.email]
+enable_signup = false
+enable_confirmations = true
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+# Each handler authenticates the bearer or calls a scoped RPC as its caller.
+[functions.create-staff]
+verify_jwt = false
+
+[functions.staff-photo]
+verify_jwt = false
+
+[functions.expense-evidence]
+verify_jwt = false
