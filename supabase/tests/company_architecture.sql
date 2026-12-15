@@ -98,6 +98,19 @@ begin
   claims:=jsonb_build_object('aal','aal2','amr',jsonb_build_array(jsonb_build_object(
     'method','totp','timestamp',floor(extract(epoch from statement_timestamp())))));
   perform set_config('request.jwt.claims',claims::text,true);
+  offer:=(public.company_admin(shop,'offer',candidate,'Oferta a cancelar')->>'id')::uuid;
+  perform public.company_admin(shop,'cancel',offer);
+  if not exists(select from nuvora_private.company_handoffs where id=offer and cancelled_by=owner_id) then
+    raise exception 'La cancelación no quedó auditada'; end if;
+  offer:=(public.company_admin(shop,'offer',candidate,'Oferta de vigencia corta')->>'id')::uuid;
+  update nuvora_private.company_handoffs set offered_at=now()-interval '2 hours',expires_at=now()-interval '1 hour'
+    where id=offer;
+  perform set_config('request.jwt.claim.sub',candidate::text,true);
+  begin
+    perform public.company_admin(shop,'accept',offer);
+    raise exception 'Se aceptó una propuesta vencida';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
   offer:=(public.company_admin(shop,'offer',candidate,'Sucesión autorizada')->>'id')::uuid;
   register_id:=public.cash_command(shop,'save',null,jsonb_build_object('branch',main_branch,'name','Caja del administrador'));
   open_turn:=public.cash_command(shop,'open',register_id,jsonb_build_object('request',gen_random_uuid(),'fund','0'));
@@ -123,7 +136,8 @@ commit;
 
 begin;
 do $$
-declare shop uuid; candidate uuid; owner_id uuid; other_id uuid; clerk uuid; offer uuid; seat uuid; claims jsonb; stale jsonb;
+declare shop uuid; candidate uuid; owner_id uuid; other_id uuid; clerk uuid; offer uuid; seat uuid; main_seat uuid;
+  register_id uuid; turn uuid; claims jsonb; stale jsonb;
   a_pid int; b_pid int; result jsonb; a text;
   conn text:=format('host=127.0.0.1 port=%s dbname=%s user=postgres',current_setting('port'),current_database());
 begin
@@ -134,6 +148,8 @@ begin
   select id into strict clerk from nuvora_company_test.people where label='clerk';
   select id into strict offer from nuvora_company_test.people where label='proposal';
   select id into strict seat from nuvora_company_test.people where label='seat';
+  select id into strict main_seat from public.branches where laundry_id=shop and is_main;
+  select id into strict register_id from public.cash_registers where laundry_id=shop and name='Caja del administrador';
   claims:=jsonb_build_object('aal','aal2','amr',jsonb_build_array(jsonb_build_object(
     'method','totp','timestamp',floor(extract(epoch from statement_timestamp())))));
   stale:=jsonb_set(claims,'{amr,0,timestamp}',to_jsonb(floor(extract(epoch from statement_timestamp()))-600));
@@ -154,12 +170,46 @@ begin
   select pid into b_pid from extensions.dblink('nuvora_company_b','select pg_backend_pid()') r(pid int);
   perform extensions.dblink_exec('nuvora_company_a','set role authenticated');
   perform extensions.dblink_exec('nuvora_company_b','set role authenticated');
-  perform extensions.dblink_exec('nuvora_company_a',format('set request.jwt.claim.sub=%L',candidate));
+  perform extensions.dblink_exec('nuvora_company_a',format('set request.jwt.claim.sub=%L',owner_id));
   perform extensions.dblink_exec('nuvora_company_a',format('set request.jwt.claims=%L',claims::text));
   perform extensions.dblink_exec('nuvora_company_b',format('set request.jwt.claim.sub=%L',candidate));
   perform extensions.dblink_exec('nuvora_company_b',format('set request.jwt.claims=%L',claims::text));
   perform extensions.dblink_exec('nuvora_company_b','set statement_timeout=''12s''');
   a:=format('select public.company_admin(%L,''accept'',%L)',shop,offer);
+
+  perform extensions.dblink_exec('nuvora_company_a','begin');
+  perform extensions.dblink_exec('nuvora_company_a',format(
+    'delete from public.membership_branches where (laundry_id,user_id,branch_id)=(%L,%L,%L)',shop,candidate,main_seat));
+  perform extensions.dblink_send_query('nuvora_company_b',format('select public.company_test_result(%L)',a));
+  for attempt in 1..150 loop
+    exit when a_pid=any(pg_blocking_pids(b_pid)); perform pg_sleep(0.02);
+  end loop;
+  if not a_pid=any(pg_blocking_pids(b_pid)) then raise exception 'La transferencia no esperó la revocación'; end if;
+  perform extensions.dblink_exec('nuvora_company_a','commit');
+  select value into result from extensions.dblink_get_result('nuvora_company_b') r(value jsonb);
+  perform value from extensions.dblink_get_result('nuvora_company_b') r(value jsonb);
+  if result->>'state' is distinct from '42501' then raise exception 'Se transfirió la empresa al gerente revocado'; end if;
+  perform value from extensions.dblink('nuvora_company_a',format(
+    'select public.assign_staff_branches(%L,%L,array[%L]::uuid[])',shop,candidate,main_seat)) r(value text);
+
+  perform extensions.dblink_exec('nuvora_company_a','begin');
+  select value into turn from extensions.dblink('nuvora_company_a',format(
+    'select public.cash_command(%L,''open'',%L,jsonb_build_object(''request'',gen_random_uuid(),''fund'',''0''))',
+    shop,register_id)) r(value uuid);
+  perform extensions.dblink_send_query('nuvora_company_b',format('select public.company_test_result(%L)',a));
+  for attempt in 1..150 loop
+    exit when a_pid=any(pg_blocking_pids(b_pid)); perform pg_sleep(0.02);
+  end loop;
+  if not a_pid=any(pg_blocking_pids(b_pid)) then raise exception 'La transferencia no esperó a Caja'; end if;
+  perform extensions.dblink_exec('nuvora_company_a','commit');
+  select value into result from extensions.dblink_get_result('nuvora_company_b') r(value jsonb);
+  perform value from extensions.dblink_get_result('nuvora_company_b') r(value jsonb);
+  if result->>'state' is distinct from '23514' then raise exception 'Se transfirió la empresa con turno abierto'; end if;
+  perform value from extensions.dblink('nuvora_company_a',format(
+    'select public.cash_command(%L,''finish'',%L,jsonb_build_object(''reason'',''Cierre del turno de prueba''))',
+    shop,turn)) r(value text);
+
+  perform extensions.dblink_exec('nuvora_company_a',format('set request.jwt.claim.sub=%L',candidate));
   perform extensions.dblink_exec('nuvora_company_a','begin');
   perform value from extensions.dblink('nuvora_company_a',a) r(value jsonb);
   if extensions.dblink_send_query('nuvora_company_b',format('select public.company_test_result(%L)',a))<>1 then

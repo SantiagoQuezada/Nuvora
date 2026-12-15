@@ -9,6 +9,7 @@ begin
 exception when others then
   return jsonb_build_object('sqlstate',sqlstate,'message',sqlerrm);
 end $$;
+grant execute on function public.test_cash_close_outcome(text) to authenticated;
 
 begin;
 do $$

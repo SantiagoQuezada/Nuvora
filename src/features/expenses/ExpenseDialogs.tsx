@@ -154,8 +154,7 @@ export function ExpenseDecision({row,operation,save,close}:{row:ExpenseRow;opera
   </ExpenseDialog>
 }
 
-// Storage checks size and declared MIME. This local header check is a convenience,
-// not server-side inspection of the uploaded bytes.
+// Give immediate feedback before reserving the upload.
 const fileSignatures:Record<string,number[]>={'application/pdf':[37,80,68,70,45],'image/jpeg':[255,216,255],'image/png':[137,80,78,71,13,10,26,10]}
 const verbs:Record<string,string>={create:'Creado',edit:'Editado',submit:'Enviado a aprobación',revise:'Devuelto a borrador',approve:'Aprobado',reject:'Rechazado',
   pay:'Pagado',void:'Anulado',correct:'Desembolso corregido',recover:'Dinero recuperado',review_historical:'Histórico revisado',
@@ -171,7 +170,9 @@ export function ExpenseDetails({shop,expense,close,changed,readOnly=false}:{shop
       const signature=fileSignatures[file.type],begin=new Uint8Array(await file.slice(0,8).arrayBuffer())
       if(!signature||file.size>10485760||!signature.every((value,i)=>begin[i]===value))throw Error('Selecciona un PDF, JPG o PNG válido de hasta 10 MB.')
       const path=await expenseCommand(shop,expense.branch_id,'attachment',{id:expense.id,name:file.name,mime:file.type,size:file.size})
-      const {error}=await client().storage.from('expense-evidence').upload(path,file,{upsert:false,contentType:file.type})
+      const {error}=await client().functions.invoke('expense-evidence',{
+        body:file,headers:{'Content-Type':file.type,'x-evidence-path':path,'x-evidence-size':String(file.size)},
+      })
       if(error)throw Error('No se pudo adjuntar el comprobante. Comprueba sus datos y permisos.')
       changed()
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}

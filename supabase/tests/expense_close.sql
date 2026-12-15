@@ -78,7 +78,15 @@ begin
   proof:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',duplicate,'mime','application/pdf','name','prueba.pdf','size',26))#>>'{}';
   stale:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',duplicate,'mime','application/pdf','name','vencido.pdf','size',26))#>>'{}';
   late_file:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',duplicate,'mime','image/png','name','tardio.png','size',29))#>>'{}';
+  if not public.may_upload_expense_evidence(proof,'application/pdf',26) then
+    raise exception 'El actor de la reserva no puede enviar sus comprobantes'; end if;
+  begin
+    insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',proof,'{"mimetype":"application/pdf","size":26}');
+    raise exception 'La carga directa omitió la validación de la función Edge';
+  exception when insufficient_privilege then null; end;
+  set local role service_role;
   insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',proof,'{"mimetype":"application/pdf","size":26}');
+  set local role authenticated;
   begin
     insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',proof,'{"mimetype":"application/pdf","size":26}')
       on conflict(bucket_id,name) do update set metadata=excluded.metadata;
@@ -91,7 +99,8 @@ begin
   reset role;
   update public.expense_attachments set created_at=now()-interval '31 minutes' where path=stale;
   set local role authenticated;
-  if nuvora_private.expense_attachment_access(stale,true,'{"mimetype":"application/pdf"}') then raise exception 'La reserva vencida sigue activa'; end if;
+  if public.may_upload_expense_evidence(stale,'application/pdf',26) then raise exception 'La reserva vencida sigue activa'; end if;
+  set local role service_role;
   begin
     insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',stale,'{"mimetype":"application/pdf","size":26}');
     raise exception 'La reserva vencida permitió almacenar un documento';
@@ -104,8 +113,10 @@ begin
     insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',late_file,'{"mimetype":"image/png","size":10485761}');
     raise exception 'Storage aceptó un objeto por encima del límite';
   exception when insufficient_privilege then null; end;
+  set local role authenticated;
   perform set_config('request.jwt.claim.sub',outsider::text,true);
   if exists(select from storage.objects where name=proof)
+    or public.may_upload_expense_evidence(late_file,'image/png',29)
     or public.resolve_cash_request(shop,'expense',key,false) is distinct from '{"status":"unknown"}'::jsonb then
     raise exception 'Un tercero obtuvo el comprobante o su solicitud'; end if;
   perform set_config('request.jwt.claim.sub',manager_id::text,true);
