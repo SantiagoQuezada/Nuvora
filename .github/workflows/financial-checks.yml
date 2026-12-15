@@ -60,6 +60,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/company_architecture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/support/company_regression_fixture.sql
           for test in supabase/tests/*.sql; do
+            if [[ "$test" == supabase/tests/company_architecture.sql ]]; then continue; fi
             psql -X -v ON_ERROR_STOP=1 -f "$test"
           done

@@ -13,7 +13,7 @@ export type Delivery = { branch_id?:string;branchName?:string; id: string; order
 export type Sales = { day: string; sales: number; payments: number }
 
 export const roles: Record<Role, string> = {
-  owner: 'Propietario', manager: 'Gerencia', cashier: 'Caja / Recepción', operator: 'Operaciones', courier: 'Reparto',
+  owner: 'Administrador general', manager: 'Gerente', cashier: 'Cajero', operator: 'Operador', courier: 'Repartidor',
 }
 
 export type FinancialStatus='cancelled'|'historical'|'inconsistent'|'compensated'|'settled'|'no_charge'|'partial'|'unpaid'|'advance_covered'|'advance_partial'|'no_advance'

@@ -42,7 +42,7 @@ export function BranchControls({shop,role,scope,manageRetirement=false}:{shop:st
       const rows:{id:string;name:string;role:Role;active:boolean}[]=await result(client().rpc('team_directory',{p_shop:shop}))
       setPeople(rows.filter(person=>person.role==='manager'&&person.active))
       setAdding(true)
-    }catch{setFailure('No se pudo cargar la lista de administradores.')}
+    }catch{setFailure('No se pudo cargar la lista de gerentes.')}
     finally{setOpening(false)}
   }
   if(!scope.error&&!showAdd&&!scope.multiple)return null
