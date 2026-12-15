@@ -88,7 +88,7 @@ begin
   set local role authenticated;
   for i in 1..2 loop
     e:=(public.expense_command(shop,branch,'create',jsonb_build_object('key',gen_random_uuid(),'category_id',category,
-      'concept','Insumo de cierre','amount','20','spent_on',current_date))#>>'{}')::uuid;
+      'concept','Insumo de cierre','amount','20','spent_on',(now() at time zone 'America/Santo_Domingo')::date))#>>'{}')::uuid;
     perform public.expense_command(shop,branch,'submit',jsonb_build_object('id',e,'revision',0));
     perform public.expense_command(shop,branch,'approve',jsonb_build_object('id',e,'revision',1));
     spend:=jsonb_build_object('id',e,'key',gen_random_uuid(),'revision',2,'amount','20','method','cash','shift',turn);

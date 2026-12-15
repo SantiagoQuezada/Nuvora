@@ -41,7 +41,7 @@ begin
     end if;
   end loop;
   expense:=(public.expense_command(shop,branch,'create',jsonb_build_object('key',gen_random_uuid(),'category_id',category,
-    'concept','Gasto de carrera','amount','8','spent_on',current_date))#>>'{}')::uuid;
+    'concept','Gasto de carrera','amount','8','spent_on',(now() at time zone 'America/Santo_Domingo')::date))#>>'{}')::uuid;
   perform public.expense_command(shop,branch,'submit',jsonb_build_object('id',expense,'revision',0));
   perform public.expense_command(shop,branch,'approve',jsonb_build_object('id',expense,'revision',1));
   perform set_config('nuvora.test_close_fixture',jsonb_build_object('shop',shop,'branch',branch,'owner',owner_id,'manager',manager_id,
