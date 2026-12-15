@@ -169,9 +169,11 @@ export function ExpenseDetails({shop,expense,close,changed,readOnly=false}:{shop
     try{
       const signature=fileSignatures[file.type],begin=new Uint8Array(await file.slice(0,8).arrayBuffer())
       if(!signature||file.size>10485760||!signature.every((value,i)=>begin[i]===value))throw Error('Selecciona un PDF, JPG o PNG válido de hasta 10 MB.')
-      const path=await expenseCommand(shop,expense.branch_id,'attachment',{id:expense.id,name:file.name,mime:file.type,size:file.size})
+      const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+      const fingerprint=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')
+      const path=await expenseCommand(shop,expense.branch_id,'attachment',{id:expense.id,name:file.name,mime:file.type,size:file.size,fingerprint})
       const {error}=await client().functions.invoke('expense-evidence',{
-        body:file,headers:{'Content-Type':file.type,'x-evidence-path':path,'x-evidence-size':String(file.size)},
+        body:file,headers:{'Content-Type':file.type,'x-evidence-path':path,'x-evidence-size':String(file.size),'x-evidence-sha256':fingerprint},
       })
       if(error)throw Error('No se pudo adjuntar el comprobante. Comprueba sus datos y permisos.')
       changed()

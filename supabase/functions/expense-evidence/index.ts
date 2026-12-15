@@ -7,7 +7,7 @@ const contentTypes = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/pn
 
 Deno.serve(async request => {
   const { headers, allowed } = responseHeaders(
-    request, Deno.env.get('NUVORA_ALLOWED_ORIGINS') ?? '', 'POST, OPTIONS', ', x-evidence-path, x-evidence-size',
+    request, Deno.env.get('NUVORA_ALLOWED_ORIGINS') ?? '', 'POST, OPTIONS', ', x-evidence-path, x-evidence-size, x-evidence-sha256',
   )
   const reply = (status: number, error?: string) =>
     Response.json(error ? { error } : { saved: true }, { status, headers })
@@ -29,8 +29,12 @@ Deno.serve(async request => {
   const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
     auth, global: { headers: { Authorization: 'Bearer ' + token } },
   })
-  const { data: authorized, error } = await caller.rpc('may_upload_expense_evidence', { object_path: path, mime, bytes })
-  if (error || authorized !== true) return reply(403, 'La reserva del comprobante no está disponible.')
+  const fingerprint = request.headers.get('x-evidence-sha256')
+  if (fingerprint !== null && !/^[a-f0-9]{64}$/.test(fingerprint)) return reply(400, 'Firma de solicitud inválida.')
+  const readStatus = () => caller.rpc('expense_evidence_status', { object_path: path, mime, bytes, fingerprint })
+  const { data: status, error } = await readStatus()
+  if (status === 'uploaded') return reply(200)
+  if (error || status !== 'reserved') return reply(403, 'La reserva del comprobante no está disponible.')
   const { data: withinLimit, error: limitError } = await caller.rpc('consume_edge_limit', { p_action: 'expense-evidence' })
   if (limitError) return reply(503, 'No se pudo comprobar el límite de solicitudes.')
   if (withinLimit !== true) return reply(429, 'Espera antes de volver a intentarlo.')
@@ -39,7 +43,14 @@ Deno.serve(async request => {
   if (!file || file.length !== bytes || !validExpenseFile(file, mime)) {
     return reply(415, 'El contenido del archivo no corresponde al comprobante reservado.')
   }
+  if (fingerprint !== null) {
+    const digest = await crypto.subtle.digest('SHA-256', file)
+    const computed = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+    if (computed !== fingerprint) return reply(415, 'El archivo cambió después de reservar el comprobante.')
+  }
   const storage = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth }).storage.from('expense-evidence')
   const { error: uploadError } = await storage.upload(path, file, { upsert: false, contentType: mime, cacheControl: '0' })
-  return uploadError ? reply(409, 'No se pudo guardar el comprobante.') : reply(201)
+  if (!uploadError) return reply(201)
+  const { data: recovered } = await readStatus()
+  return recovered === 'uploaded' ? reply(200) : reply(409, 'No se pudo guardar el comprobante.')
 })

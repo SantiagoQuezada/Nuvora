@@ -37,6 +37,24 @@ begin
   exception when insufficient_privilege then null; end;
   if not exists(select from public.deliveries d where d.id=existing_delivery and d.courier_id=security_accounts.courier_id) then
     raise exception 'La suspensión alteró la asignación histórica'; end if;
+  begin
+    update public.deliveries set scheduled_at=now()+interval '2 days' where id=existing_delivery;
+    raise exception 'Se reprogramó un reparto con una cuenta suspendida';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.deliveries set order_id=gen_random_uuid() where id=existing_delivery;
+    raise exception 'Se cambió la orden mediante un permiso de columna';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.deliveries set branch_id=gen_random_uuid() where id=existing_delivery;
+    raise exception 'Se cambió la sucursal mediante un permiso de columna';
+  exception when insufficient_privilege then null; end;
+  update public.deliveries set status='in_transit' where id=existing_delivery;
+  update public.deliveries set status='failed' where id=existing_delivery;
+  begin
+    update public.deliveries set status='scheduled' where id=existing_delivery;
+    raise exception 'Se reactivó un reparto con una cuenta suspendida';
+  exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',courier_id::text,true);
   if public.my_role(shop) is not null or exists(select from public.deliveries where id=existing_delivery) then
     raise exception 'La sesión anterior de un repartidor suspendido conservó acceso'; end if;
@@ -55,6 +73,11 @@ begin
   for attempt in 1..12 loop
     if not public.consume_edge_limit('staff-account') then raise exception 'Límite prematuro'; end if;
   end loop;
+  for attempt in 1..30 loop
+    if not public.consume_edge_limit('staff-provision') then raise exception 'El alta consumió el límite de otra acción'; end if;
+  end loop;
+  if public.consume_edge_limit('staff-provision') or not public.consume_edge_limit('staff-initial-password')
+    or not public.consume_edge_limit('staff-recovery') then raise exception 'Los límites de incorporación no son independientes'; end if;
   if public.consume_edge_limit('staff-account') or not public.consume_edge_limit('staff-photo')
       or public.consume_edge_limit('unknown') then raise exception 'El límite no se aplica por actor y acción'; end if;
   reset role;

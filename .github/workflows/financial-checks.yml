@@ -72,3 +72,32 @@ jobs:
             esac
             psql -X -v ON_ERROR_STOP=1 -f "$test"
           done
+
+  supabase-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start disposable Supabase services
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! supabase start -x studio,logflare,vector,imgproxy,realtime,postgres-meta,supavisor >"$RUNNER_TEMP/nuvora-supabase-start.log" 2>&1; then
+            grep -Ei 'error|failed|applying migration' "$RUNNER_TEMP/nuvora-supabase-start.log" | tail -25 || true
+            exit 1
+          fi
+          supabase status -o json >"$RUNNER_TEMP/nuvora-supabase.json"
+      - name: Run signed-in Auth, Edge, Storage and MFA flows
+        shell: bash
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=blue:s=384x384 -frames:v 1 -c:v libwebp "$RUNNER_TEMP/nuvora-photo.webp"
+          node supabase/tests/supabase_close.mjs "$RUNNER_TEMP/nuvora-supabase.json" "$RUNNER_TEMP/nuvora-photo.webp"

@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { createClient } from '@supabase/supabase-js'
+
+const [configPath, photoPath] = process.argv.slice(2)
+const config = JSON.parse(await readFile(configPath, 'utf8'))
+const { API_URL: url, ANON_KEY: anon, SERVICE_ROLE_KEY: adminKey } = config
+assert.equal(new URL(url).hostname, '127.0.0.1', 'Las cuentas sintéticas requieren una instalación local')
+const client = key => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
+const infrastructure = client(adminKey)
+const newPassword = () => 'Nv!7' + randomBytes(20).toString('hex')
+const ownerPassword = newPassword()
+const ownerEmail = 'nuvora-owner@example.com'
+const employeeEmail = 'nuvora-manager@example.com'
+
+async function checked(result, label) {
+  const { data, error } = await result
+  if (error) throw new Error(label + ' [' + (error.code ?? error.status ?? 'error') + ']')
+  return data
+}
+
+async function edge(name, session, { body, method = 'POST', headers = {} }) {
+  const token = typeof session === 'string' ? session : session.access_token
+  return fetch(url + '/functions/v1/' + name, {
+    method, headers: { apikey: anon, Authorization: 'Bearer ' + token, ...headers }, body,
+  })
+}
+
+async function staff(session, body, status) {
+  const result = await edge('create-staff', session, {
+    body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
+  })
+  assert.equal(result.status, status, 'Respuesta de alta, cambio inicial o recuperación')
+  return result.json()
+}
+
+const rejected = await client(anon).auth.signUp({ email: 'nuvora-public@example.com', password: newPassword() })
+assert.equal(rejected.error?.code, 'signup_disabled')
+const { user: ownerUser } = await checked(
+  infrastructure.auth.admin.createUser({ email: ownerEmail, password: ownerPassword, email_confirm: true }), 'Alta autorizada',
+)
+const shop = await checked(infrastructure.rpc('initialize_company', {
+  company_name: 'Nuvora integración sintética', administrator: ownerUser.id,
+}), 'Empresa sintética')
+const owner = client(anon)
+let { session: ownerSession } = await checked(owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword }), 'Acceso de propietario')
+const { id: branch } = await checked(owner.from('branches').select('id').eq('laundry_id', shop).eq('is_main', true).single(), 'Sucursal')
+
+await staff('token.invalid.synthetic', { action: 'send-recovery', shop, member: ownerUser.id }, 401)
+const created = await staff(ownerSession, {
+  shop, first: 'Gerente', last: 'Sintético', email: employeeEmail, kind: 'passport', document: 'TEST12345',
+  birth: '1990-01-01', role: 'manager', active: true, branches: [branch], work: { nationality: 'Dominicana' },
+}, 201)
+const employee = client(anon)
+let { session: employeeSession } = await checked(employee.auth.signInWithPassword({ email: employeeEmail, password: created.password }), 'Acceso inicial')
+assert.equal(await checked(employee.rpc('my_role', { p_laundry: shop }), 'Cuenta inicial'), null)
+await staff(employeeSession, { action: 'change-initial-password', password: created.password }, 400)
+let employeePassword = newPassword()
+await staff(employeeSession, { action: 'change-initial-password', password: employeePassword }, 200)
+;({ session: employeeSession } = await checked(employee.auth.signInWithPassword({
+  email: employeeEmail, password: employeePassword,
+}), 'Acceso después del cambio obligatorio'))
+assert.equal(await checked(employee.rpc('my_role', { p_laundry: shop }), 'Gerente habilitado'), 'manager')
+await staff(employeeSession, { action: 'send-recovery', shop, member: ownerUser.id }, 403)
+await staff(ownerSession, { action: 'send-recovery', shop, member: created.userId }, 200)
+const { properties } = await checked(infrastructure.auth.admin.generateLink({ type: 'recovery', email: employeeEmail }), 'Token de recuperación local')
+const recovered = client(anon)
+await checked(recovered.auth.verifyOtp({ type: 'recovery', token_hash: properties.hashed_token }), 'Validación del token de recuperación')
+employeePassword = newPassword()
+await checked(recovered.auth.updateUser({ password: employeePassword }), 'Actualización desde sesión de recuperación')
+
+const photo = await readFile(photoPath)
+const photoHeaders = { 'Content-Type': 'image/webp', 'x-photo-shop': shop, 'x-photo-member': created.userId }
+assert.equal((await edge('staff-photo', ownerSession, { body: photo, headers: photoHeaders })).status, 200)
+const photoPathInBucket = shop + '/' + created.userId + '.webp'
+const uploadedPhoto = await checked(owner.storage.from('staff-photos').download(photoPathInBucket), 'Descarga de foto autorizada')
+assert.equal(Buffer.compare(Buffer.from(await uploadedPhoto.arrayBuffer()), photo), 0)
+assert.equal((await edge('staff-photo', ownerSession, { method: 'DELETE', headers: photoHeaders })).status, 200)
+assert.ok((await owner.storage.from('staff-photos').download(photoPathInBucket)).error)
+
+const categories = await checked(owner.rpc('expense_read', { shop, branch_key: branch, section: 'categories', filters: {} }), 'Categorías')
+const category = Array.isArray(categories) ? categories[0] : categories?.categories?.[0]
+assert.ok(category?.id, 'Categoría de gasto sintética')
+const command = (action, payload) => checked(owner.rpc('expense_command', { shop, branch_key: branch, op: action, payload }), 'Operación de gasto')
+const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santo_Domingo' }).format(new Date())
+const expense = await command('create', { key: crypto.randomUUID(), category_id: category.id, concept: 'Recibo sintético', amount: '20.00', spent_on: date })
+const pdf = Buffer.from('%PDF-1.7\nxref\n0 0\nstartxref\n9\n%%EOF\n')
+const mime = 'application/pdf'
+const fingerprint = createHash('sha256').update(pdf).digest('hex')
+const reservation = { id: expense, name: 'recibo.pdf', mime, size: pdf.length, fingerprint }
+const object = await command('attachment', reservation)
+assert.equal(await command('attachment', reservation), object)
+const evidenceHeaders = { 'Content-Type': mime, 'x-evidence-path': object, 'x-evidence-size': String(pdf.length), 'x-evidence-sha256': fingerprint }
+assert.equal((await edge('expense-evidence', employeeSession, { body: pdf, headers: evidenceHeaders })).status, 403)
+assert.equal((await edge('expense-evidence', ownerSession, {
+  body: pdf, headers: { ...evidenceHeaders, 'x-evidence-path': object.replace(/[^/]+$/, crypto.randomUUID() + '.pdf') },
+})).status, 403)
+assert.ok((await owner.storage.from('expense-evidence').upload(object, pdf, { contentType: mime })).error)
+assert.equal((await edge('expense-evidence', ownerSession, { body: Buffer.from(pdf).fill(0), headers: evidenceHeaders })).status, 415)
+assert.equal((await edge('expense-evidence', ownerSession, { body: pdf, headers: evidenceHeaders })).status, 201)
+assert.equal((await edge('expense-evidence', ownerSession, { body: pdf, headers: evidenceHeaders })).status, 200)
+const evidence = await checked(owner.storage.from('expense-evidence').download(object), 'Descarga de comprobante verificado')
+assert.equal(Buffer.compare(Buffer.from(await evidence.arrayBuffer()), pdf), 0)
+assert.ok((await owner.storage.from('expense-evidence').upload(object, pdf, { upsert: true, contentType: mime })).error)
+assert.ok((await client(anon).storage.from('expense-evidence').download(object)).error)
+console.log('Auth, alta, recuperación y Storage validados con servicios Supabase locales')
+
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  let bits = 0, value = 0
+  const bytes = []
+  for (const symbol of secret.replace(/=+$/, '')) {
+    value = (value << 5) | alphabet.indexOf(symbol)
+    bits += 5
+    if (bits >= 8) { bits -= 8; bytes.push((value >>> bits) & 255) }
+  }
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)))
+  const signature = createHmac('sha1', Buffer.from(bytes)).update(counter).digest()
+  return String((signature.readUInt32BE(signature.at(-1) & 15) & 0x7fffffff) % 1000000).padStart(6, '0')
+}
+
+async function verifyMfa(account) {
+  const factor = await checked(account.auth.mfa.enroll({ factorType: 'totp' }), 'Inscripción del factor sintético')
+  await checked(account.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret) }), 'MFA real')
+}
+
+const currentEmployee = client(anon)
+;({ session: employeeSession } = await checked(currentEmployee.auth.signInWithPassword({
+  email: employeeEmail, password: employeePassword,
+}), 'Sesión antes de la transferencia'))
+const transfer = (account, action, target, value) => account.rpc('company_admin', { shop, action, target, value })
+assert.equal((await transfer(owner, 'offer', created.userId, 'Sucesión sintética controlada')).error?.code, '42501')
+await verifyMfa(owner)
+const cancelled = await checked(transfer(owner, 'offer', created.userId, 'Propuesta a cancelar'), 'Oferta con MFA')
+await checked(transfer(owner, 'cancel', cancelled.id), 'Cancelación con MFA')
+const offer = await checked(transfer(owner, 'offer', created.userId, 'Sucesión sintética controlada'), 'Nueva oferta con MFA')
+assert.equal((await transfer(currentEmployee, 'accept', offer.id)).error?.code, '42501')
+await verifyMfa(currentEmployee)
+await checked(transfer(currentEmployee, 'accept', offer.id), 'Transferencia con tokens de GoTrue')
+assert.equal(await checked(owner.rpc('my_role', { p_laundry: shop }), 'Revocación del administrador anterior'), null)
+assert.equal(await checked(currentEmployee.rpc('my_role', { p_laundry: shop }), 'Administrador sucesor'), 'owner')
+console.log('Transferencia, cancelación y revocación validadas con MFA de GoTrue')

@@ -234,3 +234,41 @@ begin
 end $$;
 rollback;
 drop function public.test_cash_correction_outcome(text);
+
+begin;
+do $$
+declare f jsonb:=current_setting('nuvora.test_correction_fixture')::jsonb;
+  first_shop uuid:=(f->>'shop')::uuid; second_shop uuid:=(f->>'other_shop')::uuid;
+  branch uuid; customer uuid; service uuid; box uuid; turn uuid;
+  ticket uuid; payment uuid; reused uuid; payload jsonb;
+begin
+  select v.request_key into strict reused from public.payment_voids v
+    where v.laundry_id=first_shop and v.payment_id=(f->>'voidable')::uuid;
+  perform set_config('request.jwt.claim.sub',f->>'outsider',true);
+  select id into strict branch from public.branches where laundry_id=second_shop and is_main;
+  insert into nuvora_private.billing_enabled values(second_shop);
+  insert into public.customers(laundry_id,name) values(second_shop,'Cliente de aislamiento') returning id into customer;
+  insert into public.services(laundry_id,name,unit,price) values(second_shop,'Lavado de aislamiento','pieza',100) returning id into service;
+  set local role authenticated;
+  box:=public.cash_command(second_shop,'save',null,jsonb_build_object('name','Caja de aislamiento','branch',branch));
+  turn:=public.cash_command(second_shop,'open',box,jsonb_build_object('request',gen_random_uuid(),'fund',100));
+  ticket:=public.create_branch_order(second_shop,branch,customer,now()+interval '1 day','normal','',
+    jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+  payment:=(public.internal_billing(second_shop,branch,'collect',jsonb_build_object(
+    'order',ticket,'balance',100,'expected_revision',0,'mode','partial','key',gen_random_uuid(),'cash_shift',turn,
+    'methods','[{"method":"cash","amount":40}]'::jsonb))->>'id')::uuid;
+  payload:=jsonb_build_object('payment',payment,'key',reused,'reason','Corrección en empresa aislada');
+  for attempt in 1..2 loop
+    if public.internal_billing(second_shop,branch,'void_payment',payload) is distinct from 'true'::jsonb then
+      raise exception 'La anulación no recuperó el resultado aislado'; end if;
+  end loop;
+  begin
+    perform public.internal_billing(second_shop,branch,'void_payment',payload||'{"reason":"Otro contenido"}');
+    raise exception 'La clave se reutilizó con otros datos';
+  exception when sqlstate 'NV003' then null; end;
+  reset role;
+  if (select count(*) from public.payment_voids v where v.request_key=reused and v.laundry_id in (first_shop,second_shop))<>2
+    or (select count(*) from public.cash_movements m where m.laundry_id=second_shop and m.kind='void')<>1 then
+    raise exception 'La corrección no se aisló por empresa y pago'; end if;
+end $$;
+rollback;
