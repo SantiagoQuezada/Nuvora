@@ -163,7 +163,7 @@ const verbs:Record<string,string>={create:'Creado',edit:'Editado',submit:'Enviad
 const auditFields={concept:'Concepto',description:'Descripción',amount:'Importe',category:'Categoría',provider:'Beneficiario',
   spent_on:'Fecha del gasto',due_on:'Vencimiento',reference:'Referencia documental'}
 
-export function ExpenseDetails({shop,expense,close,changed}:{shop:string;expense:ExpenseDetail;close:()=>void;changed:()=>void}){
+export function ExpenseDetails({shop,expense,close,changed,readOnly=false}:{shop:string;expense:ExpenseDetail;close:()=>void;changed:()=>void;readOnly?:boolean}){
   const [busy,setBusy]=useState(false),[error,setError]=useState('')
   async function upload(file:File){
     setBusy(true);setError('')
@@ -195,7 +195,7 @@ export function ExpenseDetails({shop,expense,close,changed}:{shop:string;expense
       <section className="expense-detail-section"><h3>Comprobantes</h3>
         {expense.files.length?expense.files.map(file=><button type="button" className="secondary expense-file" key={file.id}
           onClick={()=>void download(file.path,file.name)}><FileText size={16}/>{file.name}</button>):<p className="muted">Sin comprobantes adjuntos.</p>}
-        {['draft','pending'].includes(expense.state)&&<label>Adjuntar PDF, JPG o PNG<input disabled={busy} type="file" accept=".pdf,.jpeg,.jpg,.png" onChange={event=>{
+        {!readOnly&&['draft','pending'].includes(expense.state)&&<label>Adjuntar PDF, JPG o PNG<input disabled={busy} type="file" accept=".pdf,.jpeg,.jpg,.png" onChange={event=>{
           const file=event.currentTarget.files?.[0]
           if(file)void upload(file)
           event.currentTarget.value=''

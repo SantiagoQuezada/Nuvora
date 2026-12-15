@@ -210,5 +210,16 @@ begin
     or has_function_privilege('authenticated','nuvora_private.bill_operations(uuid,uuid,text,jsonb)','EXECUTE') then
     raise exception 'Existe un acceso directo que evita Caja'; end if;
   set constraints cash_payment_reconciled immediate;
+  response:=public.cash_reconciliation(shop,jsonb_build_object('branch',branch,'status','all'));
+  if (response#>>'{counts,difference}')::int is distinct from 0
+    or (response#>>'{counts,historical}')::int<1
+    or not exists(select from jsonb_array_elements(response->'totals') t where t->>'currency'='USD'
+        and t->>'method_code' is null and (t->>'gross')::numeric=0 and (t->>'entries')::numeric=10)
+    or not exists(select from jsonb_array_elements(response->'totals') t where t->>'currency'='DOP'
+        and t->>'method_code' is null and (t->>'advances')::numeric>0 and (t->>'compensations')::numeric=5)
+    then raise exception 'Conciliación de cobros, anticipos, compensaciones o egresos incorrecta: %',response->'counts'; end if;
+  response:=public.cash_reconciliation(shop,jsonb_build_object('branch',branch,'status','matched','kind','allocation'));
+  if not exists(select from jsonb_array_elements(response->'rows') x where x->'detail'->>'payment'=advance_id::text)
+    then raise exception 'La aplicación del anticipo no aparece separada del cobro'; end if;
 end $$;
 rollback;

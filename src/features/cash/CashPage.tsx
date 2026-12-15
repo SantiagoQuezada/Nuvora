@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Banknote,Building2,CircleCheck,Clock3,ClipboardCheck,FileLock2,History,LayoutGrid,Pencil,Plus,Power,RefreshCw,Search,UsersRound,Wallet} from 'lucide-react'
+import {ArrowLeft,ArrowRight,Banknote,Building2,ClipboardList,CircleCheck,Clock3,ClipboardCheck,FileLock2,History,LayoutGrid,Pencil,Plus,Power,RefreshCw,Search,UsersRound,Wallet} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
@@ -7,6 +7,7 @@ import type {Laundry,Role} from '../../lib/models'
 import {money} from '../../lib/supabase'
 import {CashMovements} from './CashMovements'
 import {CashClosures} from './CashClosures'
+import {CashReconciliation} from './CashReconciliation'
 import type {ClosureSection} from './cashClosureApi'
 import {CashEditor,type CashEdit} from './CashEditor'
 import {blankCashFilters,cashAction,dateTime,pageSize,readCash,readOpening,readOpeningRegister,readPendingOpening,storePendingOpening,registerCode,shiftCode,type CashBranch,type CashData,type CashFilters,type CashSection,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
@@ -14,10 +15,10 @@ import './cash.css'
 
 const sections=[{id:'summary',label:'Resumen',icon:LayoutGrid},{id:'registers',label:'Cajas',icon:Wallet},
   {id:'shifts',label:'Turnos',icon:Clock3},{id:'movements',label:'Movimientos',icon:Banknote},
-  {id:'counts',label:'Arqueos',icon:ClipboardCheck},{id:'closures',label:'Cierres',icon:FileLock2},{id:'history',label:'Historial',icon:History}] as const
+  {id:'counts',label:'Arqueos',icon:ClipboardCheck},{id:'closures',label:'Cierres',icon:FileLock2},{id:'history',label:'Historial',icon:History},{id:'reconciliation',label:'Conciliación',icon:ClipboardList}] as const
 const states={open:'Turno abierto',available:'Disponible',inactive:'Inactiva',finished:'Finalizado provisionalmente'}
 const editSuccess={save:'Caja guardada correctamente.',assign:'Responsables actualizados.',open:'Turno abierto correctamente.',finish:'Turno finalizado provisionalmente.'}
-type CashTab=CashSection|'movements'|ClosureSection
+type CashTab=CashSection|'movements'|'reconciliation'|ClosureSection
 type CashRole=Extract<Role,'owner'|'manager'|'cashier'>
 
 export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:Laundry;actor:string;role:CashRole;branches:CashBranch[];selectedBranch?:string}){
@@ -47,7 +48,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
   const displaysRegisters=section==='summary'||section==='registers'
 
   useEffect(()=>{
-    if(invalidRange||section==='movements'||section==='counts'||section==='closures')return
+    if(invalidRange||section==='movements'||section==='counts'||section==='closures'||section==='reconciliation')return
     let active=true
     const timer=setTimeout(()=>{
       requestTime.current=Date.now()
@@ -153,7 +154,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
     <header className="panel management-page cash-heading">
       <div><span className="management-icon"><Wallet size={22}/></span><div><h2>Caja</h2><p className="muted">Administra las cajas y los turnos de trabajo de tu lavandería.</p></div></div>
       <div className="cash-header-actions">
-      <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange&&section!=='movements'&&section!=='counts'&&section!=='closures'}><RefreshCw size={16}/> Actualizar</button>
+      <button type="button" className="secondary" onClick={refresh} disabled={!current&&!invalidRange&&section!=='movements'&&section!=='counts'&&section!=='closures'&&section!=='reconciliation'}><RefreshCw size={16}/> Actualizar</button>
       {role==='owner'&&<button className="primary" data-action="create" disabled={!branches.some(b=>b.active)||busy||loaded?.data?.currency_supported===false} onClick={()=>setEditor({kind:'save'})}><Plus size={17}/> Nueva caja</button>}
       </div>
     </header>
@@ -168,7 +169,8 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
       <button type="button" className="secondary" disabled={recovering||!pending.fingerprint||retryable===false} onClick={()=>void recover(true)}>Reintentar apertura</button>
       <button type="button" className="secondary" disabled={recovering} onClick={()=>void stopWaiting()}>Dejar de esperar</button>
     </section>}
-    {section==='counts'||section==='closures'?<CashClosures key={section+':'+branch} shop={shop} actor={actor} branch={branch} branches={branches}
+    {section==='reconciliation'?<CashReconciliation key={shop+':'+branch} shop={shop} branch={branch} branches={branches}
+      changeBranch={setBranch} version={version}/>:section==='counts'||section==='closures'?<CashClosures key={section+':'+branch} shop={shop} actor={actor} branch={branch} branches={branches}
       chooseBranch={setBranch} section={section} version={version} refresh={refresh}/>:section==='movements'?<>
       {branches.length>1&&<div className="panel management-page cash-filters"><label>Sucursal
         <ManagementSelect value={branch} onChange={event=>setBranch(event.target.value)}>

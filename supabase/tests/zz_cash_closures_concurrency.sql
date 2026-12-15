@@ -75,6 +75,13 @@ begin
   b:=format(closing,shop,turn,'request',jsonb_build_object('key',gen_random_uuid()));
   perform extensions.dblink_exec('closing_a','begin');
   perform id from extensions.dblink('closing_a',a) r(id uuid);
+  -- A reporting client sees one committed snapshot while a movement is in flight.
+  perform extensions.dblink_exec('closing_b','begin read only');
+  select value into result from extensions.dblink('closing_b',format(
+    'select public.cash_reconciliation(%L,%L)',shop,jsonb_build_object('shift',turn,'status','all'))) r(value jsonb);
+  if (result#>>'{balances,0,expected}')::numeric is distinct from 140 or result#>>'{counts,difference}' is distinct from '0' then
+    raise exception 'La conciliación leyó un movimiento no confirmado o produjo un falso positivo'; end if;
+  perform extensions.dblink_exec('closing_b','commit');
   if extensions.dblink_send_query('closing_b',b)<>1 then raise exception 'No arrancó el cierre concurrente'; end if;
   for t in 1..150 loop
     exit when a_pid=any(pg_blocking_pids(b_pid));
@@ -87,6 +94,10 @@ begin
   if (select r.expected from nuvora_private.cash_close_requests r where r.id=pending) is distinct from 135 then
     raise exception 'El saldo de cierre no vio el retiro confirmado';
   end if;
+  select value into result from extensions.dblink('closing_b',format(
+    'select public.cash_reconciliation(%L,%L)',shop,jsonb_build_object('shift',turn,'status','all'))) r(value jsonb);
+  if (result#>>'{balances,0,expected}')::numeric is distinct from 135 then
+    raise exception 'La conciliación no vio el movimiento confirmado'; end if;
   -- A second device still sees a pending close while cancellation is uncommitted.
   perform extensions.dblink_exec('closing_a','begin');
   perform id from extensions.dblink('closing_a',format(closing,shop,turn,'cancel',
