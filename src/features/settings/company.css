@@ -1,0 +1,13 @@
+.company-settings{min-width:0}
+.company-section{border-top:1px solid var(--management-line);padding:16px 0;display:grid;gap:10px}
+.company-section h2{display:flex;align-items:center;gap:8px;font-size:1rem;margin:0}
+.company-section p{margin:0}
+.company-section>button{justify-self:start}
+.company-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:0}
+.company-facts>div,.company-enrollment{padding:10px 12px;border:1px solid var(--management-line);border-radius:10px;background:var(--management-field)}
+.company-facts dt{color:var(--management-muted);font-size:.85rem}
+.company-facts dd{margin:3px 0 0;font-weight:650;overflow-wrap:anywhere}
+.company-enrollment{display:grid;gap:8px;justify-items:start}
+.company-enrollment img{background:white;padding:8px;border-radius:8px}
+.company-enrollment code{overflow-wrap:anywhere;user-select:all}
+.company-section textarea{min-height:72px;resize:vertical}

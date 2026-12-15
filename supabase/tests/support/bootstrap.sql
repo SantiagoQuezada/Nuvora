@@ -19,3 +19,6 @@ create table storage.objects(id uuid primary key default gen_random_uuid(),bucke
 alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated;
 grant select on storage.objects to authenticated;
+
+create function auth.jwt() returns jsonb language sql stable
+  as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;

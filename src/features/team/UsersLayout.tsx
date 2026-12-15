@@ -21,12 +21,12 @@ const pageTitles: Record<string, string> = {
   '/app/expenses': 'Gestión de Gastos',
   '/app/users': 'Usuarios del Sistema',
   '/app/settings': 'Configuración',
-  '/app/laundries': 'Lavanderías',
+  '/app/laundries': 'Empresa',
   '/app/catalog': 'Catálogo',
 };
 
-export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,photo,laundryControls,roleLabel="Administrador"}:{
-path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:string)=>void;darkMode:boolean;toggleDarkMode:()=>void;logout:()=>void;inProcessCount:number;activeDeliveriesCount:number;readyOrdersCount:number;displayName:string;initials:string;brand:string;laundryControls?:React.ReactNode;roleLabel?:string;photo?:string;profile?:React.ReactNode
+export function UsersLayout({path="/app/users",allowedPaths,children,navigate,darkMode,toggleDarkMode,logout,inProcessCount,activeDeliveriesCount,readyOrdersCount,displayName,initials,brand,profile,photo,roleLabel="Administrador"}:{
+path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:string)=>void;darkMode:boolean;toggleDarkMode:()=>void;logout:()=>void;inProcessCount:number;activeDeliveriesCount:number;readyOrdersCount:number;displayName:string;initials:string;brand:string;roleLabel?:string;photo?:string;profile?:React.ReactNode
 }) {
  const location={pathname:path};
  const [showProfile,setShowProfile]=useState(false);
@@ -45,7 +45,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
     { path: '/app/reports', label: 'Reportes', icon: BarChart2, badge: null },
     { path: '/app/expenses', label: 'Gastos', icon: Receipt, badge: null },
     { path: '/app/users', label: 'Usuarios', icon: UserCog, badge: null },
-    { path: '/app/laundries', label: 'Lavanderías', icon: Building2, badge: null },
+    { path: '/app/laundries', label: 'Empresa', icon: Building2, badge: null },
     { path: '/app/settings', label: 'Configuración', icon: Settings, badge: null },
     { path: '/app/catalog', label: 'Catálogo', icon: Tags, badge: null },
   ];
@@ -157,7 +157,6 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           })}
         </nav>
 
-        {laundryControls&&<details className="laundry-switch"><summary>Cambiar lavandería</summary><div>{laundryControls}</div></details>}
         {/* User footer */}
         <div className="px-3 pb-4 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
           <div role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")setShowProfile(!showProfile)}} onClick={()=>setShowProfile(!showProfile)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>

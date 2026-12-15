@@ -3,14 +3,13 @@ import {StaffActivity} from '../features/team/StaffActivity'
 import {UserRound} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import {ManagementSelect} from '../components/ManagementForm'
 import { Auth } from '../features/auth/Auth'
 import {InitialPassword} from '../features/auth/InitialPassword'
 import {signOut} from '../features/auth/signOut'
 import { db, client, result } from '../lib/supabase'
 import { roles, type Membership } from '../lib/models'
 import { Workspace } from './Workspace'
-import {LaundryManagement} from '../features/settings/LaundryManagement'
+import {CompanySettings} from '../features/settings/CompanySettings'
 
 export function App() {
   const [session, setSession] = useState<Session | null>()
@@ -36,7 +35,6 @@ export function App() {
 
 function Account({ session }: { session: Session }) {
   const [memberships, setMemberships] = useState<Membership[]>([])
-  const [selected, setSelected] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -45,11 +43,17 @@ function Account({ session }: { session: Session }) {
     let active = true
     result(client().from('memberships').select('role,staff_name, laundries(id,name,currency)').eq('user_id', session.user.id).returns<Membership[]>())
       .then(data => { if (active) {setMemberships(data ?? []);setError('')} })
-      .catch(() => { if (active) setError('No se pudieron actualizar tus lavanderías.') })
+      .catch(() => { if (active) setError('No se pudo actualizar el acceso a la empresa.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [session.user.id,attempt])
-  const current = memberships.find(item => item.laundries?.id === selected && item.laundries) ?? memberships.find(item=>item.laundries)
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==='visible')setAttempt(n=>n+1)}
+    window.addEventListener('focus',refresh)
+    return ()=>window.removeEventListener('focus',refresh)
+  },[])
+  const available=memberships.filter(item=>item.laundries)
+  const current=available.length===1?available[0]:undefined
   function reload() { setLoading(true); setError(''); setAttempt(value => value + 1) }
   const metadata=session.user.user_metadata
   const nameText=(value:unknown)=>typeof value==='string'?value.trim():''
@@ -65,34 +69,25 @@ function Account({ session }: { session: Session }) {
           <p className="account-email">{session.user.email}</p>
           {current?.laundries&&<><p>{current.laundries.name}</p><StaffActivity shop={current.laundries.id} member={session.user.id} compact/></>}
         </section>
-  const laundryControls=memberships.filter(item=>item.laundries).length>1?<ManagementSelect aria-label="Cambiar lavandería" value={current?.laundries?.id??''} onChange={event=>setSelected(event.target.value)}>
-    {memberships.map(item=>item.laundries&&<option key={item.laundries.id} value={item.laundries.id}>{item.laundries.name}</option>)}
-  </ManagementSelect>:null
-  const laundriesPage=<LaundryManagement memberships={memberships} activeId={current?.laundries?.id} select={setSelected} create={async(name,currency)=>{
-    const {data,error}=await client().rpc('create_laundry',{p_name:name,p_currency:currency})
-    if(error?.code==='23505')throw Error('Ya hay una lavandería con ese nombre.')
-    if(error?.code==='42501')throw Error('Tu cuenta no tiene permiso para crear una lavandería.')
-    if(error||typeof data!=='string')throw Error('No se pudo registrar la lavandería. Vuelve a intentarlo.')
-    if(!current)setSelected(data)
-    setAttempt(value=>value+1)
-  }}/>
-  if(loading||(!current&&error))return <main className="gate">{loading?<p role="status">Cargando lavanderías…</p>:<section className="panel"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></section>}</main>
+  if(loading||(!current&&error))return <main className="gate">{loading?<p role="status">Cargando empresa…</p>:<section className="panel"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></section>}</main>
   if(current?.laundries&&current.role!=='courier')return <Workspace actor={session.user.id} displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role}
-    profile={profile} photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)}
-    laundriesPage={<>{error&&<p role="alert" className="management-alert">{error} <button className="secondary" onClick={()=>setAttempt(value=>value+1)}>Reintentar</button></p>}{laundriesPage}</>}/>
+    profile={profile} photo={photo} refreshProfile={()=>setAttempt(value=>value+1)}
+    companyPage={<CompanySettings company={current.laundries} role={current.role} refresh={()=>setAttempt(n=>n+1)}/>}/>
   return <div className="shell">
     <header className="topbar">
       <div className="brand"><span className="mark">N</span> Nuvora</div>
       <div className="account-tools"><details><summary aria-label="Mi perfil">{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-8 rounded-xl object-cover"/>:<UserRound size={18}/>} <span>{displayName}</span></summary>{profile}</details>
         <button className="secondary" onClick={()=>{void signOut().catch(()=>setError('No se pudo cerrar la sesión.'))}}>Cerrar sesión</button>
-        {laundryControls}
-
       </div>
     </header>
     {current?.laundries?<>
       {error&&<p role="alert" className="management-alert">{error}</p>}
       <Workspace actor={session.user.id} displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role} profile={profile}
-        photo={photo} laundryControls={laundryControls} refreshProfile={()=>setAttempt(value=>value+1)}/>
-    </>:<main className="management-onboarding">{laundriesPage}</main>}
+        photo={photo} refreshProfile={()=>setAttempt(value=>value+1)}/>
+    </>:<main className="management-onboarding"><section className="panel management-page">
+      <h1>Acceso a la empresa</h1><p>{available.length>1?'La instalación tiene cuentas de varias empresas. Contacta con soporte.':
+        'Pide al administrador general que habilite tu cuenta o confirme tu asignación.'}</p>
+      <button className="secondary" onClick={reload}>Actualizar acceso</button>
+    </section></main>}
   </div>
 }
