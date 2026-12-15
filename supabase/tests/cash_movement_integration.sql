@@ -221,5 +221,11 @@ begin
   response:=public.cash_reconciliation(shop,jsonb_build_object('branch',branch,'status','matched','kind','allocation'));
   if not exists(select from jsonb_array_elements(response->'rows') x where x->'detail'->>'payment'=advance_id::text)
     then raise exception 'La aplicación del anticipo no aparece separada del cobro'; end if;
+  alter table public.cash_movements disable trigger cash_movements_immutable;
+  update public.cash_movements set amount=4.99 where compensates=withdrawal;
+  alter table public.cash_movements enable trigger cash_movements_immutable;
+  response:=public.cash_reconciliation(shop,jsonb_build_object('shift',turn,'status','difference','kind','compensation'));
+  if jsonb_array_length(response->'rows')<>1 or response#>>'{rows,0,detail,original_movement}' is distinct from withdrawal::text then
+    raise exception 'La compensación incorrecta no se informó en el turno original'; end if;
 end $$;
 rollback;

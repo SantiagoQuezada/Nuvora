@@ -236,6 +236,42 @@ begin
     delete from nuvora_private.cash_closures where id=closure;
     raise exception 'Cierre mutable';
   exception when raise_exception then if sqlerrm='Cierre mutable' then raise; end if; end;
+  set constraints all immediate;
+  report:=public.cash_reconciliation(shop,jsonb_build_object('id',final_count,'kind','count','status','matched'));
+  if (report#>>'{rows,0,detail,cash_difference}')::numeric is distinct from 5 then
+    raise exception 'El sobrante legítimo fue tratado como un defecto técnico'; end if;
+
+  -- Review cashier visibility while the fixture still contains valid administrative entries.
+  perform public.set_staff_active(shop,cashier,true);
+  perform set_config('request.jwt.claim.sub',cashier::text,true);
+  set local role authenticated;
+  report:=public.cash_reconciliation(shop,jsonb_build_object('shift',turn,'status','all'));
+  if (report#>>'{balances,0,expected}')::numeric is distinct from 150 or report->'branch_counts' is distinct from 'null'::jsonb
+    or exists(select from jsonb_array_elements(report->'rows') r where r->>'kind' like 'expense_%'
+      or r->>'closure_id' is not null or r->'detail' ?| array['snapshot','disbursement','resolution','payment','component']) then
+    raise exception 'El cajero perdió su saldo operativo o recibió datos administrativos'; end if;
+  reset role;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+
+  -- Deliberately corrupt only the disposable fixture after asserting normal results.
+  alter table public.cash_movements disable trigger cash_movements_immutable;
+  update public.cash_movements m set amount=m.amount-0.01 where m.shift_id=turn and m.kind='expense_payment'
+    and m.expense_disbursement_id=(select d.id from public.expense_disbursements d where d.expense_id=refundable and d.kind='payment');
+  delete from public.cash_movements where refund_id=refund_result;
+  alter table public.cash_movements enable trigger cash_movements_immutable;
+  alter table nuvora_private.cash_closures disable trigger immutable_cash_closure;
+  update nuvora_private.cash_closures set snapshot=jsonb_set(snapshot,'{movements}','[]'::jsonb) where id=closure;
+  alter table nuvora_private.cash_closures enable trigger immutable_cash_closure;
+
+  report:=public.cash_reconciliation(shop,jsonb_build_object('status','difference','kind','expense_payment'));
+  if jsonb_array_length(report->'rows')<>1 or report#>>'{rows,0,detail,expense}' is distinct from refundable::text then
+    raise exception 'No se detectó el desembolso inconsistente'; end if;
+  report:=public.cash_reconciliation(shop,jsonb_build_object('status','difference','kind','closure','id',closure));
+  if report#>>'{rows,0,id}' is distinct from closure::text then raise exception 'No se detectó el cierre inconsistente'; end if;
+  -- A refund whose original is historic still needs a movement if issued after activation.
+  update nuvora_private.cash_ledger_enabled set enabled_at=now()-interval '1 hour' where laundry_id=shop;
+  report:=public.cash_reconciliation(shop,jsonb_build_object('status','difference','kind','refund','unassigned',true));
+  if report#>>'{rows,0,id}' is distinct from refund_result::text then raise exception 'No se detectó la devolución sin movimiento'; end if;
 end $$;
 set constraints all immediate;
 rollback;
