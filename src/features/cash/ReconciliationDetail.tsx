@@ -17,6 +17,7 @@ export const reconciliationKinds:Record<string,string>={collection:'Cobro',advan
 const issues:Record<string,string>={movement_match:'El movimiento falta, está duplicado o difiere de su origen.',
   missing_receipt:'Falta el recibo del cobro.',component_total:'Los componentes no suman el importe del cobro.',over_original:'El total aplicado o revertido supera el importe disponible.',
   count_ledger:'El efectivo esperado del arqueo difiere del libro en su revisión.',count_total:'El efectivo contado difiere de las denominaciones.',
+  activation_unknown:'Falta la fecha de activación para verificar si esta operación es anterior a Caja.',
   invalid_origin:'No se pudo verificar el origen de este movimiento.',before_integration:'El registro es anterior a la integración con Caja.'}
 const text=(data:Record<string,unknown>,key:string)=>typeof data[key]==='string'?data[key] as string:undefined
 type Source={type:'receipt';value:Receipt}|{type:'invoice';value:Invoice}|{type:'refund';value:CorrectionDocument}|
@@ -63,6 +64,7 @@ export function ReconciliationDetail({shop,row,administrative,close}:{shop:strin
       <dl className="cash-close-doc-meta">
         <div><dt>Importe</dt><dd>{fmt(row.amount)}</dd></div><div><dt>Fecha de la operación</dt><dd>{dateTime.format(new Date(row.occurred_at))}</dd></div>
         <div><dt>Sucursal</dt><dd>{row.branch}</dd></div>
+        {row.status==='difference'&&row.shift_id==null&&<div><dt>Turno</dt><dd>Sin turno asignable</dd></div>}
         {row.shift_number!=null&&<div><dt>Turno</dt><dd>{shiftCode(row.shift_number)} · {row.register_name}</dd></div>}
         {row.responsible_name&&<div><dt>Responsable</dt><dd>{row.responsible_name}</dd></div>}
         {row.actor_name&&<div><dt>Registró</dt><dd>{row.actor_name}</dd></div>}
@@ -89,7 +91,7 @@ export function ReconciliationDetail({shop,row,administrative,close}:{shop:strin
           value:await api<CorrectionDocument>('refund_document',{id:row.id})}))}>Ver comprobante de devolución</button>}
         {administrative&&expense&&<button className="secondary" disabled={busy} onClick={()=>void show(async()=>({type:'expense',
           value:await expenseRead<ExpenseDetail>(shop,row.branch_id,'detail',{id:expense})}))}>Ver detalle del gasto</button>}
-        {closure&&<button className="secondary" disabled={busy} onClick={()=>void show(async()=>{
+        {administrative&&closure&&<button className="secondary" disabled={busy} onClick={()=>void show(async()=>{
           const data=await readClosures(shop,row.branch_id,'closures',blankClosureFilters,0,closure)
           if(!data.rows[0])throw Error('El cierre ya no está disponible para tu cuenta.')
           return {type:'closure',value:data.rows[0]}
