@@ -108,5 +108,4 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=blue:s=384x384 -frames:v 1 -c:v libwebp "$RUNNER_TEMP/nuvora-photo.webp"
-          node supabase/tests/supabase_close.mjs "$RUNNER_TEMP/nuvora-supabase.json" "$RUNNER_TEMP/nuvora-photo.webp"
+          node supabase/tests/supabase_close.mjs "$RUNNER_TEMP/nuvora-supabase.json"

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createClient } from '@supabase/supabase-js'
 
-const [configPath, photoPath] = process.argv.slice(2)
+const [configPath] = process.argv.slice(2)
 const config = JSON.parse(await readFile(configPath, 'utf8'))
 const { API_URL: url, ANON_KEY: anon, SERVICE_ROLE_KEY: adminKey } = config
 assert.equal(new URL(url).hostname, '127.0.0.1', 'Las cuentas sintéticas requieren una instalación local')
@@ -74,7 +74,7 @@ for (let attempt = 0; attempt < 15 && !recoveryToken; attempt++) {
     const detail = await (await fetch(new URL('/api/v1/message/' + message.ID, mail))).json()
     for (const link of (detail.Text ?? '').match(/https?:\/\/[^\s<>]+/g) ?? []) {
       const parsed = new URL(link)
-      if (parsed.searchParams.get('type') === 'recovery' && parsed.hostname === '127.0.0.1') {
+      if (parsed.searchParams.get('type') === 'recovery' && ['127.0.0.1', 'localhost'].includes(parsed.hostname)) {
         recoveryToken = parsed.searchParams.get('token')
         break
       }
@@ -88,7 +88,8 @@ await checked(recovered.auth.verifyOtp({ type: 'recovery', token_hash: recoveryT
 employeePassword = newPassword()
 await checked(recovered.auth.updateUser({ password: employeePassword }), 'Actualización desde sesión de recuperación')
 
-const photo = await readFile(photoPath)
+// Solid 384 × 384 WebP encoded with VP8, matching the application's crop.
+const photo = Buffer.from('UklGRlIBAABXRUJQVlA4IEYBAAAwIgCdASqAAYABPm02mUmkIyKhIAgAgA2JaW7hd2EbQAnsA99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvrAAA/v/le7///Qk//4mz/+k2fCK/0l0uNfvA3voEAAAAAAAAAAAAAAAAAAAAAA==', 'base64')
 const photoHeaders = { 'Content-Type': 'image/webp', 'x-photo-shop': shop, 'x-photo-member': created.userId }
 assert.equal((await edge('staff-photo', ownerSession, { body: photo, headers: photoHeaders })).status, 200)
 const photoPathInBucket = shop + '/' + created.userId + '.webp'
