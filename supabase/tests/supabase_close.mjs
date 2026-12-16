@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { setTimeout as wait } from 'node:timers/promises'
 import { createClient } from '@supabase/supabase-js'
 
 const [configPath, photoPath] = process.argv.slice(2)
@@ -64,9 +65,26 @@ await staff(employeeSession, { action: 'change-initial-password', password: empl
 assert.equal(await checked(employee.rpc('my_role', { p_laundry: shop }), 'Gerente habilitado'), 'manager')
 await staff(employeeSession, { action: 'send-recovery', shop, member: ownerUser.id }, 403)
 await staff(ownerSession, { action: 'send-recovery', shop, member: created.userId }, 200)
-const { properties } = await checked(infrastructure.auth.admin.generateLink({ type: 'recovery', email: employeeEmail }), 'Token de recuperación local')
+const mail = new URL(config.MAILPIT_URL ?? config.INBUCKET_URL ?? 'http://127.0.0.1:54324')
+assert.ok(['127.0.0.1', 'localhost'].includes(mail.hostname), 'Correo sintético en loopback')
+let recoveryToken
+for (let attempt = 0; attempt < 15 && !recoveryToken; attempt++) {
+  const inbox = await (await fetch(new URL('/api/v1/search?query=to:' + employeeEmail, mail))).json()
+  for (const message of inbox.messages ?? []) {
+    const detail = await (await fetch(new URL('/api/v1/message/' + message.ID, mail))).json()
+    for (const link of (detail.Text ?? '').match(/https?:\/\/[^\s<>]+/g) ?? []) {
+      const parsed = new URL(link)
+      if (parsed.searchParams.get('type') === 'recovery' && parsed.hostname === '127.0.0.1') {
+        recoveryToken = parsed.searchParams.get('token')
+        break
+      }
+    }
+  }
+  if (!recoveryToken) await wait(300)
+}
+assert.ok(recoveryToken, 'Mailpit recibió un enlace sintético de recuperación')
 const recovered = client(anon)
-await checked(recovered.auth.verifyOtp({ type: 'recovery', token_hash: properties.hashed_token }), 'Validación del token de recuperación')
+await checked(recovered.auth.verifyOtp({ type: 'recovery', token_hash: recoveryToken }), 'Validación del token de recuperación')
 employeePassword = newPassword()
 await checked(recovered.auth.updateUser({ password: employeePassword }), 'Actualización desde sesión de recuperación')
 
