@@ -7,7 +7,7 @@ declare proprietor uuid:=gen_random_uuid(); manager_id uuid:=gen_random_uuid(); 
   key uuid:=gen_random_uuid(); pay_key uuid:=gen_random_uuid(); late uuid:=gen_random_uuid();
   today date:=(now() at time zone 'America/Santo_Domingo')::date;
   input jsonb; payload jsonb; audit jsonb; expense_doc jsonb; proof text; stale text; late_file text;
-  box uuid; turn uuid; recurrence uuid; occurrence uuid; event_count int;
+  box uuid; turn uuid; recurrence uuid; occurrence uuid; event_count int; file_input jsonb;
 begin
   insert into auth.users(id,email) values(proprietor,'expense-close-proprietor@example.invalid'),
     (manager_id,'expense-close-manager@example.invalid'),(outsider,'expense-close-outsider@example.invalid');
@@ -75,7 +75,13 @@ begin
   if event_count<>1 then raise exception 'El reintento duplicó la auditoría de creación'; end if;
 
   set local role authenticated;
-  proof:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',duplicate,'mime','application/pdf','name','prueba.pdf','size',26))#>>'{}';
+  file_input:=jsonb_build_object('id',duplicate,'mime','application/pdf','name','prueba.pdf','size',26,'fingerprint',repeat('a',64));
+  proof:=public.expense_command(shop,branch,'attachment',file_input)#>>'{}';
+  if public.expense_command(shop,branch,'attachment',file_input) is distinct from to_jsonb(proof)
+    or public.expense_evidence_status(proof,'application/pdf',26,repeat('a',64))<>'reserved'
+    or public.expense_evidence_status(proof,'application/pdf',26,repeat('b',64))<>'unavailable' then
+    raise exception 'El reintento no recuperó la reserva original con el mismo contenido';
+  end if;
   stale:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',duplicate,'mime','application/pdf','name','vencido.pdf','size',26))#>>'{}';
   late_file:=public.expense_command(shop,branch,'attachment',jsonb_build_object('id',duplicate,'mime','image/png','name','tardio.png','size',29))#>>'{}';
   if not public.may_upload_expense_evidence(proof,'application/pdf',26) then
@@ -85,8 +91,19 @@ begin
     raise exception 'La carga directa omitió la validación de la función Edge';
   exception when insufficient_privilege then null; end;
   set local role service_role;
+  begin
+    insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',proof,'{"mimetype":"application/pdf"}');
+    set constraints storage.expense_evidence_metadata_required immediate;
+    raise exception 'Storage dejó confirmar un comprobante sin tamaño';
+  exception when insufficient_privilege then null; end;
   insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',proof,'{"mimetype":"application/pdf","size":26}');
+  begin
+    update storage.objects set version='replacement' where name=proof;
+    raise exception 'Storage permitió sustituir el contenido confirmado';
+  exception when insufficient_privilege then null; end;
   set local role authenticated;
+  if public.expense_evidence_status(proof,'application/pdf',26,repeat('a',64))<>'uploaded' then
+    raise exception 'La carga confirmada no se pudo recuperar'; end if;
   begin
     insert into storage.objects(bucket_id,name,metadata) values('expense-evidence',proof,'{"mimetype":"application/pdf","size":26}')
       on conflict(bucket_id,name) do update set metadata=excluded.metadata;

@@ -72,3 +72,40 @@ jobs:
             esac
             psql -X -v ON_ERROR_STOP=1 -f "$test"
           done
+
+  supabase-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start disposable Supabase services
+        shell: bash
+        run: |
+          set -euo pipefail
+          stack="$RUNNER_TEMP/nuvora-stack"
+          mkdir -p "$stack/supabase"
+          cp supabase/config.toml "$stack/supabase/"
+          cp -r supabase/functions "$stack/supabase/"
+          if ! supabase --workdir "$stack" start -x studio,logflare,vector,imgproxy,realtime,postgres-meta,supavisor >"$RUNNER_TEMP/nuvora-supabase-start.log" 2>&1; then
+            grep -Ei 'error|failed' "$RUNNER_TEMP/nuvora-supabase-start.log" | tail -25 || true
+            exit 1
+          fi
+          supabase --workdir "$stack" status -o json >"$RUNNER_TEMP/nuvora-supabase.json"
+          db_url=$(node -p "require(process.argv[1]).DB_URL" "$RUNNER_TEMP/nuvora-supabase.json")
+          for migration in supabase/migrations/*.sql; do
+            psql "$db_url" -X --single-transaction -v ON_ERROR_STOP=1 -f "$migration" > /dev/null
+          done
+          psql "$db_url" -X -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
+      - name: Run signed-in Auth, Edge, Storage and MFA flows
+        shell: bash
+        run: |
+          set -euo pipefail
+          node supabase/tests/supabase_close.mjs "$RUNNER_TEMP/nuvora-supabase.json"

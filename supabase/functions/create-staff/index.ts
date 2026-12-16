@@ -21,7 +21,10 @@ Deno.serve(async request=>{
   const caller=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{
     auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:'Bearer '+token}}
   })
-  const {data:withinLimit,error:limitError}=await caller.rpc('consume_edge_limit',{p_action:'staff-account'})
+  const action=body.action
+  if(action!==undefined&&!['create','change-initial-password','send-recovery'].includes(action))return reply(400,{error:'Acción inválida.'})
+  const bucket=action==='change-initial-password'?'staff-initial-password':action==='send-recovery'?'staff-recovery':'staff-provision'
+  const {data:withinLimit,error:limitError}=await caller.rpc('consume_edge_limit',{p_action:bucket})
   if(limitError)return reply(503,{error:'No se pudo comprobar el límite de solicitudes.'})
   if(withinLimit!==true)return reply(429,{error:'Espera antes de volver a intentarlo.'})
   if(body.action==='change-initial-password'){
@@ -52,7 +55,6 @@ Deno.serve(async request=>{
     if(mailError)return reply(502,{error:'No se pudo enviar el enlace. Comprueba la configuración de correo.'})
     return reply(200,{sent:true})
   }
-  if(body.action!==undefined&&body.action!=='create')return reply(400,{error:'Acción inválida.'})
   const clean=(key:string)=>typeof body[key]==='string'?body[key].trim():''
   const shop=clean('shop'),first=clean('first'),last=clean('last'),email=clean('email').toLowerCase(),kind=clean('kind'),document=clean('document').toUpperCase(),birth=clean('birth'),role=clean('role')
   const birthTime=new Date(birth+'T00:00:00Z')
