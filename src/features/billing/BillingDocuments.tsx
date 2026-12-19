@@ -1,7 +1,7 @@
 import {Download,FileText,Printer,ReceiptText,X} from 'lucide-react'
 import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {Invoice,Receipt} from './billingApi'
 import {downloadBillingPdf} from './downloadBillingPdf'
 

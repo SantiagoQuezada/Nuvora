@@ -16,10 +16,10 @@ import { PaymentRegister } from '../features/sales/PaymentRegister'
 import { CourierWorkspace } from '../features/delivery/CourierWorkspace'
 import { Expenses } from '../features/expenses/Expenses'
 import { StoreSettings } from '../features/settings/StoreSettings'
-import { UsersLayout } from '../features/team/UsersLayout'
+import { WorkspaceLayout } from './WorkspaceLayout'
 import { Team } from '../features/team/Team'
-import type { Customer, Delivery, Laundry, Order, Role, Service } from '../lib/models'
-import { client, result } from '../lib/supabase'
+import type { Laundry, Role } from '../lib/models'
+import { loadWorkspaceData, type WorkspaceData } from './workspaceApi'
 import { allowedPaths, initialModule, moduleRoutes, type Module } from './moduleRoutes'
 
 export function Workspace({ laundry, actor, role, profile, displayName,refreshProfile,photo,companyPage }: { laundry: Laundry; actor:string; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;photo?:string;companyPage?:React.ReactNode }) {
@@ -61,62 +61,11 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
     setHistoryCustomer(undefined)
     setTaxBranch(undefined)
   },[billingScope])
-  const [loaded, setData] = useState<{ customers: Customer[]; services: Service[]; orders: Order[]; deliveries: Delivery[] }>()
+  const [loaded, setData] = useState<WorkspaceData>()
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
-    const supabase = client()
-    async function loadCustomers() {
-      const rows: Customer[] = []
-      for (let start=0;;start+=250) {
-        const batch = await result(supabase.from('customers').select('*').eq('laundry_id',laundry.id)
-          .order('id').range(start,start+249).returns<Customer[]>())
-        rows.push(...(batch??[]))
-        if ((batch?.length??0)<250) return rows.sort((left,right)=>left.name.localeCompare(right.name,'es'))
-      }
-    }
-    async function loadOrders(){
-      const rows:Order[]=[]
-      let legacy=false
-      for(let start=0;;start+=250){
-        const page=(columns:string)=>supabase.from('orders').select(columns).eq('laundry_id',laundry.id)
-          .order('created_at',{ascending:false}).order('id').range(start,start+249).returns<(Order & {items_total?:number|null})[]>()
-        let response=await page(legacy?'*':'*,order_items(*)')
-        if(!legacy&&response.error?.code==='PGRST200'){
-          legacy=true
-          response=await page('*')
-        }
-        if(response.error)throw response.error
-        if(legacy&&response.data.some(o=>o.items_total!=null))throw Error('No se pudo cargar el detalle de la orden.')
-        rows.push(...response.data)
-        if(response.data.length<250)return rows
-      }
-    }
-    async function loadServices(){
-      const rows:Service[]=[]
-      for(let offset=0;;offset+=250){
-        const page=await result(supabase.from('services').select('*,catalog_category:catalog_categories(sort_order)').eq('laundry_id',laundry.id)
-          .order('name').order('id').range(offset,offset+249).returns<Service[]>())
-        rows.push(...(page??[]))
-        if((page?.length??0)<250)return rows
-      }
-    }
-    async function delivery(){
-      const rows:Delivery[]=[]
-      for(let offset=0;;offset+=250){
-        const page=await result(supabase.from('deliveries').select('*').eq('laundry_id',laundry.id)
-          .order('scheduled_at',{ascending:false}).order('id').range(offset,offset+249).returns<Delivery[]>())
-        rows.push(...(page??[]))
-        if((page?.length??0)<250)return rows
-      }
-    }
     try {
-      const [deliveries, customers, services, orders] = await Promise.all([
-        delivery(),
-        courier ? [] : loadCustomers(),
-        courier ? [] : loadServices(),
-        courier ? [] : loadOrders(),
-      ])
-      setData({ customers: customers ?? [], services: services ?? [], orders: orders ?? [], deliveries: deliveries ?? [] })
+      setData(await loadWorkspaceData(laundry.id, courier))
       setError('')
     } catch {
       setError('No se pudieron cargar los datos.')
@@ -137,7 +86,7 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
     {!data && !error && <p role="status">Cargando entregas…</p>}
     {data && <CourierWorkspace laundry={laundry} deliveries={data.deliveries} refresh={refresh} />}
   </main>
-  return <UsersLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo}
+  return <WorkspaceLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo}
       inProcessCount={data?.orders.filter(o=>o.status==='washing').length??0} readyOrdersCount={data?.orders.filter(o=>o.status==='ready').length??0} activeDeliveriesCount={data?.deliveries.filter(d=>d.status==='in_transit').length??0}>
       {accountModule?<>{companyPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:tab!=='Catálogo'&&tab!=='Caja'&&<BranchControls shop={laundry.id} role={role} scope={scope}/>}
       {tab==='Caja'&&(role==='owner'||role==='manager'||role==='cashier')&&<CashPage key={laundry.id} actor={actor} laundry={laundry} role={role} branches={scope.available} selectedBranch={branchId}/>}
@@ -177,5 +126,5 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
         </section>}
       </>}
       </div>
-    </UsersLayout>
+    </WorkspaceLayout>
 }

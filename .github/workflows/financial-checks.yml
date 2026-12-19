@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - 'src/**'
+      - 'tests/**'
+      - 'tsconfig.json'
       - 'supabase/**'
       - 'package*.json'
       - '.github/workflows/financial-checks.yml'
@@ -24,6 +26,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: node --test tests/moduleRoutes.test.mjs
       - run: node --test supabase/tests/edge_requests.mjs
       - run: npx --yes deno@2.9.9 test --no-lock --allow-env=NUVORA_ALLOWED_ORIGINS supabase/tests/edge_handlers_test.ts
       - run: npm run build

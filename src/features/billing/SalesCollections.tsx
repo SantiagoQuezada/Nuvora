@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {ArrowDownRight,ArrowUpRight,ClipboardList,FileText,Receipt,Wallet} from 'lucide-react'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {BillingApi} from './billingApi'
 import {invoiceBusinessDay} from './InvoiceTerms'
 

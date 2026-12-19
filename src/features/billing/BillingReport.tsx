@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {Laundry} from '../../lib/models'
 import {billingOverview,type BillingTotals} from './billingApi'
 import {invoiceBusinessDay} from './InvoiceTerms'

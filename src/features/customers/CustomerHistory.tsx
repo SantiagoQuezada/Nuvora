@@ -2,10 +2,10 @@ import {createPortal} from 'react-dom'
 import './receipts.css'
 import { useEffect,useState } from 'react'
 import { Printer, ArrowLeft, ChevronRight, Search, Users, CalendarDays, ClipboardList, CreditCard, MapPin, UserRound } from 'lucide-react'
-import { money } from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import { matchesCustomer } from './CustomerPicker'
 import { OrderHistoryCard } from './OrderHistoryCard'
-import type { Customer,Visit } from './Directory'
+import type { Customer,Visit } from './customerTypes'
 
 function customerTotals(customer:Customer,currency:string){
   return customer.totalSpentByCurrency?.length

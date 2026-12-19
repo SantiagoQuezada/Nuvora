@@ -1,5 +1,5 @@
-import {money} from '../../lib/supabase'
-import type {Expense} from './ExpenseBoard'
+import {money} from '../../lib/formatting'
+import type {Expense} from './legacyExpenseTypes'
 import type {Series} from './expenseApi'
 import './expenses.css'
 

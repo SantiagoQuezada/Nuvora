@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {Banknote,ClipboardCheck,UsersRound,X} from 'lucide-react'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import type {Role} from '../../lib/models'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {CashRejectedError,cashAction,readCashStaff,readOpening,openingFingerprint,registerCode,shiftCode,type CashBranch,type CashStaff,type OpeningReceipt,type PendingOpening,type Register,type Shift} from './cashApi'
 
 export type CashEdit={kind:'save';register?:Register}|{kind:'assign';register:Register}|{kind:'open';register:Register;pending?:PendingOpening}|{kind:'finish';shift:Shift}

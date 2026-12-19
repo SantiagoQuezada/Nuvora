@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from 'react'
 import { CustomerHistory } from './CustomerHistory'
-import {Directory,type Customer,type Contact,type Visit} from './Directory'
+import { Directory } from './Directory'
+import type { Customer,Contact,Visit } from './customerTypes'
 import {client,result} from '../../lib/supabase'
 import type {Laundry} from '../../lib/models'
 import {loadOrderFinance} from '../orders/orderFinance'

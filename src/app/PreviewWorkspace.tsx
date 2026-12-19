@@ -4,17 +4,18 @@ import {signOut} from '../features/auth/signOut'
 import {ExpenseBoard} from '../features/expenses/ExpenseBoard'
 import {sampleExpenses} from '../features/expenses/sampleExpenses'
 import { useCallback, useState } from 'react'
-import { Directory, type Customer } from '../features/customers/Directory'
+import { Directory } from '../features/customers/Directory'
+import type { Customer } from '../features/customers/customerTypes'
 import { OrderHistoryCard } from '../features/customers/OrderHistoryCard'
 import { sampleContacts } from '../features/customers/sampleContacts'
 import { exampleOrders } from '../features/customers/sampleOrders'
 import {Users} from '../features/team/Users'
 import {BranchPreview} from '../features/team/BranchPreview'
-import { UsersLayout } from '../features/team/UsersLayout'
+import { WorkspaceLayout } from './WorkspaceLayout'
 import { CustomerHistory } from '../features/customers/CustomerHistory'
 import { OrdersPage } from '../features/orders/OrdersPage'
 import { sampleServices,sampleOrderRows } from '../features/orders/sampleCatalog'
-import type { Visit } from '../features/customers/Directory'
+import type { Visit } from '../features/customers/customerTypes'
 import type { Order } from '../lib/models'
 import { sampleUsers } from '../features/team/sampleUsers'
 
@@ -61,7 +62,7 @@ export function PreviewWorkspace() {
   const profile=<section className="account-card"><div className="account-identity"><span>{initials}</span><div><strong>{fullName}</strong><small>Administrador</small></div></div>
     <p className="account-email">{sampleUsers[0].email}</p>
     </section>
-  return <UsersLayout path={path} allowedPaths={Object.keys(previewPaths)} brand="Nuvora · Demo" displayName={fullName} initials={initials} profile={profile}
+  return <WorkspaceLayout path={path} allowedPaths={Object.keys(previewPaths)} brand="Nuvora · Demo" displayName={fullName} initials={initials} profile={profile}
     darkMode={dark} toggleDarkMode={()=>setDark(!dark)} inProcessCount={9} activeDeliveriesCount={7} readyOrdersCount={3}
     navigate={navigate} logout={()=>signOut(true,path)}>
     <div hidden={path!=='/app/customers'}>
@@ -110,5 +111,5 @@ export function PreviewWorkspace() {
     {['/app/reports','/app/settings'].includes(path) && <section className="panel">
       <p>Este módulo se usa desde la sesión de Nuvora.</p><a href="/">Iniciar sesión</a>
     </section>}
-  </UsersLayout>
+  </WorkspaceLayout>
 }

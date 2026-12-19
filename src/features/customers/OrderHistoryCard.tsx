@@ -1,7 +1,7 @@
 import {ReceiptText,Truck} from 'lucide-react'
-import { money } from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {financialLabels} from '../orders/orderFinance'
-import type { Visit } from './Directory'
+import type { Visit } from './customerTypes'
 
 const paymentNames: Record<string, string> = { wallet:'Yape / Plin',debit:'Tarjeta de débito',credit:'Tarjeta de crédito',cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' }
 const movementStates: Record<string, string> = { scheduled: 'Programado', in_transit: 'En ruta', delivered: 'Completado', failed: 'Intento fallido' }

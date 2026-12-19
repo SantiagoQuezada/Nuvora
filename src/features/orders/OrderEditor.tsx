@@ -2,7 +2,7 @@ import {useConfirmation} from '../../components/useConfirmation'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import { ClipboardList, Plus, Trash2, X } from 'lucide-react'
 import { CustomerPicker } from '../customers/CustomerPicker'
-import { localDay,money } from '../../lib/supabase'
+import {localDay, money} from '../../lib/formatting'
 import {priceSourceLabels} from '../catalog/catalogIntegrationApi'
 import type { Customer,Order,OrderQuote,PriceSource,Service } from '../../lib/models'
 

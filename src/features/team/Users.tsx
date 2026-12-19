@@ -4,9 +4,9 @@ import type {StaffWorkProfile} from './StaffWorkFields'
 import type {PayTerms} from './StaffPayFields'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Activity, Plus, X, Building2, Edit2, KeyRound, Power, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { Activity, Plus, Building2, Edit2, KeyRound, Power, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
 
 export type UserRole = 'Administrador' | 'Cajero / Recepción' | 'Empleado' | 'Repartidor'
 export type AppUser = {id:string;name:string;email:string;role:UserRole;status:'Activo'|'Inactivo';lastLogin:string;lastLoginAt?:string|null;initials:string;branches?:string[];branchIds?:string[];owner?:boolean;first?:string;last?:string;kind?:'cedula'|'passport';document?:string;birth?:string;work?:StaffWorkProfile}
@@ -20,7 +20,7 @@ function relativeLogin(timestamp:string){
   return format.format(-minutes,'minute')
 }
 
-export function Users({users,save,darkMode,demo=false,recover,assign,activity,toggleActive,shop,photoVersion,payCurrency,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;shop?:string;photoVersion?:number;payCurrency?:string;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void;activity?:(user:AppUser)=>void;toggleActive?:(user:AppUser,enabled:boolean)=>Promise<void>}) {
+export function Users({users,save,darkMode,recover,assign,activity,toggleActive,shop,photoVersion,payCurrency,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;shop?:string;photoVersion?:number;payCurrency?:string;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void;activity?:(user:AppUser)=>void;toggleActive?:(user:AppUser,enabled:boolean)=>Promise<void>}) {
   const {ask,confirmation}=useConfirmation()
   const success=useActionSuccess()
   const [sending,setSending]=useState(false)

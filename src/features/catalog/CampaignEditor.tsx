@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {BadgePercent,CalendarClock,Calculator,Ticket,X} from 'lucide-react'
 import type {Customer,Laundry} from '../../lib/models'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import {matchesCustomer} from '../customers/CustomerPicker'

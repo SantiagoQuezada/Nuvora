@@ -1,6 +1,6 @@
 import {CreditCard,Plus,X} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {BillingError,type BillingApi,type BillingOrder,type CollectionContext,type CollectionMethod,type Receipt} from './billingApi'
 import {PaymentTurn,usePaymentTurn} from './PaymentTurn'
 import type {BatchSelection} from './AllocationDialog'

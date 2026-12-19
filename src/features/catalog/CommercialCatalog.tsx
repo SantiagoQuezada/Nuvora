@@ -3,7 +3,7 @@ import {ArrowLeft,ArrowRight,Building2,Clock3,Layers3,ListChecks,Pencil,Plus,Sea
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import type {Laundry} from '../../lib/models'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {CommercialEditor,type CommercialEdit} from './CommercialEditors'
 import {commercialDate,loadCommercial,loadPriceHistory,timestamp,validity,type CommercialData} from './commercialApi'
 

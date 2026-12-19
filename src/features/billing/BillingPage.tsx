@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {Laundry} from '../../lib/models'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {billingApi,type BillingApi,type BillingOrder,type Receipt,type Invoice} from './billingApi'
 import {DocumentDialog,InvoiceDocument,PaymentReceipt,CorrectionPaper,type CorrectionDocument} from './BillingDocuments'
 import {CorrectionDialog,type CorrectionTarget} from './CorrectionDialog'
