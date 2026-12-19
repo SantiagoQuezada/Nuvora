@@ -97,6 +97,8 @@ jobs:
           mkdir -p "$stack/supabase"
           cp supabase/config.toml "$stack/supabase/"
           cp -r supabase/functions "$stack/supabase/"
+          scanner_token=$(openssl rand -hex 32)
+          printf 'NUVORA_SCANNER_URL=http://nuvora-scanner:8789/scan\nNUVORA_SCANNER_TOKEN=%s\n' "$scanner_token" > "$stack/supabase/functions/.env"
           if ! supabase --workdir "$stack" start -x studio,logflare,vector,imgproxy,realtime,postgres-meta,supavisor >"$RUNNER_TEMP/nuvora-supabase-start.log" 2>&1; then
             grep -Ei 'error|failed' "$RUNNER_TEMP/nuvora-supabase-start.log" | tail -25 || true
             exit 1
@@ -107,6 +109,16 @@ jobs:
             psql "$db_url" -X --single-transaction -v ON_ERROR_STOP=1 -f "$migration" > /dev/null
           done
           psql "$db_url" -X -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
+          network=$(docker inspect supabase_edge_runtime_nuvora-local --format '{{range $key, $value := .NetworkSettings.Networks}}{{$key}}{{end}}')
+          docker run -d --name nuvora-clamav --network "$network" -e CLAMAV_NO_FRESHCLAMD=true clamav/clamav:1.4
+          docker build -t nuvora-scanner-test tools/file-scanner
+          SCANNER_TOKEN="$scanner_token" docker run -d --name nuvora-scanner --network "$network" --memory 768m --cpus 1 \
+            -e SCANNER_TOKEN -e SCANNER_BIND=0.0.0.0 -e CLAMD_HOST=nuvora-clamav nuvora-scanner-test
+          for attempt in $(seq 1 120); do
+            if docker exec nuvora-scanner python -c 'import socket; s=socket.create_connection(("nuvora-clamav",3310),2); s.sendall(b"zPING\0"); assert b"PONG" in s.recv(64)' 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
       - name: Run signed-in Auth, Edge, Storage and MFA flows
         shell: bash
         run: |

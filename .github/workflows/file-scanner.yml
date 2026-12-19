@@ -1,0 +1,35 @@
+name: File scanner checks
+on:
+  pull_request:
+    paths:
+      - 'tools/file-scanner/**'
+      - 'supabase/functions/_shared/fileScan.ts'
+      - 'supabase/tests/file_scan_test.ts'
+      - '.github/workflows/file-scanner.yml'
+permissions:
+  contents: read
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/file-scanner/requirements.txt
+      - name: Start isolated ClamAV with preloaded signature database
+        run: |
+          docker run -d --name nuvora-test-clamav -p 127.0.0.1:3310:3310 -e CLAMAV_NO_FRESHCLAMD=true clamav/clamav:1.4
+          for i in $(seq 1 120); do
+            if python -c 'import socket; s=socket.create_connection(("127.0.0.1",3310),2); s.sendall(b"zPING\0"); assert b"PONG" in s.recv(64)' 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: python -m unittest discover -s tools/file-scanner -v
+        env:
+          RUN_CLAMAV_TESTS: '1'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npx --yes deno@2.9.9 test --no-lock supabase/tests/file_scan_test.ts

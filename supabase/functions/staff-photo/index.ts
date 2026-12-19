@@ -1,5 +1,6 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.98.0'
 import {readBytes,responseHeaders} from '../_shared/requests.ts'
+import {configuredFileScan} from '../_shared/fileScan.ts'
 
 const limit=2*1024*1024
 const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/
@@ -50,6 +51,10 @@ Deno.serve(async request=>{
   if(frameSize<11||data+frameSize+(frameSize%2)!==size||(bytes[data]&1)!==0||
     bytes[data+3]!==0x9d||bytes[data+4]!==0x01||bytes[data+5]!==0x2a||width!==384||height!==384)
     return reply(415,'El recorte debe ser de 384 × 384 píxeles.')
+  const verdict=await configuredFileScan(bytes.subarray(0,size),'image/webp')
+  if(verdict!=='clean')return reply(verdict==='unavailable'?503:415,'La foto no superó la inspección de seguridad.')
+  const {data:stillAllowed,error:permissionError}=await caller.rpc('may_manage_staff_photo',{shop,member})
+  if(permissionError||stillAllowed!==true)return reply(403,'La autorización para modificar la foto cambió.')
   const {error:uploadError}=await storage.upload(path,bytes.subarray(0,size),{upsert:true,contentType:'image/webp',cacheControl:'0'})
   return uploadError?reply(502,'No se pudo guardar la foto.'):reply(200)
 })

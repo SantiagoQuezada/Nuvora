@@ -18,6 +18,14 @@ begin
   insert into nuvora_private.billing_enabled values(shop);
   perform public.cash_command(shop,'open',public.cash_command(shop,'save',null,
     jsonb_build_object('name','Caja de pruebas','branch',branch)),jsonb_build_object('request',gen_random_uuid(),'fund',10000));
+  set local role authenticated;
+  begin
+    insert into public.store_settings(laundry_id,legal_name,invoice_logo) values
+      (shop,'Razón inicial','data:image/jpeg;base64,/9j/AAAAAAAAAAAA');
+    raise exception 'La API aceptó un logo sin inspección';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  perform public.record_logo_scan(shop,actor,encode(sha256(decode('/9j/AAAAAAAAAAAA','base64')),'hex'));
   insert into public.store_settings(laundry_id,legal_name,invoice_logo) values
     (shop,'Razón inicial','data:image/jpeg;base64,/9j/AAAAAAAAAAAA');
   insert into public.memberships(laundry_id,user_id,role) values(shop,cashier,'cashier'),(shop,operator_id,'operator');
@@ -170,6 +178,7 @@ begin
   original_invoice:=public.internal_billing(shop,branch,'invoice',jsonb_build_object('order',sample_order,'invoice',sample_invoice));
   update public.customers set name='Cliente renombrado' where id=first_client;
   update public.services set name='Servicio renombrado',price=2100 where id=first_service;
+  perform public.record_logo_scan(shop,actor,encode(sha256(decode('/9j/BBBBBBBBBBBB','base64')),'hex'));
   update public.store_settings set legal_name='Nueva razón',invoice_logo='data:image/jpeg;base64,/9j/BBBBBBBBBBBB' where laundry_id=shop;
   perform public.internal_billing(shop,branch,'tax_save',jsonb_build_object('service',first_service,
     'classification','taxable','code','PRUEBA','name','Tasa de prueba','rate','18','included',false));
