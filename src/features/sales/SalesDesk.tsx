@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Banknote,CreditCard,ArrowRight,CheckCircle,Search,Receipt,Printer} from 'lucide-react'
 import type {Customer,Order,Service} from '../../lib/models'
-import {localDay,money} from '../../lib/supabase'
+import {localDay, money} from '../../lib/formatting'
 import './sales.css'
 import {useActionSuccess} from '../../components/ActionFeedback'
 

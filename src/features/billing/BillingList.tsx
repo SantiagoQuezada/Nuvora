@@ -1,6 +1,6 @@
 import {ArrowLeft,ArrowRight,ClipboardList,CreditCard,FileText,Receipt,Search,Wallet} from 'lucide-react'
 import {financialLabels} from '../orders/orderFinance'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {BillingOrder} from './billingApi'
 
 export const billingTabs=[

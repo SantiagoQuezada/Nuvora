@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {Layers3} from 'lucide-react'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {BillingApi} from './billingApi'
 import {billingCents} from './billingAmounts'
 

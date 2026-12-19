@@ -1,6 +1,6 @@
 import {RotateCcw} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {BillingError,type BillingApi} from './billingApi'
 import {PaymentTurn,usePaymentTurn} from './PaymentTurn'
 import {billingCents} from './billingAmounts'

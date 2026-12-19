@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {ArrowLeft,ArrowRight,BadgePercent,Building2,Clock3,ListChecks,Megaphone,Tags} from 'lucide-react'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {discountUsageLabels} from './discountApi'
 import {timestamp} from './commercialApi'
 import {loadServiceDetail,type ServiceDetail} from './catalogIntegrationApi'

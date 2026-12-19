@@ -3,7 +3,7 @@ import {CalendarClock,ChartNoAxesCombined,ClipboardList,History,Plus,Search,Tag,
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {ManagementSelect} from '../../components/ManagementForm'
 import {useConfirmation} from '../../components/useConfirmation'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {Laundry,Role} from '../../lib/models'
 import {cashRequestFingerprint,resolveCashRequest} from '../cash/cashRequest'
 import {ExpenseFilters,periodDates,ServerExpenseCharts,type Period} from './ExpenseAnalysis'

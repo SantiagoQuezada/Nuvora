@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Empty } from '../../components/Actions'
 import type { Laundry, Sales } from '../../lib/models'
-import { client, localDay, money, result } from '../../lib/supabase'
+import {localDay, money} from '../../lib/formatting'
+import {client, result} from '../../lib/supabase'
 
 export function SalesPanel({laundry,branchId}:{laundry:Laundry;branchId?:string}) {
   const [days, setDays] = useState(7)

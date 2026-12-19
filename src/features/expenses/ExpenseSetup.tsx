@@ -1,7 +1,7 @@
 import {useEffect,useState,type FormEvent} from 'react'
 import {CalendarClock,Plus,Tag} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {ExpenseDialog} from './ExpenseDialogs'
 import {categoryNumber,expenseCommand,expenseDay,expenseRead,type Category,type Recurrence} from './expenseApi'
 

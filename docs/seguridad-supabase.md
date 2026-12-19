@@ -4,7 +4,11 @@
 
 `supabase/config.toml` describe la instalación local. PostgreSQL 17 y la API con `public` y `graphql_public` permiten probar los contratos de Nuvora. El registro público y las sesiones anónimas están deshabilitados localmente. Auth administra las confirmaciones de correo y el segundo factor TOTP.
 
-En el proyecto habitual, la API rechazó el esquema `nuvora_private`. Auth confirmó que la confirmación de correo está habilitada y que el registro público está abierto. El asesor reportó la protección contra contraseñas comprometidas desactivada. Cambiar la configuración alojada requiere una decisión explícita. La API pública no informa la política completa de contraseñas, sesiones ni redirecciones.
+En el proyecto habitual, la API rechazó el esquema `nuvora_private`. Se verificó el registro público y anónimo desactivados, el proveedor de correo habilitado y la confirmación de correo activa. El panel informa JWT de 3600 segundos, rotación con detección de reutilización y tolerancia de 10 segundos. El límite de autenticación es 30 solicitudes por IP cada cinco minutos, la verificación 30 y la renovación 150. CAPTCHA y comprobación de contraseñas filtradas están desactivados.
+
+TOTP está habilitado, con máximo de 10 factores, y las sesiones AAL1 con factores pendientes se limitan a 15 minutos. Al revisar la base se contaron cero factores verificados del administrador y cero entradas en `auth.audit_log_entries`. El panel muestra la auditoría de base desactivada. El plan gratuito limita la configuración de sesiones por duración, inactividad, sesión única y comprobación de contraseñas filtradas. Una alternativa local es un cierre por inactividad en la interfaz, como control de comodidad complementario a la revocación de permisos desde PostgreSQL.
+
+El panel mostró Site URL `http://localhost:3000`, lista de redirecciones vacía y SMTP propio desactivado. El correo predeterminado tiene límites de entrega. La reautenticación reciente para cambiar contraseñas está desactivada y no se exige una clase de caracteres en Auth. El panel ocultó el mínimo de longitud. La aplicación exige 12 caracteres en el cambio inicial. Los cambios de configuración que afecten sesiones o recuperación requieren aprobación explícita.
 
 ## Privilegios
 

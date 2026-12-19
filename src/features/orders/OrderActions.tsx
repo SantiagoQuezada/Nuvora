@@ -2,7 +2,7 @@ import {useEffect,useRef} from 'react'
 import {ClipboardList,X} from 'lucide-react'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
 import type {FinancialSummary,Order} from '../../lib/models'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 export function OrderActions({order,currency,onClose,cancel,edit,payment,financeMode,openInvoice,openPayments,openCollection}:{order:Order;payment?:FinancialSummary;financeMode:OrderFinance['kind'];openInvoice?:()=>void;openPayments?:()=>void;openCollection?:()=>void;currency:string;onClose:()=>void;edit?:()=>void;cancel?:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   useEffect(()=>{dialog.current?.showModal()},[])

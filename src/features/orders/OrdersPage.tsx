@@ -6,7 +6,7 @@ import {OrderActions} from './OrderActions'
 import {useEffect,useState} from 'react'
 import {Check, ChevronRight, Ellipsis, ClipboardList, Package, Plus, Search} from 'lucide-react'
 
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {Customer,FinancialStatus,Order,OrderStatus,Service} from '../../lib/models'
 import {OrderEditor,type LoadOrderQuote,type OrderDraft} from './OrderEditor'
 

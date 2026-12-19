@@ -1,4 +1,4 @@
-import type {Customer,Visit} from './Directory'
+import type { Customer,Visit } from './customerTypes'
 
 export function exampleOrders(customer:Customer):Visit[]{
  return Array.from({length:customer.totalOrders},(_,i)=>{

@@ -1,4 +1,4 @@
-import type {Expense} from './ExpenseBoard'
+import type {Expense} from './legacyExpenseTypes'
 export const sampleExpenses: Expense[] = [
   { id: '1', category: 'Servicios', description: 'Factura de agua - Febrero', amount: 120.00, date: '2025-02-05', notes: 'Pago mensual servicio de agua' },
   { id: '2', category: 'Servicios', description: 'Factura de electricidad - Febrero', amount: 280.00, date: '2025-02-08', notes: 'Consumo de lavadoras y secadoras' },

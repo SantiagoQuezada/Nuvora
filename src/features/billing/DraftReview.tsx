@@ -1,6 +1,6 @@
 import {ClipboardCheck,Ticket} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import type {BillingApi,BillingOrder,CatalogDiscountOption,ConfiguredDiscount,Invoice} from './billingApi'
 import {InvoiceTermsFields,invoiceBusinessDay,type InvoiceTerms} from './InvoiceTerms'
 import {useActionSuccess} from '../../components/ActionFeedback'

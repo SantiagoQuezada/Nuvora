@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {BadgePercent,Calculator,Search,X} from 'lucide-react'
 import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {timestamp} from './commercialApi'
 import {discountCommand,discountUsageLabels,emptyScope,matchesScope,scopeKeys,scopeLabels,type Discount,type DiscountOptions,type ScopeKey} from './discountApi'
 

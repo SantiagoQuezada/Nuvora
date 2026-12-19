@@ -3,7 +3,7 @@ import {Building2,ListChecks,Tag,UserRound,X} from 'lucide-react'
 import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import {CustomerPicker} from '../customers/CustomerPicker'
-import {money} from '../../lib/supabase'
+import {money} from '../../lib/formatting'
 import {changeCommercial,commercialDate,type CommercialData,type CommercialService,type PriceList,type Rate} from './commercialApi'
 
 export type CommercialEdit=
