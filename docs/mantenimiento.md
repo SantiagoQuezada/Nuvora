@@ -7,6 +7,12 @@
 - Los tests de navegador utilizan únicamente el Supabase temporal del runner con una instalación sintética, credenciales generadas y recuperación mediante Mailpit. No se suben trazas, capturas ni credenciales. Las pruebas de PostgreSQL independientes mantienen el aislamiento de los datos financieros.
 - Los workflows tienen permisos de lectura, acciones fijadas a SHA, límites de duración y cancelación de ejecuciones obsoletas. La lista de checks obligatorios en GitHub debe corresponder a los nombres efectivos de los jobs aprobados.
 
+### Cobertura del navegador
+
+Playwright recorre el acceso del administrador con MFA, el alta de cliente y orden, el cambio de contraseña mediante recuperación del cajero y del administrador con autenticador, la navegación por rol y sucursal, la configuración independiente de MFA del gerente, el inicio del recorrido del repartidor y la denegación de acceso al administrador revocado. La integración local de GoTrue, Edge y PostgreSQL comprueba separadamente las operaciones administrativas con AAL1 y AAL2.
+
+Facturación, Ventas, Caja, Conciliación y Gastos se verifican mediante navegación y datos preparados por RPC. Las operaciones que aún requieren pruebas de navegador específicas incluyen emisión e impresión de facturas y recibos, cobros parciales y mixtos, anticipos, devoluciones y correcciones, arqueos y cierres, aprobación y pago de gastos, recuperación de desembolsos, discrepancias de conciliación y entrega final por código. Las suites SQL e integración siguen cubriendo las reglas financieras que ya prueban.
+
 ## Instalación y recuperación
 
 1. Confirma que la rama y el SHA de GitHub corresponden a las validaciones aprobadas. Confirma el proyecto Supabase de destino y verifica sus versiones de migración y Edge.
@@ -19,3 +25,5 @@
 ## Servicios y restricciones
 
 Mantén Supabase y GitHub dentro del plan gratuito. El candidato antimalware requiere infraestructura propia. Los límites y controles no disponibles del plan Supabase se detallan en [Seguridad de Supabase](seguridad-supabase.md).
+
+El PR antimalware #27 sigue en borrador. Pillow 13.0.0 continúa afectado por [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9), un desbordamiento en operaciones de división y módulo de ImageMath. Al 23 de diciembre de 2026 no se identificó una versión corregida publicada; la auditoría de Python debe conservar el hallazgo visible. El escáner candidato no utiliza ImageMath. Su publicación depende de una versión segura y de infraestructura propia.
