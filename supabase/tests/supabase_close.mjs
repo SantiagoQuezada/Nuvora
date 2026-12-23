@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
+import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
 
 const [configPath] = process.argv.slice(2)
@@ -201,6 +202,10 @@ console.log('Transferencia, cancelación y revocación validadas con MFA de GoTr
 
 // Browser data exists only in the disposable stack and the runner's temporary directory.
 if(process.env.NUVORA_E2E_FIXTURE){
+  // Match the usual installation's activated ledger using the isolated database only.
+  assert.equal(new URL(config.DB_URL).hostname,'127.0.0.1')
+  assert.match(shop,/^[0-9a-f-]{36}$/)
+  execFileSync('psql',[config.DB_URL,'-X','-v','ON_ERROR_STOP=1','-c',`insert into nuvora_private.billing_enabled(laundry_id) values('${shop}') on conflict do nothing`],{stdio:'ignore'})
   const {session:adminSession}=await checked(currentEmployee.auth.getSession(),'Sesión del administrador de pruebas')
   const secondBranch=await checked(currentEmployee.rpc('open_branch',{p_shop:shop,p_name:'Sucursal E2E secundaria',p_address:null,p_phone:null,p_hours:null,p_manager:null}),'Sucursal E2E')
   const accounts={owner:{email:employeeEmail,password:employeePassword,secret:successorFactor.totp.secret,initialCode:successorFactor.initialCode},revoked:{email:ownerEmail,password:ownerPassword,secret:ownerFactor.totp.secret,initialCode:ownerFactor.initialCode}}
@@ -221,7 +226,7 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const createOrder=(seat,person)=>checked(currentEmployee.rpc('create_branch_order',{p_shop:shop,p_branch:seat,p_customer:person,p_due:new Date(Date.now()+86400000).toISOString(),p_priority:'normal',p_notes:'',p_lines:[{service_id:service,quantity:1}]}),'Orden E2E')
   const order=await createOrder(branch,customer)
   await createOrder(secondBranch,remoteCustomer)
-  const bill=(command,payload)=>checked(currentEmployee.rpc('internal_billing',{shop,branch,command,payload}),'Facturación E2E')
+  const bill=(command,payload)=>checked(currentEmployee.rpc('internal_billing',{shop,branch,command,payload}),'Facturación E2E '+command)
   const invoice=await bill('draft',{order,revision:0,condition:'cash'})
   const review=await bill('draft_review',{order,invoice})
   await bill('issue',{order,invoice,review:review.review})
