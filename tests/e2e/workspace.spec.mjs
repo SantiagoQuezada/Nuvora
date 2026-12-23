@@ -1,0 +1,121 @@
+import {test,expect} from '@playwright/test'
+import {readFileSync} from 'node:fs'
+import {createHmac,randomBytes} from 'node:crypto'
+import {setTimeout as wait} from 'node:timers/promises'
+
+if(!process.env.NUVORA_E2E_FIXTURE)throw Error('Requiere la instalación sintética aislada de CI')
+const fixture=JSON.parse(readFileSync(process.env.NUVORA_E2E_FIXTURE,'utf8'))
+const {accounts}=fixture
+if(!accounts.owner.email.endsWith('@example.com')||!['127.0.0.1','localhost'].includes(new URL(fixture.recoveryLink).hostname))throw Error('Fixture no sintética')
+
+function totp(secret){
+  let bits=0,value=0; const bytes=[]
+  for(const symbol of secret.replace(/=+$/,'')){
+    value=(value<<5)|'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(symbol);bits+=5
+    if(bits>=8){bits-=8;bytes.push((value>>>bits)&255)}
+  }
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)))
+  const signature=createHmac('sha1',Buffer.from(bytes)).update(counter).digest()
+  return String((signature.readUInt32BE(signature.at(-1)&15)&0x7fffffff)%1000000).padStart(6,'0')
+}
+
+async function login(page,account,path='/'){
+  await page.goto(path)
+  await page.getByLabel('Correo electrónico').fill(account.email)
+  await page.locator('input[name="password"]').fill(account.password)
+  await page.getByRole('button',{name:'Iniciar sesión'}).click()
+  if(account.secret){
+    await expect(page.getByRole('heading',{name:'Verifica tu identidad'})).toBeVisible()
+    while(totp(account.secret)===account.initialCode)await wait(1000)
+    await page.getByLabel('Código de autenticación').fill(totp(account.secret))
+    await page.getByRole('button',{name:'Verificar autenticador'}).click()
+  }
+}
+const navigation=(page,label)=>page.locator('aside nav').getByRole('button',{name:new RegExp('^'+label+'(?:\\s|$)')})
+async function open(page,label,path){
+  await navigation(page,label).click()
+  await expect(page).toHaveURL(new RegExp('/app/'+path+'(?:$|[?#])'))
+}
+
+test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos y sucursales',async({page})=>{
+  await login(page,accounts.owner)
+  await open(page,'Clientes','customers')
+  await expect(page.getByText('Cliente E2E principal',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Nuevo Cliente'}).click()
+  await page.getByPlaceholder('Ej: María García López').fill('Cliente creado desde navegador')
+  await page.getByRole('button',{name:'Crear cliente',exact:true}).click()
+  await page.getByRole('button',{name:'Aceptar',exact:true}).click()
+  await expect(page.getByText('Cliente creado desde navegador',{exact:true})).toBeVisible()
+  await open(page,'Órdenes','orders')
+  await page.getByLabel('Sucursal',{exact:true}).selectOption(fixture.branch)
+  await expect(page.getByText('Cliente E2E principal',{exact:true})).toBeVisible()
+  await expect(page.getByText('Cliente E2E secundario',{exact:true})).toHaveCount(0)
+  await page.getByRole('button',{name:'Nueva Orden'}).click()
+  await page.getByPlaceholder('Nombre, cédula, pasaporte o teléfono').fill('Cliente creado desde navegador')
+  await page.getByRole('button',{name:/Cliente creado desde navegador/}).click()
+  await page.getByRole('button',{name:/Lavado E2E/}).click()
+  await page.getByLabel('Fecha estimada').fill(new Date(Date.now()+2*86400000).toISOString().slice(0,10))
+  await page.getByRole('button',{name:'Crear orden',exact:true}).click()
+  await page.getByRole('button',{name:'Aceptar',exact:true}).click()
+  await expect(page.getByText('Cliente creado desde navegador',{exact:true})).toBeVisible()
+  await open(page,'Facturación','billing')
+  await expect(page.getByText('Facturación interna',{exact:true}).first()).toBeVisible()
+  await open(page,'Ventas','sales')
+  await expect(page.getByText('Registro de Ventas',{exact:true}).first()).toBeVisible()
+  await open(page,'Caja','cash')
+  await expect(page.getByRole('heading',{name:'Caja',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Conciliación',exact:true}).click()
+  await expect(page.getByText(/Conciliación financiera/i).first()).toBeVisible()
+  await open(page,'Gastos','expenses')
+  await expect(page.getByRole('heading',{name:'Gastos',exact:true})).toBeVisible()
+  await open(page,'Delivery','delivery')
+  await expect(page.getByText('Servicio de Delivery',{exact:true}).first()).toBeVisible()
+})
+
+test('recuperación, cambio de contraseña y permisos de cajero',async({page})=>{
+  const password='Nv!7'+randomBytes(20).toString('hex')
+  await page.goto(fixture.recoveryLink)
+  await expect(page.getByRole('heading',{name:'Guardar contraseña'})).toBeVisible()
+  await page.locator('input[name="password"]').fill(password)
+  await page.locator('input[name="confirmation"]').fill(password)
+  await page.getByRole('button',{name:'Guardar contraseña',exact:true}).click()
+  await page.getByRole('button',{name:'Guardar contraseña',exact:true}).last().click()
+  await page.getByRole('button',{name:'Aceptar',exact:true}).click()
+  await expect(navigation(page,'Caja')).toBeVisible()
+  await expect(navigation(page,'Usuarios')).toHaveCount(0)
+  await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click()
+  await login(page,{email:accounts.cashier.email,password},'/app/users')
+  await expect(navigation(page,'Caja')).toBeVisible()
+  await expect(navigation(page,'Usuarios')).toHaveCount(0)
+})
+
+test('gerente y operador conservan su alcance y los enlaces prohibidos se resuelven',async({browser})=>{
+  for(const role of ['manager','operator']){
+    const page=await browser.newPage()
+    try{
+      await login(page,accounts[role],'/app/settings')
+      await expect(navigation(page,'Órdenes')).toBeVisible()
+      await expect(navigation(page,'Configuración')).toHaveCount(0)
+      await open(page,'Órdenes','orders')
+      await expect(page.getByText(role==='manager'?'Cliente E2E secundario':'Cliente E2E principal',{exact:true})).toBeVisible()
+      await expect(page.getByText(role==='manager'?'Cliente E2E principal':'Cliente E2E secundario',{exact:true})).toHaveCount(0)
+      if(role==='operator')await expect(navigation(page,'Caja')).toHaveCount(0)
+    }finally{await page.close()}
+  }
+})
+
+test('repartidor inicia recorrido y no ve otros módulos',async({page})=>{
+  await login(page,accounts.courier,'/app/users')
+  await expect(page.getByText('Cliente E2E principal',{exact:true}).first()).toBeVisible()
+  await expect(navigation(page,'Usuarios')).toHaveCount(0)
+  await page.getByRole('button',{name:'Iniciar recorrido',exact:true}).click()
+  await page.getByRole('button',{name:'Iniciar recorrido',exact:true}).last().click()
+  await page.getByRole('button',{name:'Aceptar',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Confirmar con código'})).toBeVisible()
+})
+
+test('el administrador revocado no recupera el área de trabajo con MFA',async({page})=>{
+  await login(page,accounts.revoked)
+  await expect(page.getByRole('heading',{name:'Acceso a la empresa'})).toBeVisible()
+  await expect(navigation(page,'Usuarios')).toHaveCount(0)
+})

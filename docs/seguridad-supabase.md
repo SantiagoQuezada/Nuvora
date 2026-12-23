@@ -20,6 +20,10 @@ Las RPC de expedientes ejecutan sus operaciones privilegiadas en `nuvora_private
 
 Una cuenta suspendida o eliminada lógicamente pierde acceso aunque conserve un JWT vigente. La suspensión no reasigna la administración. La recuperación de una cuenta administradora corresponde al procedimiento de infraestructura. [Administración de empresa](administracion-empresa.md)
 
+Las mutaciones de personal (alta, asignación, estado, expediente, remuneración, fotos y recuperación administrativa), empresa y sucursales necesitan un JWT autenticado AAL2 con método TOTP. Las políticas de escritura de sucursales, asignaciones y datos de facturación comprueban esa condición aun cuando el cliente use directamente la Data API. Las RPC privilegiadas la comprueban dentro de PostgreSQL. `create-staff` comprueba `admin_mfa_verified` mediante el JWT del solicitante antes de utilizar la credencial de servicio. El cambio de contraseña inicial y la recuperación propia siguen disponibles sin factor previamente inscrito. La transferencia administrativa mantiene además su requisito de TOTP reciente de cinco minutos. Los permisos por rol y sucursal permanecen vigentes para las operaciones AAL2; el nivel de aseguramiento se deriva del JWT firmado, con su expiración normal.
+
+Antes de aplicar esta migración a una instalación existente, comprueba que el titular y los gerentes que administran personal pueden configurar y verificar TOTP desde Empresa → Seguridad de la cuenta. Mantén la recuperación propia y el procedimiento autorizado de infraestructura disponibles.
+
 ## Archivos privados
 
 El navegador reserva cada comprobante y luego envía los bytes a `expense-evidence`. La función comprueba el tipo, tamaño, reserva y firma del archivo antes de almacenarlo. La base comprueba nuevamente la pertenencia, los permisos y el estado del gasto cuando Storage confirma la carga. Los enlaces de los comprobantes se entregan como descarga desde la interfaz.
