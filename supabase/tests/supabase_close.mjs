@@ -94,6 +94,7 @@ for (let attempt = 0; attempt < 15 && !recoveryToken; attempt++) {
     for (const link of (detail.Text ?? '').match(/https?:\/\/[^\s<>]+/g) ?? []) {
       const parsed = new URL(link)
       if (parsed.searchParams.get('type') === 'recovery' && ['127.0.0.1', 'localhost'].includes(parsed.hostname)) {
+        assert.equal(parsed.searchParams.get('redirect_to'), 'http://127.0.0.1:4183/recuperar')
         recoveryToken = parsed.searchParams.get('token')
         break
       }

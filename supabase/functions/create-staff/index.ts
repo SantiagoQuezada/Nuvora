@@ -52,8 +52,8 @@ Deno.serve(async request=>{
     const {data:{user:employee},error:lookupError}=await admin.auth.admin.getUserById(body.member)
     if(lookupError||!employee?.email)return reply(404,{error:'La cuenta no tiene un correo de acceso disponible.'})
     const sender=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}})
-    const redirectTo=Deno.env.get('NUVORA_RECOVERY_URL')
-    const {error:mailError}=await sender.auth.resetPasswordForEmail(employee.email,redirectTo?{redirectTo}:undefined)
+    const redirectTo=Deno.env.get('NUVORA_RECOVERY_URL')||'http://127.0.0.1:4183/recuperar'
+    const {error:mailError}=await sender.auth.resetPasswordForEmail(employee.email,{redirectTo})
     if(mailError?.status===429)return reply(429,{error:'Se alcanzó el límite de envíos. Espera antes de volver a solicitar el enlace.'})
     if(mailError)return reply(502,{error:'No se pudo enviar el enlace. Comprueba la configuración de correo.'})
     return reply(200,{sent:true})
