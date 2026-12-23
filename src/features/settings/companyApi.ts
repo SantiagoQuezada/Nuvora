@@ -16,18 +16,3 @@ export const readAdministration=(shop:string)=>command<CompanyAdministration>(sh
 export const renameCompany=(shop:string,name:string)=>command<{name:string}>(shop,'rename',undefined,name)
 export const updateHandoff=(shop:string,action:'offer'|'accept'|'cancel',target:string,reason?:string)=>
   command<Record<string,unknown>>(shop,action,target,reason)
-
-export async function verifiedTotp(){
-  const {data,error}=await client().auth.mfa.listFactors()
-  if(error)throw Error('No se pudieron consultar tus métodos de autenticación.')
-  return data.totp.filter(factor=>factor.status==='verified')
-}
-export async function enrollTotp(){
-  const {data,error}=await client().auth.mfa.enroll({factorType:'totp'})
-  if(error)throw Error('No se pudo configurar el autenticador.')
-  return {id:data.id,image:data.totp.qr_code,secret:data.totp.secret}
-}
-export async function verifyTotp(factorId:string,code:string){
-  const {error}=await client().auth.mfa.challengeAndVerify({factorId,code})
-  if(error)throw Error('No se pudo verificar el código. Revisa el autenticador e inténtalo con un código vigente.')
-}

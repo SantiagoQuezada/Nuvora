@@ -48,6 +48,23 @@ const owner = client(anon)
 let { session: ownerSession } = await checked(owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword }), 'Acceso de propietario')
 const { id: branch } = await checked(owner.from('branches').select('id').eq('laundry_id', shop).eq('is_main', true).single(), 'Sucursal')
 
+// Enroll the administrator before any manager or transfer exists.
+const beforeEnrollment = await checked(owner.rpc('company_admin', { shop, action: 'read' }), 'Empresa antes del MFA')
+assert.equal(beforeEnrollment.candidates.length, 0)
+assert.equal(beforeEnrollment.pending, null)
+const ownerFactor = await verifyMfa(owner)
+let level = await checked(owner.auth.mfa.getAuthenticatorAssuranceLevel(), 'Sesión con MFA independiente')
+assert.equal(level.currentLevel, 'aal2')
+assert.equal(await checked(owner.rpc('my_role', { p_laundry: shop }), 'Administrador tras configurar MFA'), 'owner')
+const afterEnrollment = await checked(owner.rpc('company_admin', { shop, action: 'read' }), 'Empresa después del MFA')
+assert.deepEqual(afterEnrollment, beforeEnrollment)
+await checked(owner.auth.signOut(), 'Cierre de sesión con MFA')
+;({ session: ownerSession } = await checked(owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword }), 'Nuevo acceso con MFA configurado'))
+level = await checked(owner.auth.mfa.getAuthenticatorAssuranceLevel(), 'Sesión antes de confirmar MFA')
+assert.equal(level.currentLevel, 'aal1')
+assert.equal(level.nextLevel, 'aal2')
+assert.ok((await checked(owner.auth.mfa.listFactors(), 'Autenticadores persistentes')).totp.some(factor => factor.id === ownerFactor.id))
+
 await staff('token.invalid.synthetic', { action: 'send-recovery', shop, member: ownerUser.id }, 401)
 const created = await staff(ownerSession, {
   shop, first: 'Gerente', last: 'Sintético', email: employeeEmail, kind: 'passport', document: 'TEST12345',
@@ -57,6 +74,8 @@ const employee = client(anon)
 let { session: employeeSession } = await checked(employee.auth.signInWithPassword({ email: employeeEmail, password: created.password }), 'Acceso inicial')
 assert.equal(await checked(employee.rpc('my_role', { p_laundry: shop }), 'Cuenta inicial'), null)
 await staff(employeeSession, { action: 'change-initial-password', password: created.password }, 400)
+await staff(employeeSession, { action: 'change-initial-password', password: 'a'.repeat(11) }, 400)
+await staff(employeeSession, { action: 'change-initial-password', password: '😀'.repeat(19) }, 400)
 let employeePassword = newPassword()
 await staff(employeeSession, { action: 'change-initial-password', password: employeePassword }, 200)
 ;({ session: employeeSession } = await checked(employee.auth.signInWithPassword({
@@ -75,6 +94,7 @@ for (let attempt = 0; attempt < 15 && !recoveryToken; attempt++) {
     for (const link of (detail.Text ?? '').match(/https?:\/\/[^\s<>]+/g) ?? []) {
       const parsed = new URL(link)
       if (parsed.searchParams.get('type') === 'recovery' && ['127.0.0.1', 'localhost'].includes(parsed.hostname)) {
+        assert.equal(parsed.searchParams.get('redirect_to'), 'http://127.0.0.1:4183/recuperar')
         recoveryToken = parsed.searchParams.get('token')
         break
       }
@@ -85,8 +105,10 @@ for (let attempt = 0; attempt < 15 && !recoveryToken; attempt++) {
 assert.ok(recoveryToken, 'Mailpit recibió un enlace sintético de recuperación')
 const recovered = client(anon)
 await checked(recovered.auth.verifyOtp({ type: 'recovery', token_hash: recoveryToken }), 'Validación del token de recuperación')
+assert.ok((await recovered.auth.updateUser({ password: 'a'.repeat(11) })).error, 'Política de contraseña en Auth')
 employeePassword = newPassword()
 await checked(recovered.auth.updateUser({ password: employeePassword }), 'Actualización desde sesión de recuperación')
+assert.ok((await client(anon).auth.verifyOtp({ type: 'recovery', token_hash: recoveryToken })).error, 'Enlace de recuperación de un solo uso')
 
 // Solid 384 × 384 WebP encoded with VP8, matching the application's crop.
 const photo = Buffer.from('UklGRlIBAABXRUJQVlA4IEYBAAAwIgCdASqAAYABPm02mUmkIyKhIAgAgA2JaW7hd2EbQAnsA99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvrAAA/v/le7///Qk//4mz/+k2fCK/0l0uNfvA3voEAAAAAAAAAAAAAAAAAAAAAA==', 'base64')
@@ -157,7 +179,9 @@ function totp(secret) {
 
 async function verifyMfa(account) {
   const factor = await checked(account.auth.mfa.enroll({ factorType: 'totp' }), 'Inscripción del factor sintético')
-  await checked(account.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret) }), 'MFA real')
+  const initialCode = totp(factor.totp.secret)
+  await checked(account.auth.mfa.challengeAndVerify({ factorId: factor.id, code: initialCode }), 'MFA real')
+  return { ...factor, initialCode }
 }
 
 const currentEmployee = client(anon)
@@ -166,7 +190,8 @@ const currentEmployee = client(anon)
 }), 'Sesión antes de la transferencia'))
 const transfer = (account, action, target, value) => account.rpc('company_admin', { shop, action, target, value })
 assert.equal((await transfer(owner, 'offer', created.userId, 'Sucesión sintética controlada')).error?.code, '42501')
-await verifyMfa(owner)
+while (totp(ownerFactor.totp.secret) === ownerFactor.initialCode) await wait(1000)
+await checked(owner.auth.mfa.challengeAndVerify({ factorId: ownerFactor.id, code: totp(ownerFactor.totp.secret) }), 'Verificación del factor existente')
 const cancelled = await checked(transfer(owner, 'offer', created.userId, 'Propuesta a cancelar'), 'Oferta con MFA')
 await checked(transfer(owner, 'cancel', cancelled.id), 'Cancelación con MFA')
 const offer = await checked(transfer(owner, 'offer', created.userId, 'Sucesión sintética controlada'), 'Nueva oferta con MFA')
