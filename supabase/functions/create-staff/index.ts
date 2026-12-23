@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.98.0'
 import { readBytes, responseHeaders } from '../_shared/requests.ts'
+import { passwordError, recentPasswordAuthentication } from '../_shared/passwordPolicy.ts'
 
 Deno.serve(async request=>{
   const {headers,allowed:originAllowed}=responseHeaders(request,Deno.env.get('NUVORA_ALLOWED_ORIGINS')??'','POST, OPTIONS')
@@ -12,6 +13,7 @@ Deno.serve(async request=>{
   const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}})
   const {data:{user},error:authError}=await admin.auth.getUser(token)
   if(authError||!user)return reply(401,{error:'La sesión ha caducado.'})
+  const claims=JSON.parse(atob(token.split('.')[1].replaceAll('-','+').replaceAll('_','/')))
   if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return reply(415,{error:'Envía una solicitud JSON.'})
   const bodyBytes=await readBytes(request,16384).catch(()=>null)
   if(!bodyBytes)return reply(413,{error:'Solicitud demasiado grande.'})
@@ -29,8 +31,10 @@ Deno.serve(async request=>{
   if(withinLimit!==true)return reply(429,{error:'Espera antes de volver a intentarlo.'})
   if(body.action==='change-initial-password'){
     if(user.app_metadata.nuvora_password_change!==true)return reply(409,{error:'La contraseña inicial ya fue cambiada.'})
+    if(!recentPasswordAuthentication(claims.amr))return reply(401,{error:'Vuelve a iniciar sesión para cambiar tu contraseña inicial.'})
     const password=typeof body.password==='string'?body.password:''
-    if(password.length<12||new TextEncoder().encode(password).length>72)return reply(400,{error:'Usa al menos 12 caracteres y un máximo de 72 bytes.'})
+    const validation=passwordError(password)
+    if(validation)return reply(400,{error:validation})
     const {data:allowed,error}=await admin.rpc('check_initial_password',{p_user:user.id,p_password:password})
     if(error)return reply(500,{error:'No se pudo verificar la contraseña. Inténtalo de nuevo.'})
     if(allowed!==true)return reply(400,{error:'Elige una contraseña distinta de la inicial.'})
@@ -39,7 +43,6 @@ Deno.serve(async request=>{
     await admin.auth.admin.signOut(token,'global')
     return reply(200,{changed:true})
   }
-  const claims=JSON.parse(atob(token.split('.')[1].replaceAll('-','+').replaceAll('_','/')))
   if(user.app_metadata.nuvora_password_change===true||claims.app_metadata?.nuvora_password_change===true)return reply(403,{error:'Cambia primero tu contraseña inicial.'})
   if(body.action==='send-recovery'){
     const uuid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i

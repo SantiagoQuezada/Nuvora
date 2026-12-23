@@ -1,6 +1,7 @@
 import {ActionForm} from '../../components/Actions'
 import {client} from '../../lib/supabase'
 import {signOut} from './signOut'
+import {minimumPasswordLength,maximumPasswordBytes,passwordError} from '../../../supabase/functions/_shared/passwordPolicy'
 
 export function InitialPassword(){
   return <main className="gate"><section className="panel">
@@ -9,6 +10,8 @@ export function InitialPassword(){
     <ActionForm label="Guardar contraseña" tone="edit" success="Contraseña actualizada correctamente."
       confirm={{title:'Actualizar contraseña',message:'¿Guardar la nueva contraseña de tu cuenta?',action:'Guardar contraseña'}} onSubmit={async form=>{
       const password=String(form.get('password')??'')
+      const validation=passwordError(password)
+      if(validation)throw Error(validation)
       if(password!==form.get('confirmation'))throw Error('Las contraseñas no coinciden.')
       const {data,error}=await client().functions.invoke('create-staff',{body:{action:'change-initial-password',password}})
       if(error||!data?.changed){
@@ -18,8 +21,8 @@ export function InitialPassword(){
       }
       await signOut()
     }}>
-      <label>Nueva contraseña<input type="password" name="password" autoComplete="new-password" minLength={12} maxLength={72} required/></label>
-      <label>Repetir contraseña<input type="password" name="confirmation" autoComplete="new-password" minLength={12} maxLength={72} required/></label>
+      <label>Nueva contraseña<input type="password" name="password" autoComplete="new-password" minLength={minimumPasswordLength} maxLength={maximumPasswordBytes} required/></label>
+      <label>Repetir contraseña<input type="password" name="confirmation" autoComplete="new-password" minLength={minimumPasswordLength} maxLength={maximumPasswordBytes} required/></label>
     </ActionForm>
     <ActionForm label="Cerrar sesión" onSubmit={()=>signOut()}>{null}</ActionForm>
   </section></main>
