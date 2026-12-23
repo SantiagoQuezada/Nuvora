@@ -80,6 +80,7 @@ begin
   select id into strict main_branch from public.branches where laundry_id=shop and is_main;
   insert into public.branches(laundry_id,name) values(shop,'Sucursal sin gerente') returning id into other_branch;
   insert into public.memberships(laundry_id,user_id,role) values(shop,candidate,'manager'),(shop,clerk,'cashier');
+  perform set_config('request.jwt.claims','{"aal":"aal2","amr":[{"method":"totp"}]}',true);
   perform public.assign_staff_branches(shop,candidate,array[main_branch]);
   perform public.assign_staff_branches(shop,clerk,array[other_branch]);
   if not nuvora_private.branch_access(shop,other_branch) then raise exception 'La sucursal sin gerente no tiene administración'; end if;
@@ -91,6 +92,7 @@ begin
     raise exception 'El gerente ofreció transferir la administración';
   exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  perform set_config('request.jwt.claims','{"aal":"aal1"}',true);
   begin
     perform public.company_admin(shop,'offer',candidate,'Sin segundo factor');
     raise exception 'Se aceptó una sesión sin MFA reciente';

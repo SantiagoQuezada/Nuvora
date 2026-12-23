@@ -45,6 +45,7 @@ begin
     raise exception 'Recuperación fuera de alcance';
   end if;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  perform set_config('request.jwt.claims','{"aal":"aal2","amr":[{"method":"totp"}]}',true);
   if not public.may_recover_staff(shop,new_id) then raise exception 'El propietario no puede recuperar acceso del empleado'; end if;
   perform public.assign_staff_branches(shop,new_id,array[home_branch,other_branch]);
   perform public.set_staff_active(shop,new_id,false);
