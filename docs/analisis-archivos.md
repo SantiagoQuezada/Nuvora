@@ -26,6 +26,8 @@ ClamAV depende de las firmas disponibles y los formatos admitidos por su motor. 
 
 Las pruebas generan documentos e imágenes sintéticas y el archivo estándar EICAR de prueba antimalware. No se necesitan archivos del negocio. Consulta los registros de los workflows File scanner checks y Financial checks.
 
+La auditoría de Python detectó 78 avisos en Pillow 12.1.1. La actualización a 13.0.0 reduce el resultado a un aviso sin versión corregida, CVE-2026-137940 (operaciones aritméticas de ImageMath). El escáner admite exclusivamente PNG, JPEG y WebP y no usa ImageMath. El check de auditoría conserva el fallo visible hasta que exista una corrección y el candidato permanece en borrador.
+
 - [Protocolo INSTREAM de ClamAV](https://docs.clamav.net/manual/Usage/ClamdProtocol.html)
 - [Contenedores y firmas de ClamAV](https://docs.clamav.net/manual/Installing/Docker.html)
 - [Límites del runtime de Supabase](https://supabase.com/docs/guides/functions/limits)
