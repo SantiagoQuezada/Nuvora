@@ -100,6 +100,18 @@ test('gerente y operador conservan su alcance y los enlaces prohibidos se resuel
       await open(page,'Órdenes','orders')
       await expect(page.getByText(role==='manager'?'Cliente E2E secundario':'Cliente E2E principal',{exact:true})).toBeVisible()
       await expect(page.getByText(role==='manager'?'Cliente E2E principal':'Cliente E2E secundario',{exact:true})).toHaveCount(0)
+      if(role==='manager'){
+        await open(page,'Empresa','laundries')
+        const security=page.getByRole('region',{name:'Seguridad de la cuenta'})
+        await security.getByRole('button',{name:'Configurar autenticador'}).click()
+        const secret=await security.locator('.company-enrollment code').textContent()
+        await security.getByLabel('Código de autenticación').fill(totp(secret))
+        await security.getByRole('button',{name:'Verificar autenticador'}).click()
+        await page.getByRole('button',{name:'Aceptar',exact:true}).click()
+        await expect(security.getByText(/Sesión verificada con doble factor/)).toBeVisible()
+        await open(page,'Usuarios','users')
+        await expect(page.getByText('Usuarios del sistema',{exact:true}).first()).toBeVisible()
+      }
       if(role==='operator')await expect(navigation(page,'Caja')).toHaveCount(0)
     }finally{await page.close()}
   }
