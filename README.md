@@ -24,6 +24,7 @@ El selector de sucursales permite operar una sede o consultar el consolidado seg
 - [Arquitectura y convenciones](docs/arquitectura.md)
 - [Administración empresarial y recuperación](docs/administracion-empresa.md)
 - [Seguridad y configuración de Supabase](docs/seguridad-supabase.md)
+- [Mantenimiento, integración y recuperación](docs/mantenimiento.md)
 - [Facturación interna](docs/facturacion-interna.md)
 - [Validación e integración financiera](docs/integracion-ordenes-facturacion-cobros.md)
 

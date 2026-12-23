@@ -21,3 +21,10 @@ begin
 end $$;
 grant execute on function public.create_laundry(text,text),nuvora_private.create_laundry(text,text) to authenticated;
 commit;
+
+-- Legacy financial fixtures represent already authenticated administrative sessions.
+-- Explicit AAL1 and AAL2 regressions execute before this test-only database default.
+do $$ begin
+  execute format('alter database %I set "request.jwt.claims" = %L',current_database(),
+    '{"aal":"aal2","amr":[{"method":"totp"}]}');
+end $$;

@@ -2,16 +2,13 @@ name: Financial checks
 
 on:
   push:
-    branches:
-      - integracion-ordenes-facturacion-cobros
+    branches: [main]
   pull_request:
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'tsconfig.json'
-      - 'supabase/**'
-      - 'package*.json'
-      - '.github/workflows/financial-checks.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -19,20 +16,45 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=moderate
       - run: node --test tests/*.test.mjs
       - run: node --test supabase/tests/edge_requests.mjs
-      - run: npx --yes deno@2.9.9 test --no-lock --allow-env=NUVORA_ALLOWED_ORIGINS supabase/tests/edge_handlers_test.ts
+      - run: npx --yes deno@2.9.9 test --no-config --lock=supabase/functions/deno.lock --frozen --allow-env=NUVORA_ALLOWED_ORIGINS supabase/tests/edge_handlers_test.ts
+      - name: Check and audit Edge dependencies
+        run: |
+          npx --yes deno@2.9.9 check --no-config --lock=supabase/functions/deno.lock --frozen supabase/functions/create-staff/index.ts supabase/functions/staff-photo/index.ts supabase/functions/expense-evidence/index.ts
+          npx --yes deno@2.9.9 audit --lock=supabase/functions/deno.lock --level=moderate
       - run: npm run build
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: '8.30.1'
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+          GITLEAKS_ENABLE_SUMMARY: 'false'
 
   postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -52,7 +74,9 @@ jobs:
       PGPASSWORD: local-test-only
       PGDATABASE: nuvora_test
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Reconstruct schema
         shell: bash
         run: |
@@ -67,6 +91,7 @@ jobs:
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/security_catalog.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/security_accounts.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/security_admin_mfa.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/company_architecture.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/support/company_regression_fixture.sql
           for test in supabase/tests/*.sql; do
@@ -78,15 +103,17 @@ jobs:
 
   supabase-integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 28
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.6.0
       - name: Start disposable Supabase services
@@ -123,4 +150,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node supabase/tests/supabase_close.mjs "$RUNNER_TEMP/nuvora-supabase.json"
+          NUVORA_E2E_FIXTURE="$RUNNER_TEMP/nuvora-browser.json" node supabase/tests/supabase_close.mjs "$RUNNER_TEMP/nuvora-supabase.json"
+      - name: Run browser journeys against disposable Supabase
+        shell: bash
+        env:
+          NUVORA_E2E_FIXTURE: ${{ runner.temp }}/nuvora-browser.json
+        run: |
+          set -euo pipefail
+          export VITE_SUPABASE_URL=$(node -p "require(process.argv[1]).API_URL" "$RUNNER_TEMP/nuvora-supabase.json")
+          export VITE_SUPABASE_PUBLISHABLE_KEY=$(node -p "require(process.argv[1]).PUBLISHABLE_KEY" "$RUNNER_TEMP/nuvora-supabase.json")
+          [[ "$VITE_SUPABASE_URL" == http://127.0.0.1:* && "$VITE_SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* ]]
+          export NUVORA_BUILD_SHA="$GITHUB_SHA"
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run preview -- --host 127.0.0.1 --port 4183 --strictPort >"$RUNNER_TEMP/nuvora-browser-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -f "$NUVORA_E2E_FIXTURE"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4183/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4183/ > /dev/null
+          npx playwright test

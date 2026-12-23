@@ -44,6 +44,9 @@ Deno.serve(async request=>{
     return reply(200,{changed:true})
   }
   if(user.app_metadata.nuvora_password_change===true||claims.app_metadata?.nuvora_password_change===true)return reply(403,{error:'Cambia primero tu contraseña inicial.'})
+  const {data:mfaVerified,error:mfaError}=await caller.rpc('admin_mfa_verified')
+  if(mfaError)return reply(503,{error:'No se pudo comprobar la seguridad de la sesión.'})
+  if(mfaVerified!==true)return reply(403,{error:'Confirma tu identidad con el autenticador antes de continuar.'})
   if(body.action==='send-recovery'){
     const uuid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
     if(typeof body.shop!=='string'||!uuid.test(body.shop)||typeof body.member!=='string'||!uuid.test(body.member))return reply(400,{error:'Solicitud inválida.'})

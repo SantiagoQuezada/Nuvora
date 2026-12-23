@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
+import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
 
 const [configPath] = process.argv.slice(2)
@@ -66,10 +67,24 @@ assert.equal(level.nextLevel, 'aal2')
 assert.ok((await checked(owner.auth.mfa.listFactors(), 'Autenticadores persistentes')).totp.some(factor => factor.id === ownerFactor.id))
 
 await staff('token.invalid.synthetic', { action: 'send-recovery', shop, member: ownerUser.id }, 401)
-const created = await staff(ownerSession, {
+const staffDetails={
   shop, first: 'Gerente', last: 'Sintético', email: employeeEmail, kind: 'passport', document: 'TEST12345',
   birth: '1990-01-01', role: 'manager', active: true, branches: [branch], work: { nationality: 'Dominicana' },
-}, 201)
+}
+assert.equal(await checked(owner.rpc('admin_mfa_verified'), 'AAL1 de PostgreSQL'), false)
+assert.equal((await owner.rpc('company_admin',{shop,action:'rename',value:'No autorizado'})).error?.code,'42501')
+assert.equal((await owner.from('branches').insert({laundry_id:shop,name:'AAL1 denegado'})).error?.code,'42501')
+await staff(ownerSession, staffDetails, 403)
+while (totp(ownerFactor.totp.secret) === ownerFactor.initialCode) await wait(1000)
+await checked(owner.auth.mfa.challengeAndVerify({ factorId: ownerFactor.id, code: totp(ownerFactor.totp.secret) }), 'Verificación del factor existente')
+;({session:ownerSession}=await checked(owner.auth.getSession(),'Token AAL2'))
+assert.equal(await checked(owner.rpc('admin_mfa_verified'), 'AAL2 de PostgreSQL'), true)
+const created = await staff(ownerSession, staffDetails, 201)
+const lowOwner=client(anon)
+const {session:lowSession}=await checked(lowOwner.auth.signInWithPassword({email:ownerEmail,password:ownerPassword}),'Sesión AAL1 independiente')
+await staff(lowSession,{action:'send-recovery',shop,member:created.userId},403)
+assert.equal((await lowOwner.rpc('begin_staff_recovery',{shop,member:created.userId})).error?.code,'42501')
+assert.equal((await lowOwner.rpc('may_manage_staff_photo',{shop,member:created.userId})).data,false)
 const employee = client(anon)
 let { session: employeeSession } = await checked(employee.auth.signInWithPassword({ email: employeeEmail, password: created.password }), 'Acceso inicial')
 assert.equal(await checked(employee.rpc('my_role', { p_laundry: shop }), 'Cuenta inicial'), null)
@@ -189,15 +204,53 @@ const currentEmployee = client(anon)
   email: employeeEmail, password: employeePassword,
 }), 'Sesión antes de la transferencia'))
 const transfer = (account, action, target, value) => account.rpc('company_admin', { shop, action, target, value })
-assert.equal((await transfer(owner, 'offer', created.userId, 'Sucesión sintética controlada')).error?.code, '42501')
-while (totp(ownerFactor.totp.secret) === ownerFactor.initialCode) await wait(1000)
-await checked(owner.auth.mfa.challengeAndVerify({ factorId: ownerFactor.id, code: totp(ownerFactor.totp.secret) }), 'Verificación del factor existente')
+assert.equal((await transfer(lowOwner, 'offer', created.userId, 'Sucesión sintética controlada')).error?.code, '42501')
 const cancelled = await checked(transfer(owner, 'offer', created.userId, 'Propuesta a cancelar'), 'Oferta con MFA')
 await checked(transfer(owner, 'cancel', cancelled.id), 'Cancelación con MFA')
 const offer = await checked(transfer(owner, 'offer', created.userId, 'Sucesión sintética controlada'), 'Nueva oferta con MFA')
 assert.equal((await transfer(currentEmployee, 'accept', offer.id)).error?.code, '42501')
-await verifyMfa(currentEmployee)
+const successorFactor=await verifyMfa(currentEmployee)
 await checked(transfer(currentEmployee, 'accept', offer.id), 'Transferencia con tokens de GoTrue')
 assert.equal(await checked(owner.rpc('my_role', { p_laundry: shop }), 'Revocación del administrador anterior'), null)
 assert.equal(await checked(currentEmployee.rpc('my_role', { p_laundry: shop }), 'Administrador sucesor'), 'owner')
 console.log('Transferencia, cancelación y revocación validadas con MFA de GoTrue')
+
+// Browser data exists only in the disposable stack and the runner's temporary directory.
+if(process.env.NUVORA_E2E_FIXTURE){
+  // Match the usual installation's activated ledger using the isolated database only.
+  assert.equal(new URL(config.DB_URL).hostname,'127.0.0.1')
+  assert.match(shop,/^[0-9a-f-]{36}$/)
+  execFileSync('psql',[config.DB_URL,'-X','-v','ON_ERROR_STOP=1','-c',`insert into nuvora_private.billing_enabled(laundry_id) values('${shop}') on conflict do nothing`],{stdio:'ignore'})
+  const {session:adminSession}=await checked(currentEmployee.auth.getSession(),'Sesión del administrador de pruebas')
+  const secondBranch=await checked(currentEmployee.rpc('open_branch',{p_shop:shop,p_name:'Sucursal E2E secundaria',p_address:null,p_phone:null,p_hours:null,p_manager:null}),'Sucursal E2E')
+  const accounts={owner:{email:employeeEmail,password:employeePassword,secret:successorFactor.totp.secret,initialCode:successorFactor.initialCode},revoked:{email:ownerEmail,password:ownerPassword,secret:ownerFactor.totp.secret,initialCode:ownerFactor.initialCode}}
+  for(const role of ['manager','cashier','operator','courier']){
+    const email='nuvora-browser-'+role+'@example.com'
+    const account=await staff(adminSession,{shop,first:'Prueba',last:role,email,kind:'passport',document:'E2E'+role.toUpperCase(),birth:'1990-01-01',role,active:true,branches:[role==='manager'?secondBranch:branch],work:{nationality:'Dominicana'}},201)
+    const browserUser=client(anon)
+    const {session}=await checked(browserUser.auth.signInWithPassword({email,password:account.password}),'Acceso inicial E2E')
+    const password=newPassword()
+    await staff(session,{action:'change-initial-password',password},200)
+    accounts[role]={email,password,id:account.userId}
+  }
+  const {id:customer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E principal'}).select('id').single(),'Cliente E2E')
+  const {id:remoteCustomer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E secundario'}).select('id').single(),'Cliente de segunda sucursal E2E')
+  const {id:categoryId}=await checked(currentEmployee.from('catalog_categories').select('id').eq('laundry_id',shop).eq('name','Básico').single(),'Categoría comercial')
+  const {id:unitId}=await checked(currentEmployee.from('catalog_units').select('id').eq('laundry_id',shop).eq('abbreviation','kg').single(),'Unidad comercial')
+  const service=await checked(currentEmployee.rpc('save_commercial_catalog',{shop,kind:'services',target:null,operation:'save',fields:{name:'Lavado E2E',price:'100',category_id:categoryId,unit_id:unitId}}),'Servicio E2E')
+  const createOrder=(seat,person)=>checked(currentEmployee.rpc('create_branch_order',{p_shop:shop,p_branch:seat,p_customer:person,p_due:new Date(Date.now()+86400000).toISOString(),p_priority:'normal',p_notes:'',p_lines:[{service_id:service,quantity:1}]}),'Orden E2E')
+  const order=await createOrder(branch,customer)
+  await createOrder(secondBranch,remoteCustomer)
+  const bill=(command,payload)=>checked(currentEmployee.rpc('internal_billing',{shop,branch,command,payload}),'Facturación E2E '+command)
+  const invoice=await bill('draft',{order,revision:0,condition:'cash'})
+  const review=await bill('draft_review',{order,invoice})
+  await bill('issue',{order,invoice,review:review.review})
+  const cash=(command,target,payload)=>checked(currentEmployee.rpc('cash_command',{shop,command,target,payload}),'Caja E2E')
+  const register=await cash('save',null,{branch,name:'Caja E2E'})
+  const shift=await cash('open',register,{request:crypto.randomUUID(),fund:100})
+  await bill('collect',{order,invoice,expected_revision:0,balance:100,mode:'full',key:crypto.randomUUID(),methods:[{method:'cash',amount:100}],cash_shift:shift})
+  await checked(currentEmployee.from('deliveries').insert({laundry_id:shop,order_id:order,courier_id:accounts.courier.id,direction:'dropoff',contact_name:'Cliente E2E principal',address:'Calle sintética E2E',scheduled_at:new Date().toISOString()}),'Delivery E2E')
+  const {properties:recovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.cashier.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de navegador sintética')
+  assert.ok(['127.0.0.1','localhost'].includes(new URL(recovery.action_link).hostname))
+  await writeFile(process.env.NUVORA_E2E_FIXTURE,JSON.stringify({accounts,recoveryLink:recovery.action_link,shop,branch,secondBranch}),{mode:0o600})
+}
