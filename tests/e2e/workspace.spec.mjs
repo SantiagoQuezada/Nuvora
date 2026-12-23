@@ -84,6 +84,7 @@ test('recuperación, cambio de contraseña y permisos de cajero',async({page})=>
   await expect(navigation(page,'Caja')).toBeVisible()
   await expect(navigation(page,'Usuarios')).toHaveCount(0)
   await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible()
   await login(page,{email:accounts.cashier.email,password},'/app/users')
   await expect(navigation(page,'Caja')).toBeVisible()
   await expect(navigation(page,'Usuarios')).toHaveCount(0)
