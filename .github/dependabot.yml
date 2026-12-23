@@ -10,3 +10,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+  - package-ecosystem: pip
+    directory: /tools/file-scanner
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
