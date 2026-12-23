@@ -4,10 +4,12 @@ import {WashingMachine,Mail,Lock,Eye,EyeOff,ArrowRight,Loader2} from 'lucide-rea
 import {client} from '../../lib/supabase'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {useConfirmation} from '../../components/useConfirmation'
+import {minimumPasswordLength,maximumPasswordBytes,passwordError} from '../../../supabase/functions/_shared/passwordPolicy'
+import {signOut} from './signOut'
 import './login.css'
 
-type Mode='login'|'register'|'forgot'|'resend'|'reset'
-const actions={login:'Iniciar sesión',register:'Crear cuenta',forgot:'Enviar enlace',resend:'Reenviar confirmación',reset:'Guardar contraseña'}
+type Mode='login'|'forgot'|'reset'
+const actions={login:'Iniciar sesión',forgot:'Enviar enlace',reset:'Guardar contraseña'}
 export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered?:()=>void}={}){
   const success=useActionSuccess()
   const {ask,confirmation}=useConfirmation()
@@ -22,9 +24,12 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
     e.preventDefault()
     if(pending)return
     const form=new FormData(e.currentTarget)
-    const first=String(form.get('first_name')??'').trim(),last=String(form.get('last_name')??'').trim()
-    if(mode==='register'&&(!first||!last||(first+' '+last).length>80)){setNotice('Completa nombre y apellido (máximo 80 caracteres).');return}
     const password=String(form.get('password')??'')
+    if(mode==='reset'){
+      const validation=passwordError(password)
+      if(validation){setNotice(validation);return}
+      if(password!==form.get('confirmation')){setNotice('Las contraseñas no coinciden.');return}
+    }
     setPending(true);setNotice('')
     try{
       const auth=client().auth,address=email.trim()
@@ -32,17 +37,18 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
         if(remember)localStorage.setItem('nuvora.rememberedEmail',address)
         else localStorage.removeItem('nuvora.rememberedEmail')
         const {error}=await auth.signInWithPassword({email:address,password})
-        if(error?.code==='email_not_confirmed'){setMode('resend');setNotice('Confirma tu correo para entrar. Puedes solicitar otro enlace.');return}
+        if(error?.code==='email_not_confirmed'){setNotice('Pide al administrador general que revise el acceso de tu cuenta.');return}
         if(error?.status===429){setNotice('Demasiados intentos. Espera unos minutos antes de volver a iniciar sesión.');return}
         if(error)throw error
       }else if(mode==='reset'){
         if(!await ask({title:'Actualizar contraseña',message:'¿Guardar la nueva contraseña de tu cuenta?',action:'Guardar contraseña'}))return
         const {error}=await auth.updateUser({password})
+        if(error?.code==='reauthentication_needed'){setNotice('Solicita un nuevo enlace de recuperación para confirmar tu identidad.');return}
         if(error)throw error
         onRecovered?.()
         success('Contraseña actualizada correctamente.')
       }else{
-        const {error}=mode==='register'?await auth.signUp({email:address,password,options:{data:{first_name:first,last_name:last,display_name:first+' '+last}}}):mode==='forgot'?await auth.resetPasswordForEmail(address,{redirectTo:location.origin+'/recuperar'}):await auth.resend({type:'signup',email:address})
+        const {error}=await auth.resetPasswordForEmail(address,{redirectTo:location.origin+'/recuperar'})
         if(error)throw error
         success('Solicitud enviada. Revisa tu bandeja de entrada y el correo no deseado.')
       }
@@ -114,18 +120,19 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
 
           <form key={mode} onSubmit={submit} className="login-form">
             {mode!=='login'&&<h2>{actions[mode]}</h2>}
-            {mode==='register'&&<div className="grid grid-cols-2 gap-3"><label>Nombre<span><input name="first_name" autoComplete="given-name" maxLength={60} required/></span></label><label>Apellido<span><input name="last_name" autoComplete="family-name" maxLength={60} required/></span></label></div>}
             {mode!=='reset'&&<label>Correo electrónico<span><Mail size={16}/><input type="email" autoComplete="email" placeholder="correo@empresa.com" required value={email} onChange={e=>setEmail(e.target.value)}/></span></label>}
-            {['login','register','reset'].includes(mode)&&<label>Contraseña<span><Lock size={16}/><input name="password" required type={visible?'text':'password'} minLength={mode==='login'?undefined:15} maxLength={128} autoComplete={mode==='login'?'current-password':'new-password'} placeholder="••••••••"/>
+            {mode!=='forgot'&&<label>{mode==='reset'?'Nueva contraseña':'Contraseña'}<span><Lock size={16}/><input name="password" required type={visible?'text':'password'} minLength={mode==='reset'?minimumPasswordLength:undefined} maxLength={mode==='reset'?maximumPasswordBytes:128} autoComplete={mode==='login'?'current-password':'new-password'} placeholder="••••••••"/>
               <button type="button" aria-label={visible?'Ocultar contraseña':'Mostrar contraseña'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={16}/>:<Eye size={16}/>}</button></span></label>}
+            {mode==='reset'&&<label>Repetir contraseña<span><Lock size={16}/><input name="confirmation" required type={visible?'text':'password'} minLength={minimumPasswordLength} maxLength={maximumPasswordBytes} autoComplete="new-password"/></span></label>}
             {mode==='login'&&<div className="login-options"><label><input type="checkbox" checked={remember} onChange={e=>{setRemember(e.target.checked);if(!e.target.checked)localStorage.removeItem('nuvora.rememberedEmail')}}/> Recordar correo</label>
               <button type="button" onClick={()=>switchMode('forgot')}>¿Olvidé mi contraseña?</button></div>}
             {notice&&<p role="status">{notice}</p>}
-            <button data-action={mode==='register'?'create':mode==='reset'?'edit':undefined} disabled={pending} className="login-submit">{actions[mode]} {pending?<Loader2 size={16} className="animate-spin"/>:<ArrowRight size={16}/>}</button>
+            <button data-action={mode==='reset'?'edit':undefined} disabled={pending} className="login-submit">{actions[mode]} {pending?<Loader2 size={16} className="animate-spin"/>:<ArrowRight size={16}/>}</button>
           </form>
           {confirmation}
           {mode==='login'&&new URLSearchParams(location.search).get('desde')==='demo'&&<div className="px-8 pb-4 text-xs text-slate-300"><p>Estás en el acceso a tu lavandería.</p><a className="text-blue-300 underline" href="/vista-ventas">Volver a la demostración con datos de prueba</a></div>}
-          {mode!=='reset'&&<div className="login-links">{mode==='login'?<><button onClick={()=>switchMode('register')}>Crear cuenta</button><button onClick={()=>switchMode('resend')}>Reenviar confirmación</button></>:<button onClick={()=>switchMode('login')}>Volver al inicio de sesión</button>}</div>}
+          {mode==='forgot'&&<div className="login-links"><button onClick={()=>switchMode('login')}>Volver al inicio de sesión</button></div>}
+          {mode==='reset'&&<div className="login-links"><button disabled={pending} onClick={()=>void signOut().catch(()=>setNotice('No se pudo cerrar la sesión. Vuelve a intentarlo.'))}>Volver al inicio de sesión</button></div>}
         </div>
       </motion.div>
     </div></MotionConfig>

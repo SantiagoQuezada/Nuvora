@@ -13,6 +13,8 @@ Una instalación existente compatible continúa con sus mismos accesos al aplica
 
 ## Transferencia ordinaria
 
+Antes de transferir, cada titular puede configurar y verificar su autenticador en **Empresa → Seguridad de la cuenta**, incluso si todavía no existen gerentes. Escanea el QR en una aplicación TOTP propia y verifica el código. Conserva el dispositivo de autenticación bajo tu control. Al volver a iniciar sesión con un factor confirmado, Nuvora solicita el código antes de abrir el área de trabajo.
+
 1. El administrador general abre **Empresa → Administración general**, elige a un gerente activo con correo confirmado y sucursal activa, registra el motivo y verifica un código TOTP.
 2. El gerente acepta desde su sesión en Empresa con su propio TOTP. La propuesta vence a las 24 horas. El administrador puede cancelarla.
 3. Completa previamente los turnos de Caja abiertos a nombre de las dos cuentas. El cambio conserva el historial de movimientos, identidades y asignaciones. El administrador anterior pasa a Operador desactivado. Las autorizaciones nuevas se comprueban contra la membresía vigente aunque la sesión anterior todavía tenga un token firmado. Una operación que ya se confirmó sigue perteneciendo a su autor original.

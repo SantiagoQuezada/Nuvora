@@ -3,7 +3,9 @@ import {Building2,ShieldCheck} from 'lucide-react'
 import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import type {Laundry,Role} from '../../lib/models'
-import {enrollTotp,readAdministration,renameCompany,updateHandoff,verifiedTotp,verifyTotp,type CompanyAdministration} from './companyApi'
+import {readAdministration,renameCompany,updateHandoff,type CompanyAdministration} from './companyApi'
+import {verifiedTotp,verifyTotp} from '../auth/mfaApi'
+import {AccountSecurity} from '../auth/AccountSecurity'
 import './company.css'
 
 const expires=new Intl.DateTimeFormat('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'medium',timeStyle:'short'})
@@ -13,6 +15,7 @@ export function CompanySettings({company,role,refresh}:{company:Laundry;role:Rol
   const [administration,setAdministration]=useState<CompanyAdministration>()
   const [version,setVersion]=useState(0)
   const [loadError,setLoadError]=useState('')
+  const [factorVersion,setFactorVersion]=useState(0)
   const reload=()=>setVersion(n=>n+1)
   useEffect(()=>{
     let active=true
@@ -40,18 +43,17 @@ export function CompanySettings({company,role,refresh}:{company:Laundry;role:Rol
         <div className="management-actions"><button className="primary" data-action="edit">Guardar nombre</button></div>
       </>}</ManagementForm>}
     </div>
+    <AccountSecurity onVerified={()=>setFactorVersion(n=>n+1)}/>
     {loadError?<p className="management-alert" role="alert">{loadError} <button className="secondary" onClick={reload}>Reintentar</button></p>:
       !administration?<p className="muted" role="status">Consultando la administración general…</p>:
       (owner||administration.pending)&&<CompanyHandoff key={administration.pending?.id??'empty'} shop={company.id} owner={owner}
-        administration={administration} refresh={()=>{reload();refresh()}}/>}
+        administration={administration} factorVersion={factorVersion} refresh={()=>{reload();refresh()}}/>}
   </section>
 }
 
-function CompanyHandoff({shop,owner,administration,refresh}:{shop:string;owner:boolean;administration:CompanyAdministration;refresh:()=>void}){
+function CompanyHandoff({shop,owner,administration,refresh,factorVersion}:{shop:string;owner:boolean;administration:CompanyAdministration;refresh:()=>void;factorVersion:number}){
   const [factors,setFactors]=useState<Factor[]>()
-  const [setup,setSetup]=useState<Awaited<ReturnType<typeof enrollTotp>>>()
   const [error,setError]=useState('')
-  const [busy,setBusy]=useState(false)
   const [editing,setEditing]=useState(false)
   const pending=administration.pending
   const action=pending?(owner?'cancel':'accept'):'offer'
@@ -61,15 +63,7 @@ function CompanyHandoff({shop,owner,administration,refresh}:{shop:string;owner:b
     let subscribed=true
     verifiedTotp().then(data=>{if(subscribed)setFactors(data)}).catch((failure:Error)=>{if(subscribed)setError(failure.message)})
     return ()=>{subscribed=false}
-  },[editing])
-
-  async function startSetup(){
-    if(busy)return
-    setBusy(true);setError('')
-    try{setSetup(await enrollTotp())}
-    catch(failure){setError((failure as Error).message)}
-    finally{setBusy(false)}
-  }
+  },[editing,factorVersion])
 
   return <section className="company-section" aria-labelledby="company-admin">
     <h2 id="company-admin"><ShieldCheck size={18} aria-hidden="true"/> Administración general</h2>
@@ -83,12 +77,8 @@ function CompanyHandoff({shop,owner,administration,refresh}:{shop:string;owner:b
         setError('');void verifiedTotp().then(setFactors).catch((failure:Error)=>setError(failure.message))
       }}>Reintentar</button></p>}
       {!factors&&!error&&<p className="muted" role="status">Consultando el autenticador…</p>}
-      {factors?.length===0&&!setup&&<button className="secondary" disabled={busy} onClick={()=>void startSetup()}>Configurar autenticador</button>}
-      {setup&&<div className="company-enrollment">
-        <img src={setup.image} width={144} height={144} alt="Código QR para añadir Nuvora a tu autenticador"/>
-        <p>Escanea el código con tu autenticador o introduce esta clave de configuración.</p><code>{setup.secret}</code>
-      </div>}
-      {(setup||!!factors?.length)&&<ManagementForm validate={data=>{
+      {factors?.length===0&&<p className="muted">Configura y verifica tu autenticador en Seguridad de la cuenta.</p>}
+      {!!factors?.length&&<ManagementForm validate={data=>{
         const errors:Record<string,string>={}
         if(action==='offer'&&!field(data,'candidate'))errors.candidate='Selecciona un gerente.'
         if(action==='offer'&&field(data,'reason').length<5)errors.reason='Escribe un motivo de al menos 5 caracteres.'
@@ -97,9 +87,7 @@ function CompanyHandoff({shop,owner,administration,refresh}:{shop:string;owner:b
       }} confirm={{title,message:action==='accept'?'Obtendrás acceso empresarial. El administrador anterior perderá su acceso a la empresa.':
         action==='cancel'?'La propuesta dejará de estar disponible para el gerente.':'El gerente deberá aceptar con su propio autenticador.',action:title}}
         save={async data=>{
-          const factor=setup?.id??field(data,'factor')
-          await verifyTotp(factor,field(data,'code'))
-          if(setup){setSetup(undefined);setFactors(await verifiedTotp())}
+          await verifyTotp(field(data,'factor'),field(data,'code'))
           await updateHandoff(shop,action,pending?.id??field(data,'candidate'),action==='offer'?field(data,'reason'):undefined)
           setEditing(false);refresh()
         }}>{errors=><>
@@ -110,12 +98,12 @@ function CompanyHandoff({shop,owner,administration,refresh}:{shop:string;owner:b
           <label>Motivo<textarea name="reason" maxLength={300} aria-invalid={!!errors.reason} aria-describedby="company-reason-error"/>
             <FieldError id="company-reason-error" message={errors.reason}/></label>
         </>}
-        {!setup&&<label>Autenticador<ManagementSelect name="factor">{factors?.map((factor,index)=><option key={factor.id} value={factor.id}>
-          {factor.friendly_name||'Autenticador '+(index+1)}</option>)}</ManagementSelect></label>}
+        <label>Autenticador<ManagementSelect name="factor">{factors?.map((factor,index)=><option key={factor.id} value={factor.id}>
+          {factor.friendly_name||'Autenticador '+(index+1)}</option>)}</ManagementSelect></label>
         <label>Código de autenticación<input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
           aria-invalid={!!errors.code} aria-describedby="company-code-error"/><FieldError id="company-code-error" message={errors.code}/></label>
         <div className="management-actions"><button type="button" className="secondary"
-          onClick={()=>{setEditing(false);setSetup(undefined);setError('')}}>Volver</button><button className="primary">{title}</button></div>
+          onClick={()=>{setEditing(false);setError('')}}>Volver</button><button className="primary">{title}</button></div>
       </>}</ManagementForm>}
     </>}
   </section>

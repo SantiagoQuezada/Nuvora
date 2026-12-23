@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Auth } from '../features/auth/Auth'
 import { InitialPassword } from '../features/auth/InitialPassword'
+import { MfaSession } from '../features/auth/MfaSession'
 import { db, result } from '../lib/supabase'
 import { Account } from './Account'
 
@@ -13,7 +14,11 @@ export function App() {
     if (!db) return
     const { data } = db.auth.onAuthStateChange((event, value) => {
       if(event==='PASSWORD_RECOVERY'){setRecovery(true);setSession(value)}
-      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') setSession(value)
+      if((event==='INITIAL_SESSION'||event==='SIGNED_OUT')&&!value){
+        setRecovery(false)
+        if(location.pathname==='/recuperar')window.history.replaceState(null,'','/')
+      }
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED' || event === 'MFA_CHALLENGE_VERIFIED') setSession(value)
     })
     result(db.auth.getSession()).catch(failure => setAuthError(failure.message))
     return () => data.subscription.unsubscribe()
@@ -22,7 +27,9 @@ export function App() {
   if (authError) return <main className="gate"><p role="alert">{authError}</p></main>
   if (session === undefined) return <main className="gate">Abriendo Nuvora…</main>
   if (!session) return <Auth />
-  if(session.user.app_metadata.nuvora_password_change===true)return <InitialPassword/>
-  if(recovery) return <Auth recovery onRecovered={()=>{window.history.replaceState(null,'','/');setRecovery(false)}}/>
-  return <Account key={session.user.id} session={session} />
+  return <MfaSession key={session.user.id} session={session}>
+    {session.user.app_metadata.nuvora_password_change===true?<InitialPassword/>:
+      recovery?<Auth recovery onRecovered={()=>{window.history.replaceState(null,'','/');setRecovery(false)}}/>:
+      <Account key={session.user.id} session={session} />}
+  </MfaSession>
 }

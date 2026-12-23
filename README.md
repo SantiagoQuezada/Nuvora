@@ -6,7 +6,7 @@ Sistema empresarial de lavandería para República Dominicana. Cada instalación
 
 Requiere Node.js 24. Ejecuta `npm ci`, copia `.env.example` a `.env.local` y configura la URL de Supabase y su clave publicable. Usa `npm run dev` para desarrollo y `npm run build` para compilar. El código fuente habitual está en este repositorio y la compilación instalada se identifica por su SHA.
 
-El entorno local de Supabase se define en `supabase/config.toml`. Para inicializar una instalación vacía usa el procedimiento de [administración empresarial](docs/administracion-empresa.md). Las cuentas de empleados se gestionan desde Usuarios.
+El entorno local de Supabase se define en `supabase/config.toml`. Para inicializar una instalación vacía usa el procedimiento de [administración empresarial](docs/administracion-empresa.md). Las cuentas de empleados se gestionan desde Usuarios. El acceso público ofrece inicio de sesión y recuperación. Los administradores y gerentes configuran su autenticador en Empresa → Seguridad de la cuenta.
 
 ## Funcionalidades disponibles
 
