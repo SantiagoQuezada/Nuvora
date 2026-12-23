@@ -243,6 +243,8 @@ if(process.env.NUVORA_E2E_FIXTURE){
   await bill('collect',{order,invoice,expected_revision:0,balance:100,mode:'full',key:crypto.randomUUID(),methods:[{method:'cash',amount:100}],cash_shift:shift})
   await checked(currentEmployee.from('deliveries').insert({laundry_id:shop,order_id:order,courier_id:accounts.courier.id,direction:'dropoff',contact_name:'Cliente E2E principal',address:'Calle sintética E2E',scheduled_at:new Date().toISOString()}),'Delivery E2E')
   const {properties:recovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.cashier.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de navegador sintética')
+  const {properties:ownerRecovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.owner.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de administrador con MFA')
   assert.ok(['127.0.0.1','localhost'].includes(new URL(recovery.action_link).hostname))
-  await writeFile(process.env.NUVORA_E2E_FIXTURE,JSON.stringify({accounts,recoveryLink:recovery.action_link,shop,branch,secondBranch}),{mode:0o600})
+  assert.ok(['127.0.0.1','localhost'].includes(new URL(ownerRecovery.action_link).hostname))
+  await writeFile(process.env.NUVORA_E2E_FIXTURE,JSON.stringify({accounts,recoveryLink:recovery.action_link,ownerRecoveryLink:ownerRecovery.action_link,shop,branch,secondBranch}),{mode:0o600})
 }

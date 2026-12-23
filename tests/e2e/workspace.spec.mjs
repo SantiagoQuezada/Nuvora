@@ -6,7 +6,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 if(!process.env.NUVORA_E2E_FIXTURE)throw Error('Requiere la instalación sintética aislada de CI')
 const fixture=JSON.parse(readFileSync(process.env.NUVORA_E2E_FIXTURE,'utf8'))
 const {accounts}=fixture
-if(!accounts.owner.email.endsWith('@example.com')||!['127.0.0.1','localhost'].includes(new URL(fixture.recoveryLink).hostname))throw Error('Fixture no sintética')
+if(!accounts.owner.email.endsWith('@example.com')||![fixture.recoveryLink,fixture.ownerRecoveryLink].every(link=>['127.0.0.1','localhost'].includes(new URL(link).hostname)))throw Error('Fixture no sintética')
 
 function totp(secret){
   let bits=0,value=0; const bytes=[]
@@ -88,6 +88,25 @@ test('recuperación, cambio de contraseña y permisos de cajero',async({page})=>
   await login(page,{email:accounts.cashier.email,password},'/app/users')
   await expect(navigation(page,'Caja')).toBeVisible()
   await expect(navigation(page,'Usuarios')).toHaveCount(0)
+})
+
+test('el administrador con MFA puede recuperar su contraseña mediante el autenticador',async({page})=>{
+  await page.goto(fixture.ownerRecoveryLink)
+  await expect(page.getByRole('heading',{name:'Verifica tu identidad'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Guardar contraseña'})).toHaveCount(0)
+  // A TOTP used during the preceding owner journey cannot be replayed.
+  const previous=totp(accounts.owner.secret)
+  while(totp(accounts.owner.secret)===previous)await wait(1000)
+  await page.getByLabel('Código de autenticación').fill(totp(accounts.owner.secret))
+  await page.getByRole('button',{name:'Verificar autenticador'}).click()
+  await expect(page.getByRole('heading',{name:'Guardar contraseña'})).toBeVisible()
+  const password='Nv!7'+randomBytes(20).toString('hex')
+  await page.locator('input[name="password"]').fill(password)
+  await page.locator('input[name="confirmation"]').fill(password)
+  await page.getByRole('button',{name:'Guardar contraseña',exact:true}).click()
+  await page.getByRole('button',{name:'Guardar contraseña',exact:true}).last().click()
+  await page.getByRole('button',{name:'Aceptar',exact:true}).click()
+  await expect(navigation(page,'Usuarios')).toBeVisible()
 })
 
 test('gerente y operador conservan su alcance y los enlaces prohibidos se resuelven',async({browser})=>{

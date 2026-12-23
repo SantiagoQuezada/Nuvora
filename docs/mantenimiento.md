@@ -9,7 +9,7 @@
 
 ### Cobertura del navegador
 
-Playwright recorre el acceso del administrador con MFA, el alta de cliente y orden, el cambio de contraseña mediante recuperación, la navegación por rol y sucursal, la configuración independiente de MFA del gerente, el inicio del recorrido del repartidor y la denegación de acceso al administrador revocado. La integración local de GoTrue, Edge y PostgreSQL comprueba separadamente las operaciones administrativas con AAL1 y AAL2.
+Playwright recorre el acceso del administrador con MFA, el alta de cliente y orden, el cambio de contraseña mediante recuperación del cajero y del administrador con autenticador, la navegación por rol y sucursal, la configuración independiente de MFA del gerente, el inicio del recorrido del repartidor y la denegación de acceso al administrador revocado. La integración local de GoTrue, Edge y PostgreSQL comprueba separadamente las operaciones administrativas con AAL1 y AAL2.
 
 Facturación, Ventas, Caja, Conciliación y Gastos se verifican mediante navegación y datos preparados por RPC. Las operaciones que aún requieren pruebas de navegador específicas incluyen emisión e impresión de facturas y recibos, cobros parciales y mixtos, anticipos, devoluciones y correcciones, arqueos y cierres, aprobación y pago de gastos, recuperación de desembolsos, discrepancias de conciliación y entrega final por código. Las suites SQL e integración siguen cubriendo las reglas financieras que ya prueban.
 
