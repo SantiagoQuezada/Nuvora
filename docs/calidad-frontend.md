@@ -31,7 +31,9 @@ Playwright registra hallazgos de axe por módulo, tamaño y tema para la sesión
 
 La prueba móvil local usa CPU limitada 4×, latencia de 150 ms y 200 kB/s de descarga. Registra carga, LCP, CLS, memoria, recursos y duración de interacciones observadas. Los datos de laboratorio presentan variación por carga del equipo y la muestra de interacción no se presenta como INP de campo. La prueba usa la pantalla de inicio de sesión y la demo local de Órdenes. No incluye el tiempo de autenticación sobre el proyecto habitual.
 
-Sigue pendiente la validación manual con lector de pantalla de todos los flujos, incluidos los comprobantes impresos y las operaciones financieras de extremo a extremo que aún se cubren mediante SQL o RPC.
+El generador de PDF produjo facturas y recibos sintéticos de 30 líneas en A4 y 80 mm. Se comprobaron dimensiones, encabezados repetidos, numeración y totales de las últimas páginas. La revisión utiliza archivos digitales.
+
+Sigue pendiente la validación manual con lector de pantalla, una prueba en impresora térmica física y la automatización en navegador de las operaciones financieras que todavía se cubren mediante SQL o RPC.
 
 ## Alcance de la accesibilidad
 

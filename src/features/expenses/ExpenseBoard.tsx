@@ -9,6 +9,11 @@ import type { Expense, ExpenseInput } from './legacyExpenseTypes'
 import {categories,categoryColors} from './legacyExpenseCategories'
 import { AddExpenseModal } from './AddExpenseModal'
 
+const lightCategoryInk:Record<string,string>={Servicios:'#1d4ed8',Suministros:'#047857',
+  Mantenimiento:'#92400e',Personal:'#6d28d9',Transporte:'#155e75',Otros:'#b91c1c'}
+const darkCategoryInk:Record<string,string>={Servicios:'#a8c6ff',Suministros:'#6ee7b7',
+  Mantenimiento:'#fcd34d',Personal:'#c4b5fd',Transporte:'#67e8f9',Otros:'#fca5a5'}
+
 export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,currency,canCreate=true}:{canCreate?:boolean;expenses:Expense[];revenue:number;addExpense:(data:ExpenseInput)=>Promise<void>;remove:(id:string)=>Promise<void>;darkMode:boolean;currency:string}) {
   const {ask,confirmation}=useConfirmation();
   const success=useActionSuccess()
@@ -85,7 +90,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                   aria-pressed={filterCat===cat} onClick={() => setFilterCat(cat)}
                   className="px-3 py-1.5 rounded-xl text-xs font-medium transition-all duration-200"
                   style={{
-                    background: filterCat === cat ? (cat === 'Todas' ? '#2563EB' : `${categoryColors[cat] || '#2563EB'}`) : (darkMode ? 'rgba(255,255,255,0.06)' : 'white'),
+                    background: filterCat === cat ? (lightCategoryInk[cat] ?? '#2563EB') : (darkMode ? 'rgba(255,255,255,0.06)' : 'white'),
                     color: filterCat === cat ? 'white' : textMuted,
                     border: `1px solid ${filterCat === cat ? 'transparent' : border}`,
                   }}>
@@ -131,7 +136,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                           <span className="flex items-center gap-1.5">
                             <div className="w-2 h-2 rounded-full" style={{ background: categoryColors[expense.category] }} />
                             <span className="text-xs font-medium px-2 py-0.5 rounded-lg"
-                              style={{ background: `${categoryColors[expense.category]}15`, color: categoryColors[expense.category] }}>
+                              style={{ background: `${categoryColors[expense.category]??'#64748b'}15`, color: (darkMode?darkCategoryInk:lightCategoryInk)[expense.category]??textMuted }}>
                               {expense.category}
                             </span>
                           </span>

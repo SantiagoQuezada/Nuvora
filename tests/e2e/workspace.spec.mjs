@@ -59,7 +59,7 @@ async function auditWorkspace(page,info){
       for(const [label,path] of modules){
         await open(page,label,path)
         await expect(page.getByRole('main')).toBeVisible()
-        await expect(page.getByText(/Cargando módulo/)).toHaveCount(0)
+        await expect(page.getByText(/^(?:Cargando módulo|Consultando órdenes|Consultando clientes)…$/i)).toHaveCount(0)
         const result=await page.evaluate(async()=>{
           const report=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})
           const rules=entries=>entries.map(rule=>({id:rule.id,targets:rule.nodes.map(node=>node.target)}))
@@ -71,6 +71,9 @@ async function auditWorkspace(page,info){
   }
   await info.attach('axe-workspace', {body:JSON.stringify(reports,null,2),contentType:'application/json'})
   console.log('axe: '+JSON.stringify({screens:reports.length,withFindings:reports.filter(report=>report.violations.length).length,overflow:reports.filter(report=>report.overflow).length,rules:[...new Set(reports.flatMap(report=>report.violations.map(rule=>rule.id)))]}))
+  for(const {path,theme,width,violations} of reports.filter(report=>report.violations.length)){
+    console.log('axe finding: '+JSON.stringify({path,theme,width,rules:violations.map(rule=>({id:rule.id,nodes:rule.targets.length,first:rule.targets[0]}))}))
+  }
 }
 
 test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos y sucursales',async({page})=>{
