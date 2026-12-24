@@ -66,7 +66,7 @@ export function PreviewWorkspace() {
     darkMode={dark} toggleDarkMode={()=>setDark(!dark)} inProcessCount={9} activeDeliveriesCount={7} readyOrdersCount={3}
     navigate={navigate} logout={()=>signOut(true,path)}>
     <div hidden={path!=='/app/customers'}>
-      <Directory customers={contactsWithOrders} openHistory={id=>{setPickedCustomer(id);navigate("/app/history")}} currency="PEN" darkMode={dark} canArchive history={history}
+      <Directory customers={contactsWithOrders} openHistory={id=>{setPickedCustomer(id);navigate("/app/history")}} currency="DOP" darkMode={dark} canArchive history={history}
         archive={async customer=>setCustomers(rows=>rows.filter(row=>row.id!==customer.id))}
         save={async(form,editing)=>setCustomers(rows=>editing
           ? rows.map(row=>row.id===editing.id?{...row,...form}:row)
