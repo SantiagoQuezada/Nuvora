@@ -5,7 +5,11 @@
 - Trabaja en una rama desde `main` y abre un PR. Financial checks se ejecuta para cada PR y cada push a `main`. Revisa el SHA del último commit, los jobs de compilación y análisis, secretos, las suites PostgreSQL y la integración de Supabase y navegador.
 - Node se instala con `npm ci`, TypeScript usa comprobaciones estrictas y las pruebas de arquitectura comprueban imports circulares y archivos alcanzables. Conserva las versiones exactas y el lockfile de npm. Deno comprueba y audita el grafo de dependencias Edge. Dependabot controla npm y las acciones de GitHub. La rama de ClamAV conserva por separado las dependencias y pruebas de Python del candidato.
 - Los tests de navegador utilizan únicamente el Supabase temporal del runner con una instalación sintética, credenciales generadas y recuperación mediante Mailpit. No se suben trazas, capturas ni credenciales. Las pruebas de PostgreSQL independientes mantienen el aislamiento de los datos financieros.
-- Los workflows tienen permisos de lectura, acciones fijadas a SHA, límites de duración y cancelación de ejecuciones obsoletas. La lista de checks obligatorios en GitHub debe corresponder a los nombres efectivos de los jobs aprobados.
+- Los workflows tienen permisos de lectura, acciones fijadas a SHA, límites de duración y cancelación de ejecuciones obsoletas.
+
+### Protección de `main`
+
+La rama `main` está protegida en el repositorio público con GitHub Free. Todo cambio se integra mediante un pull request, también cuando lo realiza el administrador. Para integrar, actualiza la rama del PR con el último `main`, comprueba que GitHub Actions aprobó `build`, `postgres`, `supabase-integration` y `secrets` en el último SHA y resuelve las conversaciones pendientes. Se requieren cero aprobaciones de revisores. GitHub bloquea el force push y la eliminación de `main`.
 
 ### Cobertura del navegador
 
