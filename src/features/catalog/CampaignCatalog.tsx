@@ -5,7 +5,7 @@ import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import type {Customer,Laundry} from '../../lib/models'
 import {money} from '../../lib/formatting'
-import {timestamp,loadCommercialCustomers} from './commercialApi'
+import {timestamp,loadReferencedCustomers} from './commercialApi'
 import {discountCommand,normalizeDiscount,type Discount} from './discountApi'
 import {loadCatalogOptions,type Unit} from './catalogApi'
 import {CampaignEditor} from './CampaignEditor'
@@ -76,9 +76,11 @@ export function CampaignCatalog({entity,laundry}:{entity:CampaignEntity;laundry:
     const campaigns=campaignAction<Campaign[]>(shop,'promotion','list')
     Promise.all([entity==='promotion'?campaigns:campaignAction<Coupon[]>(shop,'coupon','list'),campaigns,
       entity==='promotion'?discountCommand(shop,'list'):Promise.resolve([]),
-      entity==='coupon'?loadCommercialCustomers(shop):Promise.resolve([]),
       entity==='promotion'?loadCatalogOptions(shop).then(options=>options.units):Promise.resolve([])])
-      .then(([rows,p,d,c,units])=>{if(live)setLoaded({rows,campaigns:p,discounts:d as Discount[],customers:c,units})})
+      .then(async([rows,p,d,units])=>{
+        const customers=entity==='coupon'?await loadReferencedCustomers(shop,rows.flatMap(row=>!isCampaign(row)&&row.customer_id?[row.customer_id]:[])):[]
+        if(live)setLoaded({rows,campaigns:p,discounts:d as Discount[],customers,units})
+      })
       .catch((error:Error)=>{if(live)setError(error.message)})
     return ()=>{live=false}
   },[shop,entity,version])

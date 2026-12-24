@@ -3,21 +3,24 @@ import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
 import {OrderActions} from './OrderActions'
-import {useEffect,useState} from 'react'
+import {useEffect,useMemo,useState} from 'react'
 import {Check, ChevronRight, Ellipsis, ClipboardList, Package, Plus, Search} from 'lucide-react'
 
 import {money} from '../../lib/formatting'
 import type {Customer,FinancialStatus,Order,OrderStatus,Service} from '../../lib/models'
 import {OrderEditor,type LoadOrderQuote,type OrderDraft} from './OrderEditor'
+import type {SearchCustomers} from '../customers/CustomerPicker'
 
 const titles:Record<OrderStatus,string> = {received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washing:'ready',ready:'completed'}
 const receiptDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'})
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString('es'):'—'
+export type OrderPageQuery={search:string;status:OrderStatus|'all';financial:FinancialStatus|'';document:string;from:string;to:string;page:number}
+type RemoteOrderPage={total:number;counts:Partial<Record<OrderStatus,number>>;loading:boolean;error?:string;request:(query:OrderPageQuery)=>void}
 
-export function OrdersPage({currency,customers,services,orders,save,advance,quote,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments,openCollection}:{
+export function OrdersPage({currency,customers,services,orders,save,advance,quote,searchCustomers,remote,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments,openCollection}:{
   openInvoice?:(order:string,invoice?:string,draft?:boolean)=>void;openPayments?:(reference:string)=>void;openCollection?:(order:string,advance:boolean)=>void;finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
-  save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>;quote?:LoadOrderQuote
+  save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>;quote?:LoadOrderQuote;searchCustomers?:SearchCustomers;remote?:RemoteOrderPage
 }){
   const {ask,confirmation}=useConfirmation()
   const success=useActionSuccess()
@@ -32,12 +35,15 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
   const [page,setPage]=useState(0)
   const invalidDates=!!orderDates.from&&!!orderDates.to&&orderDates.to<orderDates.from
   useEffect(()=>{setPage(0)},[query,filter,financialFilter,documentFilter,orderDates])
+  const request=remote?.request
+  useEffect(()=>{if(request&&!invalidDates)request({search:query,status:filter,financial:financialFilter,document:documentFilter,...orderDates,page})},[request,invalidDates,query,filter,financialFilter,documentFilter,orderDates,page])
   const [status,setStatus]=useState('')
   const [busy,setBusy]=useState(false)
-  const count=(value:OrderStatus)=>orders.filter(order=>order.status===value).length
-  const customerById=new Map(customers.map(customer=>[customer.id,customer]))
-  const serviceById=new Map(services.map(service=>[service.id,service]))
-  const filtered=orders.filter(order=>{
+  const count=(value:OrderStatus)=>remote?remote.counts[value]??0:orders.filter(order=>order.status===value).length
+  const totalOrders=remote?Object.values(remote.counts).reduce((sum,value)=>sum+(value??0),0):orders.length
+  const customerById=useMemo(()=>new Map(customers.map(customer=>[customer.id,customer])),[customers])
+  const serviceById=useMemo(()=>new Map(services.map(service=>[service.id,service])),[services])
+  const filtered=remote?orders:orders.filter(order=>{
     const customer=customerById.get(order.customer_id)
     const financeRow=finance.kind==='ledger'?finance.rows[order.id]:undefined
     const day=receiptDate.format(new Date(order.created_at))
@@ -48,9 +54,11 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
       .some(value=>value?.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
   })
   const pageSize=25
-  const lastPage=Math.max(0,Math.ceil(filtered.length/pageSize)-1)
-  const currentPage=Math.min(page,lastPage)
-  const pageOrders=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize)
+  const matchingCount=remote?remote.total:filtered.length
+  const lastPage=Math.max(0,Math.ceil(matchingCount/pageSize)-1)
+  const currentPage=remote?page:Math.min(page,lastPage)
+  const pageOrders=remote?(remote.loading||invalidDates?[]:orders):filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize)
+  useEffect(()=>{if(remote&&!remote.loading&&!remote.error&&page>lastPage)setPage(lastPage)},[remote?.loading,remote?.error,page,lastPage])
   const detailFinance=detail&&finance.kind==='ledger'?finance.rows[detail.id]:undefined
   const legacyEdit=detail&&finance.kind==='legacy'&&!detail.paid_at
   async function change(order:Order,state:OrderStatus){
@@ -65,7 +73,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
     <div className="order-banner"><Package size={22}/><div><strong>{count('received')+count('washing')} órdenes activas en proceso</strong>
       <p>{count('washing')} en lavado · {count('received')} recibidas · {count('ready')} listas para entrega</p></div></div>
     <div className="flex flex-wrap gap-2" aria-label="Filtrar órdenes">
-      <button className="order-pill" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Todos ({orders.length})</button>
+      <button className="order-pill" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Todos ({totalOrders})</button>
       {(Object.keys(titles) as OrderStatus[]).map(state=><button className="order-pill" aria-pressed={filter===state} key={state} onClick={()=>setFilter(state)}>{titles[state]} ({count(state)})</button>)}
     </div>
     <div className="flex flex-wrap justify-between gap-3">
@@ -95,7 +103,9 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
     {status && <p role="status">{status}</p>}
     {finance.kind==='error'&&<p className="error" role="alert">No se pudo verificar el estado financiero. <button className="secondary" onClick={retryFinance}>Reintentar</button></p>}
     <section className="panel orders-panel">
-      <h2 className="flex items-center gap-2"><ClipboardList size={17}/> Órdenes <small className="muted">({filtered.length} resultados)</small></h2>
+      <h2 className="flex items-center gap-2"><ClipboardList size={17}/> Órdenes <small className="muted">({matchingCount} resultados)</small></h2>
+      {remote?.loading&&<p className="module-loading" role="status">Consultando órdenes…</p>}
+      {remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={retryFinance}>Reintentar</button></p>}
       <div className="overflow-x-auto"><table className="orders-data-table"><thead><tr>{['Orden','Cliente','Servicios','Estado','Fecha est.','Total','Pago','Acción'].map(label=><th key={label}>{label}</th>)}</tr></thead>
         <tbody>{pageOrders.map(order=>{
           const customer=customerById.get(order.customer_id),following=next[order.status]
@@ -123,11 +133,11 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
         })}</tbody>
       </table></div>
       {lastPage>0&&<footer className="order-list-pages">
-        <button className="secondary" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>Anterior</button>
+        <button className="secondary" disabled={!currentPage||remote?.loading} onClick={()=>setPage(currentPage-1)}>Anterior</button>
         <span>Página {currentPage+1} de {lastPage+1}</span>
-        <button className="secondary" disabled={currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>Siguiente</button>
+        <button className="secondary" disabled={currentPage>=lastPage||remote?.loading} onClick={()=>setPage(currentPage+1)}>Siguiente</button>
       </footer>}
-      {filtered.length===0 && <p className="p-5">No hay órdenes para mostrar.</p>}
+      {!matchingCount&&!remote?.loading&&!remote?.error && <p className="p-5">No hay órdenes para mostrar.</p>}
     </section>
     {detail&&<OrderActions order={detail} payment={detailFinance} openInvoice={openInvoice&&detailFinance&&detail.status!=='cancelled'&&detailFinance.financial_status!=='historical'
       ?()=>openInvoice(detail.id,detailFinance.invoice_id??undefined,detailFinance.document_status==='draft'):undefined}
@@ -136,6 +146,6 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
       openPayments={openPayments&&detailFinance&&(detailFinance.applied>0||detailFinance.received>0)
         ?()=>openPayments(detailFinance.invoice_number??detailFinance.order_number):undefined} financeMode={finance.kind} currency={currency} onClose={()=>setDetail(null)} edit={(detailFinance?.can_edit||legacyEdit)&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={(detailFinance?.can_cancel||legacyEdit)&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
     {confirmation}
-    {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} quote={quote} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus('');success(editing?'Orden actualizada correctamente.':'Orden creada correctamente.')}}/>}
+    {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} quote={quote} searchCustomers={searchCustomers} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setStatus('');success(editing?'Orden actualizada correctamente.':'Orden creada correctamente.')}}/>}
   </div>
 }

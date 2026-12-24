@@ -62,22 +62,16 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
     }}>
       {/* Animated background elements */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <motion.div
-          animate={{ x: [0, 30, 0], y: [0, -20, 0], rotate: [0, 5, 0] }}
-          transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+        <div
           className="absolute top-1/4 -left-20 w-80 h-80 rounded-full opacity-10"
           style={{ background: 'radial-gradient(circle, #2563EB, transparent)' }}
         />
-        <motion.div
-          animate={{ x: [0, -20, 0], y: [0, 30, 0], rotate: [0, -5, 0] }}
-          transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
+        <div
           className="absolute bottom-1/4 -right-20 w-96 h-96 rounded-full opacity-10"
           style={{ background: 'radial-gradient(circle, #7C3AED, transparent)' }}
         />
-        <motion.div
-          animate={{ scale: [1, 1.1, 1], opacity: [0.05, 0.1, 0.05] }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full"
+        <div
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full opacity-5"
           style={{ background: 'radial-gradient(circle, #2563EB, transparent)' }}
         />
         {/* Grid pattern */}
@@ -114,7 +108,7 @@ export function Auth({recovery=false,onRecovered}:{recovery?:boolean;onRecovered
             </motion.div>
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
               <h1 className="text-xl font-semibold text-white mb-1">Nuvora</h1>
-              <p className="text-sm" style={{ color: '#64748B' }}>Sistema de Gestión de Lavandería</p>
+              <p className="text-sm" style={{ color: '#B6C6DB' }}>Sistema de Gestión de Lavandería</p>
             </motion.div>
           </div>
 

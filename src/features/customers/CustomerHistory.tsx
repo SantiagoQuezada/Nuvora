@@ -5,7 +5,7 @@ import { Printer, ArrowLeft, ChevronRight, Search, Users, CalendarDays, Clipboar
 import {money} from '../../lib/formatting'
 import { matchesCustomer } from './CustomerPicker'
 import { OrderHistoryCard } from './OrderHistoryCard'
-import type { Customer,Visit } from './customerTypes'
+import type { Customer,Visit,RemoteDirectory,HistoryFilters } from './customerTypes'
 
 function customerTotals(customer:Customer,currency:string){
   return customer.totalSpentByCurrency?.length
@@ -13,8 +13,8 @@ function customerTotals(customer:Customer,currency:string){
     :money(customer.totalSpent,currency)
 }
 
-export function CustomerHistory({customers,initialId,currency,loadOrders,loadFunds,openReceivable}:{
-  loadFunds?:(customer:Customer)=>Promise<{currency:string;free:number;reserved:number}[]>;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number)=>Promise<Visit[]>;openReceivable?:(id:string)=>void
+export function CustomerHistory({customers,initialId,currency,loadOrders,loadFunds,openReceivable,remote}:{
+  loadFunds?:(customer:Customer)=>Promise<{currency:string;free:number;reserved:number}[]>;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number,filters?:HistoryFilters,signal?:AbortSignal)=>Promise<Visit[]>;openReceivable?:(id:string)=>void;remote?:RemoteDirectory
 }){
   const [selected,setSelected]=useState(initialId??'')
   const [receipts,setReceipts]=useState<Visit[]>([])
@@ -22,10 +22,13 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
     setReceipts(current=>current.some(item=>item.id===visit.id)?current.filter(item=>item.id!==visit.id):[...current,visit])
   }
   const [query,setQuery]=useState('')
-  const filtered=customers.filter(item=>matchesCustomer(item,query))
+  const [directoryPage,setDirectoryPage]=useState(0)
+  const request=remote?.request
+  useEffect(()=>{if(!selected)request?.(query,directoryPage)},[request,query,directoryPage,selected])
+  const filtered=remote?(remote.loading||remote.error?[]:customers):customers.filter(item=>matchesCustomer(item,query))
   const [page,setPage]=useState(0)
   const [orders,setOrders]=useState<Visit[]>([])
-  const [filters,setFilters]=useState({from:'',to:'',order:''})
+  const [filters,setFilters]=useState<HistoryFilters>({from:'',to:'',order:''})
   function filter(next:typeof filters){
     setFilters(next)
     setPage(0)
@@ -38,7 +41,7 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
     const day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
     return !invalid&&(!filters.from||day>=filters.from)&&(!filters.to||day<=filters.to)&&[visit.id,visit.orderNumber].some(value=>value?.toLowerCase().includes(number))
   })
-  const rows=matches.slice(page*20,page*20+21)
+  const rows=remote?(invalid?[]:orders):matches.slice(page*20,page*20+21)
   const [message,setMessage]=useState('')
   const customer=customers.find(item=>item.id===selected)
   const [funds,setFunds]=useState<{customerId:string;rows:{currency:string;free:number;reserved:number}[];error?:boolean}>()
@@ -49,11 +52,13 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
     return ()=>{active=false}
   },[customer,loadFunds])
   useEffect(()=>{
-    if(!customer)return
+    if(!customer||invalid)return
     let active=true
+    const controller=new AbortController()
     setMessage('Cargando órdenes…')
     setOrders([])
     async function collect(target:Customer){
+      if(remote){const data=await loadOrders(target,page,filters,controller.signal);if(active){setOrders(data);setMessage('')}return}
       const all:Visit[]=[]
       for(let batch=0;active;batch++){
         const data=await loadOrders(target,batch)
@@ -62,22 +67,25 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
       }
       if(active){setOrders(all);setMessage('')}
     }
-    collect(customer)
-      .catch(()=>{if(active)setMessage('No se pudo cargar el historial.')})
-    return ()=>{active=false}
-  },[customer,loadOrders])
+    const timer=window.setTimeout(()=>{collect(customer).catch(()=>{if(active)setMessage('No se pudo cargar el historial.')})},remote?200:0)
+    return ()=>{active=false;window.clearTimeout(timer);controller.abort()}
+  },[customer,loadOrders,!!remote,remote?page:0,remote?filters:undefined,invalid])
   return <div className="stack" aria-label="Historial de clientes">
     {!customer ? <>
-      <label className="directory-search"><Search size={17}/><input type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre, documento o teléfono…" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+      <label className="directory-search"><Search size={17}/><input type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre, documento o teléfono…" value={query} onChange={e=>{setQuery(e.target.value);setDirectoryPage(0);setSelected('')}}/></label>
       <section className="panel orders-panel history-directory">
-        <h2><Users size={18}/> Historial por cliente <small>{filtered.length} registros</small></h2>
-        <div className="overflow-x-auto"><table><thead><tr>{['Cliente','Documento','Teléfono','Órdenes','Total cobrado','Historial'].map(label=><th key={label}>{label}</th>)}</tr></thead>
+        <h2><Users size={18}/> Historial por cliente <small>{remote?.total??filtered.length} registros</small></h2>
+        {remote?.loading&&<p role="status" className="module-loading">Consultando clientes…</p>}
+        {remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={remote.retry}>Reintentar</button></p>}
+        <div className="overflow-x-auto" role="region" aria-label="Historial por cliente" tabIndex={0}><table><thead><tr>{['Cliente','Documento','Teléfono','Órdenes','Total cobrado','Historial'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{filtered.map(item=><tr key={item.id}>
             <td><div className="history-contact"><span aria-hidden="true">{item.name.charAt(0)}</span><div><strong>{item.name}</strong><small>{item.email}{item.archived&&' · Archivado'}</small></div></div></td>
             <td>{item.document_no||'—'}</td><td>{item.phone||'—'}</td><td><span className="order-counter">{item.totalOrders}</span></td>
             <td>{customerTotals(item,currency)}</td><td><button className="row-action" aria-label={item.name} onClick={()=>{setPage(0);setSelected(item.id)}}>Ver historial <ChevronRight size={14}/></button></td>
           </tr>)}</tbody></table></div>
-        {!filtered.length && <p className="p-5 muted">No se encontraron clientes.</p>}
+        {remote&&remote.total>25&&<footer className="order-list-pages"><button className="secondary" disabled={!directoryPage||remote.loading} onClick={()=>setDirectoryPage(n=>n-1)}>Anterior</button><span>Página {directoryPage+1} de {Math.ceil(remote.total/25)}</span><button className="secondary" disabled={(directoryPage+1)*25>=remote.total||remote.loading} onClick={()=>setDirectoryPage(n=>n+1)}>Siguiente</button></footer>}
+        {!filtered.length&&!remote?.loading&&!remote?.error && <p className="p-5 muted">No se encontraron clientes.</p>}
+        {selected&&remote&&!remote.loading&&!customer&&<button className="secondary" onClick={()=>setSelected('')}>Volver al directorio</button>}
       </section></> : <button className="row-action justify-self-start" onClick={()=>{setReceipts([]);setSelected('')}}><ArrowLeft size={15}/> Volver al directorio</button>}
     {customer && <>
       <section className="panel history-hero">
@@ -96,7 +104,7 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
         {funds.rows.map(row=><p key={row.currency}>{row.currency} · Disponible <strong>{money(row.free,row.currency)}</strong> · Anticipos reservados {money(row.reserved,row.currency)}</p>)}
       </section>}
       <section aria-label="Órdenes del cliente" className="stack">
-        <div className="panel flex flex-wrap items-end gap-3">
+        <div className="panel history-filter-grid">
           <label>Pedido desde<input type="date" value={filters.from} onChange={e=>filter({...filters,from:e.target.value})}/></label>
           <label>Pedido hasta<input type="date" value={filters.to} onChange={e=>filter({...filters,to:e.target.value})}/></label>
           <label>Número de orden<input type="search" placeholder="Número completo o parcial" value={filters.order} onChange={e=>filter({...filters,order:e.target.value})}/></label>

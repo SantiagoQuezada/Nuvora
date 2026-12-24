@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect,useRef,useState } from 'react';
 
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -17,6 +17,24 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
  const [showProfile,setShowProfile]=useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [offline,setOffline]=useState(()=>!navigator.onLine)
+  useEffect(()=>{const update=()=>setOffline(!navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return ()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)}},[])
+  const [desktop,setDesktop]=useState(()=>window.matchMedia('(min-width: 1024px)').matches)
+  const menuButton=useRef<HTMLButtonElement>(null)
+  const sidebar=useRef<HTMLElement>(null)
+  useEffect(()=>{
+    const media=window.matchMedia('(min-width: 1024px)')
+    const update=()=>{setDesktop(media.matches);if(media.matches)setSidebarOpen(false)}
+    media.addEventListener('change',update);return ()=>media.removeEventListener('change',update)
+  },[])
+  useEffect(()=>{
+    if(sidebarOpen&&!desktop)sidebar.current?.querySelector<HTMLButtonElement>('button')?.focus()
+  },[sidebarOpen,desktop])
+  function closeSidebar(){setSidebarOpen(false);window.requestAnimationFrame(()=>menuButton.current?.focus())}
+  useEffect(()=>{
+    function onKey(event:KeyboardEvent){if(event.key==='Escape'){if(sidebarOpen&&!desktop){closeSidebar()}else{setShowNotifications(false);setShowProfile(false)}}}
+    window.addEventListener('keydown',onKey);return ()=>window.removeEventListener('keydown',onKey)
+  },[sidebarOpen,desktop])
 
   const navItems=navigationItems({allowedPaths,inProcessCount,activeDeliveriesCount,readyOrdersCount})
 
@@ -40,20 +58,22 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
   return (
     <div data-theme={darkMode?"dark":"light"} className="reference-users flex h-screen overflow-hidden" style={{ background: darkMode ? '#0F172A' : '#F1F5F9' }}>
+      <a className="skip-content" href="#contenido-principal">Ir al contenido principal</a>
       {/* Mobile overlay */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-20 bg-black/60 lg:hidden backdrop-blur-sm"
-            onClick={() => setSidebarOpen(false)}
+            onClick={closeSidebar}
           />
         )}
       </AnimatePresence>
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:relative z-30 h-full flex flex-col transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+        ref={sidebar} inert={!desktop&&!sidebarOpen} aria-label="Menú principal"
+        className={`nuvora-sidebar fixed lg:relative z-30 h-full flex flex-col transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         style={{ width: '260px', background: '#0A0F1E', flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.05)' }}
       >
         {/* Logo */}
@@ -65,9 +85,9 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           </motion.div>
           <div>
             <div className="text-white text-sm font-bold tracking-wide">{brand}</div>
-            <div style={{ color: '#475569', fontSize: '10px', letterSpacing: '0.05em' }}>Sistema de Gestión</div>
+            <div style={{ color: '#A8B7CB', fontSize: '11px', letterSpacing: '0.03em' }}>Sistema de Gestión</div>
           </div>
-          <button className="ml-auto lg:hidden" style={{ color: '#64748B' }} onClick={() => setSidebarOpen(false)}>
+          <button aria-label="Cerrar menú" className="ml-auto lg:hidden" style={{ color: '#B6C6DB' }} onClick={closeSidebar}>
             <X size={17} />
           </button>
         </div>
@@ -76,42 +96,42 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
         <div className="px-4 py-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: 'rgba(255,255,255,0.02)' }}>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <motion.div animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1.5, repeat: Infinity }}
+              <div
                 className="w-1.5 h-1.5 rounded-full" style={{ background: '#10B981' }} />
-              <span style={{ color: '#64748B', fontSize: '10px' }}>En proceso:</span>
+              <span style={{ color: '#A8B7CB', fontSize: '10px' }}>En proceso:</span>
               <span className="text-xs font-bold" style={{ color: '#F59E0B' }}>{inProcessCount}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span style={{ color: '#64748B', fontSize: '10px' }}>Delivery:</span>
-              <span className="text-xs font-bold" style={{ color: '#2563EB' }}>{activeDeliveriesCount}</span>
+              <span style={{ color: '#A8B7CB', fontSize: '10px' }}>Delivery:</span>
+              <span className="text-xs font-bold" style={{ color: '#93C5FD' }}>{activeDeliveriesCount}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span style={{ color: '#64748B', fontSize: '10px' }}>Listos:</span>
+              <span style={{ color: '#A8B7CB', fontSize: '10px' }}>Listos:</span>
               <span className="text-xs font-bold" style={{ color: '#10B981' }}>{readyOrdersCount}</span>
             </div>
           </div>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-3 py-3 overflow-y-auto space-y-0.5">
+        <nav aria-label="Módulos de Nuvora" className="flex-1 px-3 py-3 overflow-y-auto space-y-0.5">
           {navItems.filter(item=>allowedPaths?allowedPaths.includes(item.path):item.path!=='/app/laundries'&&item.path!=='/app/catalog').map(({ path, label, icon: Icon, badge, badgeColor }) => {
             const isActive = location.pathname === path;
             return (
               <motion.button
                 key={path}
-                onClick={() => { navigate(path); setSidebarOpen(false); }}
+                onClick={() => { navigate(path); if(!desktop)closeSidebar(); }} aria-current={isActive?'page':undefined}
                 whileHover={{ x: isActive ? 0 : 3 }}
                 whileTap={{ scale: 0.98 }}
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 relative group"
                 style={{
                   background: isActive ? 'rgba(37,99,235,0.15)' : 'transparent',
                   borderLeft: isActive ? '2px solid #2563EB' : '2px solid transparent',
-                  color: isActive ? '#60A5FA' : '#64748B',
+                  color: isActive ? '#93C5FD' : '#B6C6DB',
                 }}
                 onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
                 onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent'; }}
               >
-                <Icon size={16} style={{ color: isActive ? '#2563EB' : '#475569', flexShrink: 0 }} />
+                <Icon aria-hidden="true" size={16} style={{ color: isActive ? '#93C5FD' : '#94A3B8', flexShrink: 0 }} />
                 <span className="font-medium flex-1 text-left" style={{ fontSize: '13px' }}>{label}</span>
                 {badge !== null && (
                   <motion.span
@@ -129,7 +149,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
         {/* User footer */}
         <div className="px-3 pb-4 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-          <div role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")setShowProfile(!showProfile)}} onClick={()=>setShowProfile(!showProfile)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
+          <button type="button" aria-expanded={showProfile} aria-label="Ver información de mi cuenta" onClick={()=>setShowProfile(!showProfile)} className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
               style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)' }}>
               {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
@@ -138,10 +158,10 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
               <div className="text-white text-xs font-semibold truncate">{displayName}</div>
               <div className="flex items-center gap-1">
                 <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#10B981' }} />
-                <span style={{ color: '#475569', fontSize: '10px' }}>{roleLabel}</span>
+                <span style={{ color: '#B6C6DB', fontSize: '11px' }}>{roleLabel}</span>
               </div>
             </div>
-          </div>
+          </button>
           <motion.button whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }}
             onClick={handleLogout} disabled={closing}
             className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs transition-colors duration-200 font-medium"
@@ -158,7 +178,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Topbar */}
-        <header
+        <header inert={!desktop&&sidebarOpen}
           className="flex items-center gap-4 px-4 lg:px-6 h-16 flex-shrink-0"
           style={{
             background: darkMode ? '#111827' : 'white',
@@ -166,7 +186,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
             boxShadow: darkMode ? 'none' : '0 1px 8px rgba(0,0,0,0.06)',
           }}
         >
-          <button className="lg:hidden p-2 rounded-xl transition-colors duration-200"
+          <button ref={menuButton} className="lg:hidden p-2 rounded-xl transition-colors duration-200"
             style={{ color: darkMode ? '#64748B' : '#94A3B8' }}
             onMouseEnter={e => { e.currentTarget.style.background = darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9'; }}
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
@@ -175,7 +195,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
           </button>
 
           {/* In-process live counter */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="workspace-title flex min-w-0 items-center gap-3">
             <div>
               <h1 className="text-sm font-semibold" style={{ color: darkMode ? '#F1F5F9' : '#1E293B' }}>{currentTitle}</h1>
             </div>
@@ -183,9 +203,9 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
               <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-full"
                 style={{ background: darkMode ? 'rgba(245,158,11,0.12)' : '#FFFBEB', border: '1px solid rgba(245,158,11,0.25)' }}>
-                <motion.div animate={{ opacity: [1, 0.2, 1] }} transition={{ duration: 1.2, repeat: Infinity }}
+                <div
                   className="w-1.5 h-1.5 rounded-full" style={{ background: '#F59E0B' }} />
-                <span className="text-xs font-semibold" style={{ color: '#F59E0B' }}>{inProcessCount} en proceso</span>
+                <span className="text-xs font-semibold" style={{ color: 'var(--nuvora-amber)' }}>{inProcessCount} en proceso</span>
               </motion.div>
             )}
             {activeDeliveriesCount > 0 && (
@@ -193,7 +213,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-full"
                 style={{ background: darkMode ? 'rgba(37,99,235,0.12)' : '#EFF6FF', border: '1px solid rgba(37,99,235,0.2)' }}>
                 <Truck size={11} style={{ color: '#2563EB' }} />
-                <span className="text-xs font-semibold" style={{ color: '#2563EB' }}>{activeDeliveriesCount} en ruta</span>
+                <span className="text-xs font-semibold" style={{ color: 'var(--nuvora-blue)' }}>{activeDeliveriesCount} en ruta</span>
               </motion.div>
             )}
           </div>
@@ -210,7 +230,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
             {/* Notifications */}
             <div className="relative">
               <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                onClick={() => setShowNotifications(v => !v)}
+                onClick={() => {setShowNotifications(v => !v);setShowProfile(false)}} aria-label="Notificaciones" aria-expanded={showNotifications}
                 className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors duration-200 relative"
                 style={{ background: darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', color: darkMode ? '#94A3B8' : '#64748B' }}>
                 <Bell size={15} />
@@ -251,7 +271,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
                         <div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{ background: n.dot }} />
                         <div className="flex-1">
                           <div className="text-xs" style={{ color: darkMode ? '#CBD5E1' : '#374151' }}>{n.text}</div>
-                          <div className="text-xs mt-0.5" style={{ color: '#94A3B8' }}>{n.time}</div>
+                          <div className="text-xs mt-0.5" style={{ color: 'var(--nuvora-muted)' }}>{n.time}</div>
                         </div>
                       </div>
                     ))}
@@ -265,7 +285,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
             {showProfile && <div className="account-popover absolute right-4 top-16 z-50 rounded-xl bg-white shadow-lg">{profile ?? <div className="account-card"><strong>{displayName}</strong><small>{roleLabel}</small></div>}</div>}
             {/* Avatar */}
-            <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>setShowProfile(!showProfile)} className="header-person">
+            <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>{setShowProfile(!showProfile);setShowNotifications(false)}} className="header-person">
               <span className="header-person-name">{displayName}</span>
               <span className="header-person-icon">
               {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
@@ -275,8 +295,8 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          <div className="space-y-4">{children}</div>
+        <main id="contenido-principal" tabIndex={-1} className="workspace-content flex-1 overflow-y-auto p-4 lg:p-6" inert={!desktop&&sidebarOpen}>
+          <div className="space-y-4">{offline&&<p className="panel management-alert" role="alert">Sin conexión. Conserva los datos del formulario y vuelve a intentar cuando se restablezca la conexión.</p>}{children}</div>
         </main>
       </div>
     </div>

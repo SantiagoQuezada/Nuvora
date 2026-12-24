@@ -227,6 +227,7 @@ if(process.env.NUVORA_E2E_FIXTURE){
   }
   const {id:customer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E principal'}).select('id').single(),'Cliente E2E')
   const {id:remoteCustomer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E secundario'}).select('id').single(),'Cliente de segunda sucursal E2E')
+  await checked(currentEmployee.from('customers').insert(Array.from({length:30},(_,index)=>({laundry_id:shop,name:'ZZ Cliente paginado '+String(index+1).padStart(2,'0')}))),'Clientes sintéticos de paginación')
   const {id:categoryId}=await checked(currentEmployee.from('catalog_categories').select('id').eq('laundry_id',shop).eq('name','Básico').single(),'Categoría comercial')
   const {id:unitId}=await checked(currentEmployee.from('catalog_units').select('id').eq('laundry_id',shop).eq('abbreviation','kg').single(),'Unidad comercial')
   const service=await checked(currentEmployee.rpc('save_commercial_catalog',{shop,kind:'services',target:null,operation:'save',fields:{name:'Lavado E2E',price:'100',category_id:categoryId,unit_id:unitId}}),'Servicio E2E')
@@ -246,5 +247,5 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const {properties:ownerRecovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.owner.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de administrador con MFA')
   assert.ok(['127.0.0.1','localhost'].includes(new URL(recovery.action_link).hostname))
   assert.ok(['127.0.0.1','localhost'].includes(new URL(ownerRecovery.action_link).hostname))
-  await writeFile(process.env.NUVORA_E2E_FIXTURE,JSON.stringify({accounts,recoveryLink:recovery.action_link,ownerRecoveryLink:ownerRecovery.action_link,shop,branch,secondBranch}),{mode:0o600})
+  await writeFile(process.env.NUVORA_E2E_FIXTURE,JSON.stringify({accounts,recoveryLink:recovery.action_link,ownerRecoveryLink:ownerRecovery.action_link,shop,branch,secondBranch,order}),{mode:0o600})
 }

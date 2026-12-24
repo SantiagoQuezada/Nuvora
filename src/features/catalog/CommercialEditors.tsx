@@ -1,8 +1,9 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
 import {Building2,ListChecks,Tag,UserRound,X} from 'lucide-react'
 import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
 import {CustomerPicker} from '../customers/CustomerPicker'
+import {searchWorkspaceCustomers} from '../customers/customerSearchApi'
 import {money} from '../../lib/formatting'
 import {changeCommercial,commercialDate,type CommercialData,type CommercialService,type PriceList,type Rate} from './commercialApi'
 
@@ -19,6 +20,8 @@ export function CommercialEditor({edit,data,shop,currency,close,saved}:{edit:Com
   const rate=edit.kind==='rate'?edit.rate:undefined
   const [general,setGeneral]=useState(service?.available_everywhere??true)
   const [customer,setCustomer]=useState('')
+  const [customerActive,setCustomerActive]=useState(false)
+  const searchCustomers=useCallback((search:string,signal:AbortSignal)=>searchWorkspaceCustomers(shop,search,signal),[shop])
   const [assign,setAssign]=useState(true)
   const [selectedService,setSelectedService]=useState(rate?.service_id??'')
   const branches=data.branches.filter(branch=>branch.active||branch.id===rate?.branch_id)
@@ -48,7 +51,7 @@ export function CommercialEditor({edit,data,shop,currency,close,saved}:{edit:Com
       if(read('valid_until')&&read('valid_until')<read('valid_from'))errors.valid_until='La fecha final debe ser igual o posterior a la inicial.'
       if(read('reason').length<3||read('reason').length>500)errors.reason='Escribe un motivo de 3 a 500 caracteres.'
     }
-    if(edit.kind==='assignment'&&(!customer||!data.customers.some(item=>item.id===customer&&!item.archived)))errors.customer='Selecciona un cliente activo.'
+    if(edit.kind==='assignment'&&(!customer||!customerActive))errors.customer='Selecciona un cliente activo.'
     return errors
   }
   async function save(values:FormData){
@@ -117,7 +120,7 @@ export function CommercialEditor({edit,data,shop,currency,close,saved}:{edit:Com
         </>
       }else{
         fields=<div className="management-wide catalog-assignment">
-          <CustomerPicker customers={data.customers} selected={data.customers.find(item=>item.id===customer)} onSelect={id=>{setCustomer(id);setAssign(true)}}/>
+          <CustomerPicker customers={data.customers} selected={data.customers.find(item=>item.id===customer)} searchCustomers={searchCustomers} onSelect={(id,item)=>{setCustomer(id);setCustomerActive(!!item&&!item.archived);setAssign(true)}}/>
           {feedback('customer')}
           {customer&&<p className="muted">Lista actual · {previousList?.name??'Sin lista'}</p>}
           {previousList?.id===list?.id&&customer&&<label>Acción<ManagementSelect value={assign?'keep':'remove'} onChange={e=>setAssign(e.target.value==='keep')}>

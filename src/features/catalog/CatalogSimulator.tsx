@@ -1,9 +1,10 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react'
+import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react'
 import {AlertCircle,Calculator,Plus,Search,X} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
 import type {Laundry} from '../../lib/models'
 import {money} from '../../lib/formatting'
 import {CustomerPicker} from '../customers/CustomerPicker'
+import {searchWorkspaceCustomers} from '../customers/customerSearchApi'
 import type {CatalogService} from './catalogApi'
 import {findSimulationServices,loadSimulationOptions,priceSourceLabels,simulate,type Simulation} from './catalogIntegrationApi'
 
@@ -20,6 +21,7 @@ export function CatalogSimulator({laundry}:{laundry:Laundry}){
   const [attempt,setAttempt]=useState(0)
   const [branch,setBranch]=useState('')
   const [customer,setCustomer]=useState('')
+  const searchCustomers=useCallback((search:string,signal:AbortSignal)=>searchWorkspaceCustomers(laundry.id,search,signal),[laundry.id])
   const [lines,setLines]=useState<Line[]>([])
   const [search,setSearch]=useState('')
   const [services,setServices]=useState<CatalogService[]>([])
@@ -96,7 +98,7 @@ export function CatalogSimulator({laundry}:{laundry:Laundry}){
               <option value="">Selecciona una sucursal</option>
               {options.branches.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
             </ManagementSelect></label>
-            <CustomerPicker customers={options.customers} selected={options.customers.find(row=>row.id===customer)}
+            <CustomerPicker customers={[]} searchCustomers={searchCustomers}
               onSelect={id=>{setCustomer(id);invalidate(true)}}/>
           </div>
           <section className="catalog-simulation-fields">

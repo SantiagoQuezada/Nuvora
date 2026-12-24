@@ -1,13 +1,13 @@
 import {useStaffPhoto} from '../features/team/staffPhotos'
 import {StaffActivity} from '../features/team/StaffActivity'
 import {UserRound} from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import {signOut} from '../features/auth/signOut'
 import { client, result } from '../lib/supabase'
 import { roles, type Membership } from '../lib/models'
-import { Workspace } from './Workspace'
-import {CompanySettings} from '../features/settings/CompanySettings'
+const Workspace=lazy(()=>import('./Workspace').then(module=>({default:module.Workspace})))
+const CompanySettings=lazy(()=>import('../features/settings/CompanySettings').then(module=>({default:module.CompanySettings})))
 
 export function Account({ session }: { session: Session }) {
   const [memberships, setMemberships] = useState<Membership[]>([])
