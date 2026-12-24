@@ -13,7 +13,11 @@
 .client-summary header{color:var(--nuvora-blue)}
 .client-summary dl{display:grid;gap:.8rem;margin-top:.5rem}
 .client-summary dd{margin:.25rem 0 0;font-variant-numeric:tabular-nums}
-.client-grid td:last-child button{min-height:38px;min-width:38px}
+.client-grid td:last-child button{min-height:38px;min-width:38px;display:inline-flex;gap:.25rem;justify-content:center;align-items:center;border-radius:10px}
+.client-directory .client-grid tbody td:last-child button[data-action="delete"]{border:1px solid #fecaca;background:#fff1f2;color:#b91c1c}
+[data-theme="dark"] .client-directory .client-grid tbody td:last-child button[data-action="delete"]{border-color:#9f3646;background:#471c29;color:#fecdd3}
+.client-directory .client-grid tbody td:last-child button[data-action="delete"]:hover{background:#b91c1c;color:white}
+
 .client-grid td:last-child>div{flex-wrap:wrap}
 .client-grid td:last-child button:focus-visible{outline:2px solid var(--nuvora-focus);outline-offset:1px}
 .client-grid tbody tr td button.row-action{color:var(--nuvora-blue)}
@@ -28,11 +32,13 @@
  .client-grid thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  .client-grid tbody{display:grid;gap:.75rem;background:var(--nuvora-field);padding:.75rem}
  .client-grid tbody tr{display:grid;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--nuvora-surface);border:1px solid var(--nuvora-line);border-radius:15px;padding:.8rem;gap:.6rem}
- .client-grid tbody tr td{display:block;grid-column:1/-1;max-width:none;white-space:normal;padding:0}
+ .client-grid tbody tr td{display:block;border:0;grid-column:1/-1;max-width:none;white-space:normal;padding:0}
  .client-grid tbody tr td:is(:nth-child(5),:nth-child(6)){grid-column:auto}
+ .client-grid tbody tr td:is(:nth-child(2),:nth-child(3)):empty{display:none}
  .client-grid td:nth-child(5)::before,.client-grid td:nth-child(6)::before{display:block;margin-bottom:.4rem;color:var(--nuvora-muted);font-size:.75rem}
  .client-grid td:nth-child(5)::before{content:'Órdenes'}
  .client-grid td:nth-child(6)::before{content:'Última orden'}
+ .client-grid tbody tr td:last-child{padding-top:.6rem;border-top:1px solid var(--nuvora-line)}
  .client-grid tbody tr td:last-child>div{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0}
  .client-grid tbody tr td:last-child button{min-height:44px;min-width:44px}
 }

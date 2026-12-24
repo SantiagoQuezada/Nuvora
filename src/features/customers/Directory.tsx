@@ -148,10 +148,10 @@ export function Directory({customers,currency,darkMode,canArchive,canWrite=true,
         </motion.button>}
       </motion.div>
       {remote&&<div className="client-controls">
-        <label>Estado<select value={state} onChange={e=>{setState(e.target.value);setDirectoryPage(0)}}>
+        <label>Estado<select aria-label="Estado del cliente" value={state} onChange={e=>{setState(e.target.value);setDirectoryPage(0)}}>
           <option value="active">Activos</option><option value="archived">Archivados</option><option value="all">Todos los estados</option>
         </select></label>
-        <label>Ordenar por<select value={sort} onChange={e=>{setSort(e.target.value);setDirectoryPage(0)}}>
+        <label>Ordenar por<select aria-label="Ordenar por" value={sort} onChange={e=>{setSort(e.target.value);setDirectoryPage(0)}}>
           <option value="name">Nombre A–Z</option><option value="recent">Registro más reciente</option>
           <option value="last">Última orden</option><option value="orders">Más órdenes</option>
         </select></label>

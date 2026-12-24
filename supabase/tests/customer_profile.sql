@@ -5,13 +5,11 @@ declare owner_id uuid:=gen_random_uuid(); manager_id uuid:=gen_random_uuid(); co
   first_page jsonb; second_page jsonb; result jsonb; other uuid; n integer;
 begin
   insert into auth.users(id,email,email_confirmed_at) values(owner_id,'directory-owner@example.invalid',now()),(manager_id,'directory-manager@example.invalid',now()),(courier_id,'directory-courier@example.invalid',now()),(outsider,'directory-outsider@example.invalid',now());
-  set local role service_role;
-  shop:=public.initialize_company('Páginas sintéticas',owner_id);
-  reset role;
-  insert into nuvora_private.billing_enabled(laundry_id) values(shop) on conflict do nothing;
-  select id into main_seat from public.branches where laundry_id=shop and is_main;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   perform set_config('request.jwt.claims','{"aal":"aal2","amr":[{"method":"totp"}]}',true);
+  shop:=public.create_laundry('Directorio sintético','DOP');
+  insert into nuvora_private.billing_enabled(laundry_id) values(shop) on conflict do nothing;
+  select id into main_seat from public.branches where laundry_id=shop and is_main;
   set local role authenticated;
   perform public.assign_staff(shop,manager_id,'manager');
   second_seat:=public.open_branch(shop,'Sector sur',null,null,null,manager_id);

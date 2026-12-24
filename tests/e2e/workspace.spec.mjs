@@ -102,7 +102,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await page.getByRole('alertdialog').getByRole('button',{name:'Archivar cliente'}).click()
   await page.getByRole('button',{name:'Aceptar',exact:true}).click()
   await expect(page.getByRole('button',{name:'Ficha de '+name})).toHaveCount(0)
-  await page.getByLabel('Estado',{exact:true}).selectOption('archived')
+  await page.getByRole('combobox',{name:'Estado del cliente',exact:true}).selectOption('archived')
   await page.getByRole('button',{name:'Reactivar a '+name}).click()
   await page.getByRole('alertdialog').getByRole('button',{name:'Reactivar cliente'}).click()
   await page.getByRole('button',{name:'Aceptar',exact:true}).click()
