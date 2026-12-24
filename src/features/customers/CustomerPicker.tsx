@@ -31,7 +31,7 @@ export function CustomerPicker({ customers, selected, onSelect, searchCustomers,
   return <div className="space-y-2">
     <label className="relative">Buscar cliente
       <Search size={15} className="absolute bottom-3 left-3 text-slate-500"/>
-      <input type="search" className="customer-search w-full pl-9" placeholder="Nombre, cédula, pasaporte o teléfono" value={query} onChange={e=>setQuery(e.target.value)}/>
+      <input type="search" className="customer-search w-full pl-9" placeholder="Nombre, cédula, pasaporte o teléfono" value={query} onChange={e=>{if(e.target.value.trim()!==term)setRemote(undefined);setQuery(e.target.value)}}/>
     </label>
     {chosen && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
       <span><strong>{chosen.name}</strong>{chosen.phone && ' · '+chosen.phone}</span>
@@ -40,7 +40,7 @@ export function CustomerPicker({ customers, selected, onSelect, searchCustomers,
     {query.trim() && <div className="grid max-h-36 gap-1 overflow-auto">
       {matches.slice(0,20).map(customer=><button type="button" key={customer.id}
         className="rounded-lg border border-slate-200 px-3 py-2 text-left text-sm hover:bg-blue-50 hover:text-blue-950"
-        onClick={()=>{if(searchCustomers)setRemoteSelected(customer);onSelect(customer.id,customer);setQuery('')}}>
+        onClick={()=>{if(searchCustomers)setRemoteSelected(customer);onSelect(customer.id,customer);setRemote(undefined);setQuery('')}}>
         <strong>{customer.name}</strong>{customer.phone && ' · '+customer.phone}
       </button>)}
       {loading?<p role="status" className="muted">Buscando clientes…</p>:remote?.query===term&&remote.error?<p role="alert">No se pudo buscar. Comprueba la conexión y modifica la búsqueda.</p>:!matches.length&&<p className="muted">No se encontraron clientes.</p>}

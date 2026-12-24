@@ -149,7 +149,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
         {/* User footer */}
         <div className="px-3 pb-4 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-          <button type="button" aria-expanded={showProfile} aria-label="Ver información de mi cuenta" onClick={()=>setShowProfile(!showProfile)} className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
+          <button type="button" aria-expanded={showProfile} onClick={()=>setShowProfile(!showProfile)} className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
               style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)' }}>
               {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}
@@ -230,7 +230,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
             {/* Notifications */}
             <div className="relative">
               <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                onClick={() => {setShowNotifications(v => !v);setShowProfile(false)}} aria-label="Notificaciones" aria-expanded={showNotifications}
+                onClick={() => {setShowNotifications(v => !v);setShowProfile(false)}} aria-label={totalNotifications?'Notificaciones · '+totalNotifications:'Notificaciones'} aria-expanded={showNotifications}
                 className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors duration-200 relative"
                 style={{ background: darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', color: darkMode ? '#94A3B8' : '#64748B' }}>
                 <Bell size={15} />
@@ -238,7 +238,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
                   <motion.span
                     initial={{ scale: 0 }} animate={{ scale: 1 }}
                     className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full flex items-center justify-center text-white"
-                    style={{ background: '#EF4444', fontSize: '9px', fontWeight: 700 }}>
+                    style={{ background: '#B91C1C', fontSize: '9px', fontWeight: 700 }}>
                     {totalNotifications}
                   </motion.span>
                 )}
@@ -260,7 +260,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
                     <div className="px-4 py-3 flex items-center justify-between" style={{ borderBottom: darkMode ? '1px solid rgba(255,255,255,0.06)' : '1px solid #F1F5F9' }}>
                       <span className="text-sm font-semibold" style={{ color: darkMode ? '#F1F5F9' : '#1E293B' }}>Notificaciones</span>
                       {totalNotifications > 0 && (
-                        <span className="text-xs px-2 py-0.5 rounded-full text-white" style={{ background: '#EF4444' }}>{totalNotifications}</span>
+                        <span className="text-xs px-2 py-0.5 rounded-full text-white" style={{ background: '#B91C1C' }}>{totalNotifications}</span>
                       )}
                     </div>
                     {notifications.map(n => (
@@ -285,7 +285,7 @@ path?:string;allowedPaths?:string[];children:React.ReactNode;navigate:(path:stri
 
             {showProfile && <div className="account-popover absolute right-4 top-16 z-50 rounded-xl bg-white shadow-lg">{profile ?? <div className="account-card"><strong>{displayName}</strong><small>{roleLabel}</small></div>}</div>}
             {/* Avatar */}
-            <button aria-label="Mi perfil" aria-expanded={showProfile} onClick={()=>{setShowProfile(!showProfile);setShowNotifications(false)}} className="header-person">
+            <button aria-label={'Mi perfil · '+displayName} aria-expanded={showProfile} onClick={()=>{setShowProfile(!showProfile);setShowNotifications(false)}} className="header-person">
               <span className="header-person-name">{displayName}</span>
               <span className="header-person-icon">
               {photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-full rounded-[inherit] object-cover"/>:<UserRound aria-hidden="true" size={18} strokeWidth={1.8}/>}

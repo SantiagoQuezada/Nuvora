@@ -94,3 +94,7 @@
 @media(prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.reference-users[data-theme="dark"] .orders-panel td small,
+.reference-users[data-theme="dark"] .history-directory h2 small { color: var(--nuvora-muted); }
+.reference-users[data-theme="dark"] .row-end { color: #6ee7b7; }

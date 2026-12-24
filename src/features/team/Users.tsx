@@ -70,10 +70,10 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: 'Total usuarios', value: users.length, color: '#2563EB', icon: UserCog },
-          { label: 'Usuarios activos', value: active, color: '#10B981', icon: UserCheck },
-          { label: 'Administradores', value: admins, color: '#8B5CF6', icon: Shield },
-          { label: 'Inactivos', value: users.length - active, color: '#EF4444', icon: UserX },
+          { label: 'Total usuarios', value: users.length, color: darkMode?'#a8c6ff':'#1d4ed8', icon: UserCog },
+          { label: 'Usuarios activos', value: active, color: darkMode?'#6ee7b7':'#047857', icon: UserCheck },
+          { label: 'Administradores', value: admins, color: darkMode?'#c4b5fd':'#6d28d9', icon: Shield },
+          { label: 'Inactivos', value: users.length - active, color: darkMode?'#fca5a5':'#b91c1c', icon: UserX },
         ].map((s, i) => {
           const Icon = s.icon;
           return (
@@ -133,7 +133,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
                     <span className="text-sm font-semibold truncate" style={{ color: textPrimary }}>{user.name}</span>
-                    <span className={`w-2 h-2 rounded-full flex-shrink-0`} style={{ background: user.status === 'Activo' ? '#10B981' : '#EF4444' }} />
+                    <span className={`w-2 h-2 rounded-full flex-shrink-0`} style={{ background: user.status === 'Activo' ? (darkMode?'#6ee7b7':'#047857') : (darkMode?'#fca5a5':'#b91c1c') }} />
                   </div>
                   {!!user.branches?.length&&<div className="text-xs text-blue-600 mb-1">{user.branches.join(' · ')}</div>}
                   <div className="text-xs truncate mb-2" style={{ color: textMuted }}>{user.email}</div>
@@ -142,7 +142,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
                     <span className="px-2 py-0.5 rounded-md text-xs font-medium flex items-center gap-1"
                       style={{
                         background: user.role === 'Administrador' ? (darkMode ? 'rgba(124,58,237,0.2)' : '#F3E8FF') : (darkMode ? 'rgba(37,99,235,0.15)' : '#EFF6FF'),
-                        color: user.role === 'Administrador' ? '#7C3AED' : '#2563EB',
+                        color: user.role === 'Administrador' ? (darkMode?'#c4b5fd':'#6d28d9') : (darkMode?'#a8c6ff':'#1d4ed8'),
                       }}>
                       {user.role === 'Administrador' ? <Shield size={10} /> : <UserCog size={10} />}
                       {user.role}
@@ -150,7 +150,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
                     <span className="px-2 py-0.5 rounded-md text-xs font-medium"
                       style={{
                         background: user.status === 'Activo' ? (darkMode ? 'rgba(16,185,129,0.15)' : '#DCFCE7') : (darkMode ? 'rgba(239,68,68,0.15)' : '#FEE2E2'),
-                        color: user.status === 'Activo' ? '#10B981' : '#EF4444',
+                        color: user.status === 'Activo' ? (darkMode?'#6ee7b7':'#047857') : (darkMode?'#fca5a5':'#b91c1c'),
                       }}>
                       {user.status}
                     </span>
