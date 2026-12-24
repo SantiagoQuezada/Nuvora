@@ -1,12 +1,12 @@
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import { motion,useReducedMotion } from 'motion/react';
 import { IdCard, Search, Plus, Edit2, Eye, Trash2, User, Phone, Mail, MapPin, Users } from 'lucide-react';
 import {localDay, money} from '../../lib/formatting'
 import { OrderHistoryCard } from './OrderHistoryCard'
 import { Modal, InputField } from './DirectoryFields'
-import type { Contact, Customer, Visit,RemoteDirectory } from './customerTypes'
+import {directoryPageKey,type Contact,type Customer,type Visit,type RemoteDirectory} from './customerTypes'
 import {matchesCustomer} from './CustomerPicker'
 type Props={remote?:RemoteDirectory;openHistory?:(id:string)=>void;customers:Customer[];currency:string;darkMode:boolean;canArchive:boolean;save:(form:Contact,editing:Customer|null)=>Promise<void>;archive:(c:Customer)=>Promise<void>;history:(c:Customer,page:number)=>Promise<Visit[]>}
 
@@ -14,6 +14,7 @@ const emptyForm = { name: '', phone: '', email: '', address: '',document_no:'',d
 
 export function Directory({customers,currency,darkMode,canArchive,save,archive,history,openHistory,remote}:Props) {
   const {ask,confirmation}=useConfirmation();
+  const reducedMotion=useReducedMotion()
   const success=useActionSuccess()
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
@@ -38,10 +39,11 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
       .catch(()=>{if(active)setHistoryState('No se pudo cargar el historial.')});
     return ()=>{active=false}
   },[showHistory,page,history]);
-  const filtered = remote?(remote.loading||remote.error?[]:customers):customers.filter(c=>matchesCustomer(c,search)||c.email.toLowerCase().includes(search.toLowerCase()))
+  const pending=!!remote&&(remote.loading||remote.key!==directoryPageKey(search,directoryPage))
+  const filtered = remote?(pending||remote.error?[]:customers):customers.filter(c=>matchesCustomer(c,search)||c.email.toLowerCase().includes(search.toLowerCase()))
   const count=remote?.total??filtered.length
   const stats=remote?remote.stats:{customers:customers.length,active:customers.filter(c=>c.lastOrder && localDay(new Date(c.lastOrder)).slice(0,7)===localDay(new Date()).slice(0,7)).length,orders:customers.reduce((s,c)=>s+c.totalOrders,0),spent:customers.reduce((s,c)=>s+c.totalSpent,0)}
-  React.useEffect(()=>{if(remote&&!remote.loading&&!remote.error&&directoryPage>Math.max(0,Math.ceil(count/25)-1))setDirectoryPage(Math.max(0,Math.ceil(count/25)-1))},[remote?.loading,remote?.error,directoryPage,count])
+  React.useEffect(()=>{if(remote&&!pending&&!remote.error&&directoryPage>Math.max(0,Math.ceil(count/25)-1))setDirectoryPage(Math.max(0,Math.ceil(count/25)-1))},[pending,remote?.error,directoryPage,count])
 
   const openAdd = () => { setError(''); setEditing(null); setForm(emptyForm); setShowModal(true); };
   const openEdit = (c: Customer) => { setError(''); setEditing(c); setForm({ name: c.name, phone: c.phone, email: c.email, address: c.address, district:c.district,document_no:c.document_no, document_type:c.document_type??"cedula" }); setShowModal(true); };
@@ -78,7 +80,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
     <div className="space-y-5">
       {confirmation}
       {message && <p role="status">{message}</p>}
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+      <motion.div initial={reducedMotion?false:{opacity:0,y:-10}} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
         <div className="flex items-center gap-3 flex-1 max-w-md">
           <div className="relative flex-1">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: searchFocused ? '#2563EB' : '#94A3B8' }} />
@@ -120,7 +122,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
         ].map((stat, i) => (
           <motion.div
             key={stat.label}
-            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
+            initial={reducedMotion?false:{opacity:0,y:12}} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
             className="rounded-xl p-4"
             style={{ background: card, border: `1px solid ${border}`, boxShadow: darkMode ? '0 4px 16px rgba(0,0,0,0.2)' : '0 1px 4px rgba(0,0,0,0.06)' }}
           >
@@ -132,7 +134,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
 
       {/* Table */}
       <motion.div
-        initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+        initial={reducedMotion?false:{opacity:0,y:16}} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
         className="rounded-2xl overflow-hidden"
         style={{ background: card, border: `1px solid ${border}`, boxShadow: darkMode ? '0 4px 16px rgba(0,0,0,0.2)' : '0 1px 4px rgba(0,0,0,0.06)' }}
       >
@@ -144,8 +146,8 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
             </h3>
           </div>
         </div>
-        {remote?.loading&&<p className="module-loading" role="status">Consultando clientes…</p>}
-        {remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={remote.retry}>Reintentar</button></p>}
+        {pending&&<p className="module-loading" role="status">Consultando clientes…</p>}
+        {!pending&&remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={remote.retry}>Reintentar</button></p>}
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Directorio de clientes">
           <table className="w-full text-sm customer-directory-table">
             <thead>
@@ -210,8 +212,8 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
                 ))}
             </tbody>
           </table>
-          {remote&&count>25&&<footer className="order-list-pages"><button className="secondary" disabled={directoryPage===0||remote.loading} onClick={()=>setDirectoryPage(p=>p-1)}>Anterior</button><span>Página {directoryPage+1} de {Math.ceil(count/25)}</span><button className="secondary" disabled={(directoryPage+1)*25>=count||remote.loading} onClick={()=>setDirectoryPage(p=>p+1)}>Siguiente</button></footer>}
-          {filtered.length === 0 && !remote?.loading && !remote?.error && (
+          {remote&&count>25&&<footer className="order-list-pages"><button className="secondary" disabled={directoryPage===0||pending} onClick={()=>setDirectoryPage(p=>p-1)}>Anterior</button><span>Página {directoryPage+1} de {Math.ceil(count/25)}</span><button className="secondary" disabled={(directoryPage+1)*25>=count||pending} onClick={()=>setDirectoryPage(p=>p+1)}>Siguiente</button></footer>}
+          {filtered.length === 0 && !pending && !remote?.error && (
             <div className="py-16 text-center">
               <Users size={32} style={{ color: textMuted, margin: '0 auto 12px' }} />
               <p className="text-sm" style={{ color: textMuted }}>No se encontraron clientes</p>

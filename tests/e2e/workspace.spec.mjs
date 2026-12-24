@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test'
+import axe from 'axe-core'
 import {readFileSync} from 'node:fs'
 import {createHmac,randomBytes} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -33,20 +34,60 @@ async function login(page,account,path='/'){
 }
 const navigation=(page,label)=>page.locator('aside nav').getByRole('button',{name:new RegExp('^'+label+'(?:\\s|$)')})
 async function open(page,label,path){
+  const menu=page.getByRole('button',{name:'Abrir menú'})
+  if(await menu.isVisible())await menu.click()
   await navigation(page,label).click()
   await expect(page).toHaveURL(new RegExp('/app/'+path+'(?:$|[?#])'))
 }
 
+async function auditWorkspace(page,info){
+  const modules=[
+    ['Dashboard','dashboard'],['Clientes','customers'],['Historial','history'],['Órdenes','orders'],
+    ['Catálogo','catalog'],['Facturación','billing'],['Ventas','sales'],['Caja','cash'],['Gastos','expenses'],
+    ['Delivery','delivery'],['Reportes','reports'],['Usuarios','users'],['Configuración','settings'],['Empresa','laundries'],
+  ]
+  const reports=[]
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.addScriptTag({content:axe.source})
+  for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:390,height:844}]){
+    await page.setViewportSize(viewport)
+    for(const theme of ['claro','oscuro']){
+      const container=page.locator('.reference-users')
+      const mode=theme==='claro'?'light':'dark'
+      if(await container.getAttribute('data-theme')!==mode)await page.getByRole('button',{name:'Activar tema '+theme}).click()
+      await expect(container).toHaveAttribute('data-theme',mode)
+      for(const [label,path] of modules){
+        await open(page,label,path)
+        await expect(page.getByRole('main')).toBeVisible()
+        await expect(page.getByText(/^(?:Cargando módulo|Consultando órdenes|Consultando clientes)…$/i)).toHaveCount(0)
+        const result=await page.evaluate(async()=>{
+          const report=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})
+          const rules=entries=>entries.map(rule=>({id:rule.id,targets:rule.nodes.map(node=>node.target)}))
+          return {violations:rules(report.violations),incomplete:rules(report.incomplete),overflow:document.documentElement.scrollWidth>innerWidth}
+        })
+        reports.push({path,theme,width:viewport.width,...result})
+      }
+    }
+  }
+  await info.attach('axe-workspace', {body:JSON.stringify(reports,null,2),contentType:'application/json'})
+  console.log('axe: '+JSON.stringify({screens:reports.length,withFindings:reports.filter(report=>report.violations.length).length,overflow:reports.filter(report=>report.overflow).length,rules:[...new Set(reports.flatMap(report=>report.violations.map(rule=>rule.id)))]}))
+  for(const {path,theme,width,violations} of reports.filter(report=>report.violations.length)){
+    console.log('axe finding: '+JSON.stringify({path,theme,width,rules:violations.map(rule=>({id:rule.id,nodes:rule.targets.length,first:rule.targets[0]}))}))
+  }
+}
+
 test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos y sucursales',async({page})=>{
+  test.setTimeout(420000)
   await login(page,accounts.owner)
   await open(page,'Clientes','customers')
-  await expect(page.getByText('Cliente E2E principal',{exact:true})).toBeVisible()
+  await expect(page.getByRole('region',{name:'Directorio de clientes'}).getByText('Cliente E2E principal',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Nuevo Cliente'}).click()
   await page.getByPlaceholder('Ej: María García López').fill('Cliente creado desde navegador')
   await page.getByRole('button',{name:'Crear cliente',exact:true}).click()
   await page.getByRole('button',{name:'Aceptar',exact:true}).click()
   await expect(page.getByText('Cliente creado desde navegador',{exact:true})).toBeVisible()
   await page.getByRole('textbox',{name:'Buscar clientes'}).fill('ZZ Cliente paginado')
+  await expect(page.getByText('Cliente creado desde navegador',{exact:true})).toHaveCount(0)
   await expect(page.getByText('(30 registros)',{exact:true})).toBeVisible()
   await expect(page.getByRole('region',{name:'Directorio de clientes'}).locator('tbody tr')).toHaveCount(25)
   await page.getByRole('button',{name:'Siguiente',exact:true}).click()
@@ -56,6 +97,31 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await page.getByLabel('Sucursal',{exact:true}).selectOption(fixture.branch)
   await expect(page.getByText('Cliente E2E principal',{exact:true})).toBeVisible()
   await expect(page.getByText('Cliente E2E secundario',{exact:true})).toHaveCount(0)
+  const orderSearch=page.getByRole('searchbox',{name:'Buscar órdenes'})
+  let releaseSearch
+  let interceptedSearch
+  const blocked=new Promise(resolve=>{releaseSearch=resolve})
+  const arrived=new Promise(resolve=>{interceptedSearch=resolve})
+  const orderEndpoint='**/rest/v1/rpc/workspace_order_page'
+  await page.route(orderEndpoint,async route=>{
+    if(route.request().postDataJSON()?.search!=='Cliente E2E principal')return route.continue()
+    interceptedSearch()
+    await blocked
+    await route.continue().catch(()=>{})
+  })
+  try{
+    await orderSearch.fill('Cliente E2E principal')
+    await expect(page.getByText('Cliente E2E principal',{exact:true})).toHaveCount(0)
+    await Promise.race([arrived,wait(10000,undefined,{ref:false}).then(()=>{throw Error('No llegó la consulta de órdenes')})])
+    await orderSearch.fill('Cliente E2E secundario')
+    await expect(page.getByText('No hay órdenes para mostrar.')).toBeVisible()
+  }finally{
+    releaseSearch()
+    await page.unroute(orderEndpoint)
+  }
+  await expect(page.getByText('Cliente E2E principal',{exact:true})).toHaveCount(0)
+  await orderSearch.clear()
+  await expect(page.getByText('Cliente E2E principal',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Nueva Orden'}).click()
   await page.getByPlaceholder('Nombre, cédula, pasaporte o teléfono').fill('Cliente creado desde navegador')
   await page.getByRole('button',{name:/Cliente creado desde navegador/}).click()
@@ -65,7 +131,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await page.getByRole('button',{name:'Aceptar',exact:true}).click()
   await expect(page.getByText('Cliente creado desde navegador',{exact:true})).toBeVisible()
   await open(page,'Historial','history')
-  await page.getByRole('button',{name:'Cliente E2E principal',exact:true}).click()
+  await page.getByRole('button',{name:'Ver historial de Cliente E2E principal',exact:true}).click()
   await page.getByPlaceholder('Número completo o parcial').fill(fixture.order.slice(0,12))
   await expect(page.getByRole('checkbox',{name:/Seleccionar comprobante/})).toHaveCount(1)
   await open(page,'Facturación','billing')
@@ -80,6 +146,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await expect(page.getByRole('heading',{name:'Gastos',exact:true})).toBeVisible()
   await open(page,'Delivery','delivery')
   await expect(page.getByText('Servicio de Delivery',{exact:true}).first()).toBeVisible()
+  await auditWorkspace(page,test.info())
 })
 
 test('recuperación, cambio de contraseña y permisos de cajero',async({page})=>{

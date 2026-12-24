@@ -9,6 +9,11 @@ import type { Expense, ExpenseInput } from './legacyExpenseTypes'
 import {categories,categoryColors} from './legacyExpenseCategories'
 import { AddExpenseModal } from './AddExpenseModal'
 
+const lightCategoryInk:Record<string,string>={Servicios:'#1d4ed8',Suministros:'#047857',
+  Mantenimiento:'#92400e',Personal:'#6d28d9',Transporte:'#155e75',Otros:'#b91c1c'}
+const darkCategoryInk:Record<string,string>={Servicios:'#a8c6ff',Suministros:'#6ee7b7',
+  Mantenimiento:'#fcd34d',Personal:'#c4b5fd',Transporte:'#67e8f9',Otros:'#fca5a5'}
+
 export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,currency,canCreate=true}:{canCreate?:boolean;expenses:Expense[];revenue:number;addExpense:(data:ExpenseInput)=>Promise<void>;remove:(id:string)=>Promise<void>;darkMode:boolean;currency:string}) {
   const {ask,confirmation}=useConfirmation();
   const success=useActionSuccess()
@@ -46,7 +51,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
   const card = darkMode ? '#1E293B' : 'white';
   const border = darkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0';
   const textPrimary = darkMode ? '#F1F5F9' : '#1E293B';
-  const textMuted = darkMode ? '#64748B' : '#94A3B8';
+  const textMuted = darkMode ? '#B6C6DB' : '#526682';
 
   return (
     <div className="expense-board space-y-5">
@@ -54,9 +59,9 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
       {/* Balance summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Ingresos totales', value: `${money(totalRevenue,currency)}`, color: '#10B981', icon: TrendingUp, bg: '#DCFCE7' },
-          { label: 'Gastos totales', value: `${money(totalExpenses,currency)}`, color: '#EF4444', icon: TrendingDown, bg: '#FEE2E2' },
-          { label: 'Ganancia neta', value: `${money(netProfit,currency)}`, color: netProfit >= 0 ? '#2563EB' : '#EF4444', icon: DollarSign, bg: netProfit >= 0 ? '#DBEAFE' : '#FEE2E2' },
+          { label: 'Ingresos totales', value: `${money(totalRevenue,currency)}`, color: darkMode?'#6ee7b7':'#047857', icon: TrendingUp, bg: '#DCFCE7' },
+          { label: 'Gastos totales', value: `${money(totalExpenses,currency)}`, color: darkMode?'#fca5a5':'#b91c1c', icon: TrendingDown, bg: '#FEE2E2' },
+          { label: 'Ganancia neta', value: `${money(netProfit,currency)}`, color: netProfit >= 0 ? (darkMode?'#a8c6ff':'#1d4ed8') : (darkMode?'#fca5a5':'#b91c1c'), icon: DollarSign, bg: netProfit >= 0 ? '#DBEAFE' : '#FEE2E2' },
         ].map((item, i) => {
           const Icon = item.icon;
           return (
@@ -85,7 +90,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                   aria-pressed={filterCat===cat} onClick={() => setFilterCat(cat)}
                   className="px-3 py-1.5 rounded-xl text-xs font-medium transition-all duration-200"
                   style={{
-                    background: filterCat === cat ? (cat === 'Todas' ? '#2563EB' : `${categoryColors[cat] || '#2563EB'}`) : (darkMode ? 'rgba(255,255,255,0.06)' : 'white'),
+                    background: filterCat === cat ? (lightCategoryInk[cat] ?? '#2563EB') : (darkMode ? 'rgba(255,255,255,0.06)' : 'white'),
                     color: filterCat === cat ? 'white' : textMuted,
                     border: `1px solid ${filterCat === cat ? 'transparent' : border}`,
                   }}>
@@ -131,7 +136,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                           <span className="flex items-center gap-1.5">
                             <div className="w-2 h-2 rounded-full" style={{ background: categoryColors[expense.category] }} />
                             <span className="text-xs font-medium px-2 py-0.5 rounded-lg"
-                              style={{ background: `${categoryColors[expense.category]}15`, color: categoryColors[expense.category] }}>
+                              style={{ background: `${categoryColors[expense.category]??'#64748b'}15`, color: (darkMode?darkCategoryInk:lightCategoryInk)[expense.category]??textMuted }}>
                               {expense.category}
                             </span>
                           </span>
@@ -143,7 +148,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
                         </td>
                         <td className="px-5 py-3.5 text-xs" style={{ color: textMuted }}>{expense.date}</td>
                         <td className="px-5 py-3.5">
-                          <span className="text-xs font-semibold" style={{ color: '#EF4444' }}>− {money(expense.amount,currency)}</span>
+                          <span className="text-xs font-semibold" style={{ color: darkMode?'#fca5a5':'#b91c1c' }}>− {money(expense.amount,currency)}</span>
                         </td>
                         <td className="px-5 py-3.5">
                           <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
@@ -184,7 +189,7 @@ export function ExpenseBoard({expenses,revenue,addExpense,remove,darkMode,curren
             ))}
             <div className="pt-2 flex items-center justify-between" style={{ borderTop: `1px solid ${border}` }}>
               <span className="text-xs font-semibold" style={{ color: textPrimary }}>Total</span>
-              <span className="text-xs font-bold" style={{ color: '#EF4444' }}>{money(totalExpenses,currency)}</span>
+              <span className="text-xs font-bold" style={{ color: darkMode?'#fca5a5':'#b91c1c' }}>{money(totalExpenses,currency)}</span>
             </div>
           </div>
         </motion.div>

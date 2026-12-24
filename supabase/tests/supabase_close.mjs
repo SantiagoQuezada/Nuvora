@@ -242,6 +242,17 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const register=await cash('save',null,{branch,name:'Caja E2E'})
   const shift=await cash('open',register,{request:crypto.randomUUID(),fund:100})
   await bill('collect',{order,invoice,expected_revision:0,balance:100,mode:'full',key:crypto.randomUUID(),methods:[{method:'cash',amount:100}],cash_shift:shift})
+  const {id:advanceCustomer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E anticipo'}).select('id').single(),'Cliente E2E del anticipo')
+  const advanceOrder=await createOrder(branch,advanceCustomer)
+  const advance={order:advanceOrder,expected_revision:0,balance:100,mode:'partial',key:crypto.randomUUID(),
+    methods:[{method:'cash',amount:20},{method:'debit',amount:10}],cash_shift:shift}
+  const [firstAdvance,retriedAdvance]=await Promise.all([bill('collect',advance),bill('collect',advance)])
+  assert.equal(firstAdvance.id,retriedAdvance.id,'El reintento concurrente conserva el mismo cobro')
+  const advanceReceipt=await bill('receipt',{payment:firstAdvance.id})
+  assert.equal(Number(advanceReceipt.balance_after),70,'El anticipo mixto se descuenta una sola vez')
+  const advanceInvoice=await bill('draft',{order:advanceOrder,revision:0,condition:'cash'})
+  const advanceReview=await bill('draft_review',{order:advanceOrder,invoice:advanceInvoice})
+  await bill('issue',{order:advanceOrder,invoice:advanceInvoice,review:advanceReview.review})
   await checked(currentEmployee.from('deliveries').insert({laundry_id:shop,order_id:order,courier_id:accounts.courier.id,direction:'dropoff',contact_name:'Cliente E2E principal',address:'Calle sintética E2E',scheduled_at:new Date().toISOString()}),'Delivery E2E')
   const {properties:recovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.cashier.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de navegador sintética')
   const {properties:ownerRecovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.owner.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de administrador con MFA')

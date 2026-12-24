@@ -148,7 +148,7 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
         {tab === 'Configuración' && <StoreSettings laundry={laundry} />}
         {tab === 'Configuración' && role==='owner' && overview?.enabled && <section className="panel stack">
           <div><h2>Facturación e impuestos</h2><p className="muted">{taxApi?'Configura las reglas de impuestos por servicio.':'Selecciona una sucursal para gestionar sus reglas de impuestos.'}</p></div>
-          <div><button className="secondary" disabled={!taxApi} onClick={()=>setTaxBranch(branchId)}>Gestionar impuestos</button></div>
+          <div><button className="secondary workspace-secondary" disabled={!taxApi} onClick={()=>setTaxBranch(branchId)}>Gestionar impuestos</button></div>
           {taxApi&&taxBranch===branchId&&<ServiceTaxSettings key={branchId} api={taxApi} close={()=>setTaxBranch(undefined)}/>}
         </section>}
       </>}

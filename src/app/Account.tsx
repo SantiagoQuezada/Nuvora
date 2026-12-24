@@ -52,7 +52,7 @@ export function Account({ session }: { session: Session }) {
   return <div className="shell">
     <header className="topbar">
       <div className="brand"><span className="mark">N</span> Nuvora</div>
-      <div className="account-tools"><details><summary aria-label="Mi perfil">{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-8 rounded-xl object-cover"/>:<UserRound size={18}/>} <span>{displayName}</span></summary>{profile}</details>
+      <div className="account-tools"><details><summary aria-label={'Mi perfil · '+displayName}>{photo?<img src={photo} alt="" referrerPolicy="no-referrer" className="size-8 rounded-xl object-cover"/>:<UserRound size={18}/>} <span>{displayName}</span></summary>{profile}</details>
         <button className="secondary" onClick={()=>{void signOut().catch(()=>setError('No se pudo cerrar la sesión.'))}}>Cerrar sesión</button>
       </div>
     </header>

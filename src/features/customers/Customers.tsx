@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import { CustomerHistory } from './CustomerHistory'
 import { Directory } from './Directory'
-import type { Customer,Contact,Visit,DirectoryStats,HistoryFilters } from './customerTypes'
+import {directoryPageKey,type Customer,type Contact,type Visit,type DirectoryStats,type HistoryFilters} from './customerTypes'
 import {client,result} from '../../lib/supabase'
 import type {Laundry} from '../../lib/models'
 import {loadOrderFinance} from '../orders/orderFinance'
@@ -21,16 +21,19 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
  const [rows,setRows]=useState<Customer[]>([])
  const [total,setTotal]=useState(0)
  const [stats,setStats]=useState<DirectoryStats>()
- const [loading,setLoading]=useState(true)
+ const [completedKey,setCompletedKey]=useState('')
  const [error,setError]=useState('')
  const [revision,setRevision]=useState(0)
  const statsCache=useRef<{key:string;value:DirectoryStats}>(null)
  const [criteria,setCriteria]=useState({search:'',page:0,selected:customerId??''})
+ const pageKey=directoryPageKey(criteria.search,criteria.page,criteria.selected)
+ const requestKey=JSON.stringify([laundry.id,branchId,showHistory,revision,pageKey])
+ const loading=completedKey!==requestKey
  const request=useCallback((search:string,page:number)=>setCriteria(current=>current.search===search&&current.page===page&&!current.selected?current:{search,page,selected:''}),[])
  useEffect(()=>{
    const controller=new AbortController()
    const statsKey=laundry.id+':'+(branchId??'all')+':'+revision
-   setLoading(true);setError('')
+   setError('')
    const timer=window.setTimeout(()=>{
      result(client().rpc('workspace_customer_directory',{shop:laundry.id,branch:branchId??null,include_archived:showHistory,search:criteria.search.slice(0,120),page_start:criteria.page*25,selected:criteria.selected||null,include_stats:!showHistory&&statsCache.current?.key!==statsKey}).abortSignal(controller.signal))
        .then(value=>{
@@ -40,12 +43,12 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
          setTotal(data.total)
          if(data.stats){statsCache.current={key:statsKey,value:data.stats};setStats(data.stats)}
        }).catch(()=>{if(!controller.signal.aborted)setError('No se pudo cargar el directorio. Comprueba la conexión.')})
-       .finally(()=>{if(!controller.signal.aborted)setLoading(false)})
+       .finally(()=>{if(!controller.signal.aborted)setCompletedKey(requestKey)})
    },200)
    return ()=>{window.clearTimeout(timer);controller.abort()}
- },[laundry.id,branchId,showHistory,criteria,revision])
+ },[laundry.id,branchId,showHistory,criteria,revision,requestKey])
  const reload=()=>setRevision(n=>n+1)
- const remote={total,stats,loading,error,request,retry:reload}
+ const remote={key:loading?'':pageKey,total,stats,loading,error,request,retry:reload}
  const history=useCallback(async(c:Customer,page:number,filters?:HistoryFilters,signal?:AbortSignal):Promise<Visit[]>=>{
    const query=client().from('orders').select((branches?.length?'branch_id,':'')+'id,order_number,created_at,quantity,total,status,unit_price,paid_at,payment_method,due_at,service_name,notes,priority,services(name),order_items(position,service_name,article,unit,quantity,unit_price),deliveries(id,direction,status,scheduled_at,completed_at,completed_by_name,address)')
      .eq('laundry_id',laundry.id).eq('customer_id',c.id)

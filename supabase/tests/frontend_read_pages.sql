@@ -51,6 +51,16 @@ begin
   perform set_config('request.jwt.claim.sub',manager_id::text,true);
   begin perform public.workspace_order_page(shop,main_seat,'','',null,null,'','',0);raise exception 'Sucursal ajena permitida';exception when insufficient_privilege then null;end;
   if (public.workspace_order_page(shop,null,'','',null,null,'','',0)->>'total')::integer<>1 then raise exception 'Consolidación del gerente incorrecta';end if;
+  result:=public.workspace_order_page(shop,null,'','',null,null,'no_advance','none',0);
+  if (result->>'total')::integer<>1 then raise exception 'El filtro financiero consolidado incluyó una sucursal ajena';end if;
+  result:=public.order_financial_statuses(shop,null,array[ticket,(result->'orders'->0->>'id')::uuid]);
+  if jsonb_array_length(result->'rows')<>1 or result->'rows'->0->>'id'=ticket::text then
+    raise exception 'La consulta financiera directa incluyó una sucursal ajena';
+  end if;
+  begin
+    perform public.order_financial_statuses(shop,main_seat,array[ticket]);
+    raise exception 'La consulta financiera directa permitió una sucursal ajena';
+  exception when insufficient_privilege then null; end;
   begin perform public.workspace_delivery_page(shop,main_seat,array[]::text[],0);raise exception 'Delivery ajeno permitido';exception when insufficient_privilege then null;end;
   perform set_config('request.jwt.claim.sub',courier_id::text,true);
   if (public.workspace_delivery_page(shop,null,array['scheduled'],0)->>'total')::integer<>1 then raise exception 'Entrega ajena visible al repartidor';end if;
