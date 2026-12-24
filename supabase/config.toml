@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.expense-evidence]
 verify_jwt = false
+
+[functions.invoice-logo]
+verify_jwt = false

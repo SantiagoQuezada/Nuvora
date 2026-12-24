@@ -141,7 +141,22 @@ assert.ok(category?.id, 'Categoría de gasto sintética')
 const command = (action, payload) => checked(owner.rpc('expense_command', { shop, branch_key: branch, op: action, payload }), 'Operación de gasto')
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santo_Domingo' }).format(new Date())
 const expense = await command('create', { key: crypto.randomUUID(), category_id: category.id, concept: 'Recibo sintético', amount: '20.00', spent_on: date })
-const pdf = Buffer.from('%PDF-1.7\nxref\n0 0\nstartxref\n9\n%%EOF\n')
+const pdfObjects = [
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> >>',
+]
+let source = '%PDF-1.7\n'
+const offsets = pdfObjects.map((value, index) => {
+  const offset = Buffer.byteLength(source)
+  source += (index + 1) + ' 0 obj\n' + value + '\nendobj\n'
+  return offset
+})
+const xref = Buffer.byteLength(source)
+source += 'xref\n0 4\n0000000000 65535 f \n' +
+  offsets.map(offset => String(offset).padStart(10,'0') + ' 00000 n \n').join('') +
+  'trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n'
+const pdf = Buffer.from(source)
 const mime = 'application/pdf'
 const fingerprint = createHash('sha256').update(pdf).digest('hex')
 const reservation = { id: expense, name: 'recibo.pdf', mime, size: pdf.length, fingerprint }

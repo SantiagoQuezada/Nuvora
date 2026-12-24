@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.98.0'
 import { readBytes, responseHeaders, validExpenseFile } from '../_shared/requests.ts'
+import { configuredFileScan } from '../_shared/fileScan.ts'
 
 const limit = 10 * 1024 * 1024
 const pathPattern = /^(?:[a-f0-9-]{36}\/){3}[a-f0-9-]{36}\.(pdf|jpg|png)$/
@@ -48,6 +49,8 @@ Deno.serve(async request => {
     const computed = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
     if (computed !== fingerprint) return reply(415, 'El archivo cambió después de reservar el comprobante.')
   }
+  const verdict = await configuredFileScan(file, mime)
+  if (verdict !== 'clean') return reply(verdict === 'unavailable' ? 503 : 415, 'El comprobante no superó la inspección de seguridad.')
   const storage = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth }).storage.from('expense-evidence')
   const { error: uploadError } = await storage.upload(path, file, { upsert: false, contentType: mime, cacheControl: '0' })
   if (!uploadError) return reply(201)

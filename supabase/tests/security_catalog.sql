@@ -15,7 +15,8 @@ declare
     'public.initialize_company(text,uuid)'::regprocedure,
     'public.check_initial_password(uuid,text)'::regprocedure,
     'public.stage_staff(uuid,uuid,text,jsonb,public.staff_role,boolean)'::regprocedure,
-    'public.discard_staff_intake(uuid)'::regprocedure
+    'public.discard_staff_intake(uuid)'::regprocedure,
+    'public.record_logo_scan(uuid,uuid,text)'::regprocedure
   ];
   financial_relations regclass[]:=array[
     'public.cash_movements'::regclass,'nuvora_private.cash_closures'::regclass,

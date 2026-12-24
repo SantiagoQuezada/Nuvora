@@ -7,10 +7,11 @@ Deno.test('Edge Functions reject unapproved origins and missing sessions', async
     await import('../functions/create-staff/index.ts')
     await import('../functions/staff-photo/index.ts')
     await import('../functions/expense-evidence/index.ts')
+    await import('../functions/invoice-logo/index.ts')
   } finally {
     Reflect.set(Deno, 'serve', originalServe)
   }
-  if (handlers.length !== 3) throw new Error('No se cargaron las tres funciones Edge')
+  if (handlers.length !== 4) throw new Error('No se cargaron las cuatro funciones Edge')
   for (const handler of handlers) {
     const request = (method: string, origin: string) =>
       new Request('https://nuvora.example.invalid', { method, headers: { Origin: origin } })

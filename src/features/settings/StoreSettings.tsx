@@ -33,6 +33,13 @@ export function StoreSettings({ laundry }: { laundry: Laundry }) {
         if(name&&name.length<2)throw Error('La razón social necesita al menos dos caracteres.')
         const logo=file instanceof File&&file.size>0?await prepareInvoiceLogo(file)
           :data.has('remove_logo')?null:store.invoice_logo??null
+        if(logo && logo!==store.invoice_logo){
+          const blob=await (await fetch(logo)).blob()
+          const {error}=await client().functions.invoke('invoice-logo',{
+            body:blob,headers:{'Content-Type':'image/jpeg','x-logo-shop':laundry.id},
+          })
+          if(error)throw Error('No fue posible verificar la seguridad del logo.')
+        }
         const changes:Store = {...Object.fromEntries(inputs.map(([key]) => [key,field(data,key) || null])),invoice_logo:logo}
         const existing = await result(client().from('store_settings').select('laundry_id').eq('laundry_id',laundry.id).maybeSingle())
         if (existing) await result(client().from('store_settings').update(changes).eq('laundry_id',laundry.id).select('laundry_id').single())
