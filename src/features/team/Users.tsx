@@ -5,7 +5,7 @@ import type {PayTerms} from './StaffPayFields'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import { useState } from 'react';
-import { motion } from 'motion/react';
+import { motion,useReducedMotion } from 'motion/react';
 import { Activity, Plus, Building2, Edit2, KeyRound, Power, Shield, UserCog, UserCheck, UserX } from 'lucide-react';
 
 export type UserRole = 'Administrador' | 'Cajero / Recepción' | 'Empleado' | 'Repartidor'
@@ -22,6 +22,7 @@ function relativeLogin(timestamp:string){
 
 export function Users({users,save,darkMode,recover,assign,activity,toggleActive,shop,photoVersion,payCurrency,manager=false,canCreate=true}:{users:AppUser[];save:(form:UserInput,editing:AppUser|null)=>Promise<void|string>;darkMode:boolean;manager?:boolean;canCreate?:boolean;demo?:boolean;shop?:string;photoVersion?:number;payCurrency?:string;recover?:(user:AppUser)=>Promise<void>;assign?:(user:AppUser)=>void;activity?:(user:AppUser)=>void;toggleActive?:(user:AppUser,enabled:boolean)=>Promise<void>}) {
   const {ask,confirmation}=useConfirmation()
+  const reducedMotion=useReducedMotion()
   const success=useActionSuccess()
   const [sending,setSending]=useState(false)
   const [recoveryStatus,setRecoveryStatus]=useState('')
@@ -77,7 +78,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
         ].map((s, i) => {
           const Icon = s.icon;
           return (
-            <motion.div key={s.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
+            <motion.div key={s.label} initial={reducedMotion?false:{opacity:0,y:12}} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
               className="rounded-xl p-4 flex items-center gap-3"
               style={{ background: card, border: `1px solid ${border}`, boxShadow: darkMode ? '0 4px 16px rgba(0,0,0,0.2)' : '0 1px 4px rgba(0,0,0,0.06)' }}>
               <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${s.color}15` }}>
@@ -102,7 +103,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
       </div>
 
       {/* Users table */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
+      <motion.div initial={reducedMotion?false:{opacity:0,y:16}} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
         className="rounded-2xl overflow-hidden"
         style={{ background: card, border: `1px solid ${border}`, boxShadow: darkMode ? '0 4px 16px rgba(0,0,0,0.2)' : '0 1px 4px rgba(0,0,0,0.06)' }}>
         <div className="px-6 py-4" style={{ borderBottom: `1px solid ${border}` }}>
@@ -118,7 +119,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
         <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {filtered.slice(current*12,current*12+12).map((user, i) => (
             <motion.div key={user.id}
-              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}
+              initial={reducedMotion?false:{opacity:0,y:12}} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}
               whileHover={{ y: -1 }}
               className="rounded-xl p-4 transition-all duration-200"
               style={{
@@ -135,7 +136,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
                     <span className="text-sm font-semibold truncate" style={{ color: textPrimary }}>{user.name}</span>
                     <span className={`w-2 h-2 rounded-full flex-shrink-0`} style={{ background: user.status === 'Activo' ? (darkMode?'#6ee7b7':'#047857') : (darkMode?'#fca5a5':'#b91c1c') }} />
                   </div>
-                  {!!user.branches?.length&&<div className="text-xs text-blue-600 mb-1">{user.branches.join(' · ')}</div>}
+                  {!!user.branches?.length&&<div className="text-xs mb-1" style={{color:'var(--nuvora-blue)'}}>{user.branches.join(' · ')}</div>}
                   <div className="text-xs truncate mb-2" style={{ color: textMuted }}>{user.email}</div>
                   {user.work?.phone&&<div className="text-xs mb-2" style={{color:textMuted}}>{user.work.phone}</div>}
                   <div className="flex items-center gap-2 flex-wrap">

@@ -1,7 +1,7 @@
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import { motion,useReducedMotion } from 'motion/react';
 import { IdCard, Search, Plus, Edit2, Eye, Trash2, User, Phone, Mail, MapPin, Users } from 'lucide-react';
 import {localDay, money} from '../../lib/formatting'
 import { OrderHistoryCard } from './OrderHistoryCard'
@@ -14,6 +14,7 @@ const emptyForm = { name: '', phone: '', email: '', address: '',document_no:'',d
 
 export function Directory({customers,currency,darkMode,canArchive,save,archive,history,openHistory,remote}:Props) {
   const {ask,confirmation}=useConfirmation();
+  const reducedMotion=useReducedMotion()
   const success=useActionSuccess()
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
@@ -79,7 +80,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
     <div className="space-y-5">
       {confirmation}
       {message && <p role="status">{message}</p>}
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+      <motion.div initial={reducedMotion?false:{opacity:0,y:-10}} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
         <div className="flex items-center gap-3 flex-1 max-w-md">
           <div className="relative flex-1">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: searchFocused ? '#2563EB' : '#94A3B8' }} />
@@ -121,7 +122,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
         ].map((stat, i) => (
           <motion.div
             key={stat.label}
-            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
+            initial={reducedMotion?false:{opacity:0,y:12}} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
             className="rounded-xl p-4"
             style={{ background: card, border: `1px solid ${border}`, boxShadow: darkMode ? '0 4px 16px rgba(0,0,0,0.2)' : '0 1px 4px rgba(0,0,0,0.06)' }}
           >
@@ -133,7 +134,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
 
       {/* Table */}
       <motion.div
-        initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+        initial={reducedMotion?false:{opacity:0,y:16}} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
         className="rounded-2xl overflow-hidden"
         style={{ background: card, border: `1px solid ${border}`, boxShadow: darkMode ? '0 4px 16px rgba(0,0,0,0.2)' : '0 1px 4px rgba(0,0,0,0.06)' }}
       >

@@ -43,6 +43,8 @@
 .reference-users .workspace-content :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: 42px; }
 .reference-users .workspace-content :is(input,textarea)::placeholder { color: var(--nuvora-muted); opacity: .88; }
 .reference-users .workspace-content :is(.primary,.secondary,.row-action) { min-height: 38px; }
+.reference-users .workspace-content .workspace-secondary { color: var(--nuvora-ink); background: var(--nuvora-surface); border-color: var(--nuvora-line); }
+.reference-users .workspace-content .workspace-secondary:not(:disabled):hover { background: var(--nuvora-field); }
 .reference-users .workspace-content [data-action] { min-height: 32px; }
 .reference-users .workspace-content button[aria-label]:has(>svg:only-child) { min-width: 32px; min-height: 32px; }
 .reference-users .workspace-content th { font-weight: 600; }

@@ -71,7 +71,7 @@ export function BillingReport({laundry,branch,branchName}:{laundry:Laundry;branc
   const rows=report?.key===key?report.rows:undefined
   return <section className="panel bill-page">
     <header className="billing-results-header"><div><h2>Facturación y cobros</h2><p>{branchName??(branch?'Sucursal seleccionada':'Sucursales autorizadas')} · Santo Domingo</p></div>
-      <button className="secondary" disabled={!valid||!rows?.length} onClick={()=>rows&&exportCsv(rows,range)}>Descargar CSV</button>
+      <button className="secondary workspace-secondary" disabled={!valid||!rows?.length} onClick={()=>rows&&exportCsv(rows,range)}>Descargar CSV</button>
     </header>
     <fieldset className="billing-sales-filters"><legend>Período de movimientos</legend>
       <label>Desde<input type="date" value={from} max={to||undefined} onChange={event=>setRange({...range,from:event.target.value})}/></label>
