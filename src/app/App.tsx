@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Auth } from '../features/auth/Auth'
 import { InitialPassword } from '../features/auth/InitialPassword'
 import { MfaSession } from '../features/auth/MfaSession'
 import { db, result } from '../lib/supabase'
-import { Account } from './Account'
+const Account=lazy(()=>import('./Account').then(module=>({default:module.Account})))
 
 export function App() {
   const [session, setSession] = useState<Session | null>()

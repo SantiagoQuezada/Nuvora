@@ -1,17 +1,18 @@
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { IdCard, Search, Plus, Edit2, Eye, Trash2, User, Phone, Mail, MapPin, Users } from 'lucide-react';
 import {localDay, money} from '../../lib/formatting'
 import { OrderHistoryCard } from './OrderHistoryCard'
 import { Modal, InputField } from './DirectoryFields'
-import type { Contact, Customer, Visit } from './customerTypes'
-type Props={openHistory?:(id:string)=>void;customers:Customer[];currency:string;darkMode:boolean;canArchive:boolean;save:(form:Contact,editing:Customer|null)=>Promise<void>;archive:(c:Customer)=>Promise<void>;history:(c:Customer,page:number)=>Promise<Visit[]>}
+import type { Contact, Customer, Visit,RemoteDirectory } from './customerTypes'
+import {matchesCustomer} from './CustomerPicker'
+type Props={remote?:RemoteDirectory;openHistory?:(id:string)=>void;customers:Customer[];currency:string;darkMode:boolean;canArchive:boolean;save:(form:Contact,editing:Customer|null)=>Promise<void>;archive:(c:Customer)=>Promise<void>;history:(c:Customer,page:number)=>Promise<Visit[]>}
 
 const emptyForm = { name: '', phone: '', email: '', address: '',document_no:'',document_type:'cedula' as Contact['document_type'],district:'' };
 
-export function Directory({customers,currency,darkMode,canArchive,save,archive,history,openHistory}:Props) {
+export function Directory({customers,currency,darkMode,canArchive,save,archive,history,openHistory,remote}:Props) {
   const {ask,confirmation}=useConfirmation();
   const success=useActionSuccess()
   const [error,setError]=useState('');
@@ -21,6 +22,9 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
   const [visits,setVisits]=useState<Visit[]>([]);
   const [historyState,setHistoryState]=useState('');
   const [search, setSearch] = useState('');
+  const [directoryPage,setDirectoryPage]=useState(0)
+  const request=remote?.request
+  React.useEffect(()=>{request?.(search,directoryPage)},[request,search,directoryPage])
   const [showModal, setShowModal] = useState(false);
   const [showHistory, setShowHistory] = useState<Customer | null>(null);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -34,11 +38,10 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
       .catch(()=>{if(active)setHistoryState('No se pudo cargar el historial.')});
     return ()=>{active=false}
   },[showHistory,page,history]);
-  const filtered = customers.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
-    c.phone.includes(search) || c.document_no.toLowerCase().includes(search.toLowerCase()) ||
-    c.email.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = remote?(remote.loading||remote.error?[]:customers):customers.filter(c=>matchesCustomer(c,search)||c.email.toLowerCase().includes(search.toLowerCase()))
+  const count=remote?.total??filtered.length
+  const stats=remote?remote.stats:{customers:customers.length,active:customers.filter(c=>c.lastOrder && localDay(new Date(c.lastOrder)).slice(0,7)===localDay(new Date()).slice(0,7)).length,orders:customers.reduce((s,c)=>s+c.totalOrders,0),spent:customers.reduce((s,c)=>s+c.totalSpent,0)}
+  React.useEffect(()=>{if(remote&&!remote.loading&&!remote.error&&directoryPage>Math.max(0,Math.ceil(count/25)-1))setDirectoryPage(Math.max(0,Math.ceil(count/25)-1))},[remote?.loading,remote?.error,directoryPage,count])
 
   const openAdd = () => { setError(''); setEditing(null); setForm(emptyForm); setShowModal(true); };
   const openEdit = (c: Customer) => { setError(''); setEditing(c); setForm({ name: c.name, phone: c.phone, email: c.email, address: c.address, district:c.district,document_no:c.document_no, document_type:c.document_type??"cedula" }); setShowModal(true); };
@@ -69,7 +72,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
   const card = darkMode ? '#1E293B' : 'white';
   const border = darkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0';
   const textPrimary = darkMode ? '#F1F5F9' : '#1E293B';
-  const textMuted = darkMode ? '#64748B' : '#94A3B8';
+  const textMuted = darkMode ? '#B6C6DB' : '#526682';
 
   return (
     <div className="space-y-5">
@@ -81,7 +84,8 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: searchFocused ? '#2563EB' : '#94A3B8' }} />
             <input
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={e => {setSearch(e.target.value);setDirectoryPage(0)}}
+              aria-label="Buscar clientes"
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
               placeholder="Buscar por nombre, teléfono, correo o documento…"
@@ -109,10 +113,10 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: 'Total clientes', value: customers.length, color: '#2563EB' },
-          { label: 'Activos este mes', value: customers.filter(c=>c.lastOrder && localDay(new Date(c.lastOrder)).slice(0,7)===localDay(new Date()).slice(0,7)).length, color: '#10B981' },
-          { label: 'Órdenes totales', value: customers.reduce((s, c) => s + c.totalOrders, 0), color: '#F59E0B' },
-          { label: 'Ingresos generados', value: money(customers.reduce((sum,c)=>sum+c.totalSpent,0),currency), color: '#8B5CF6' },
+          { label: 'Total clientes', value: stats?.customers??'—', color: 'var(--nuvora-blue)' },
+          { label: 'Activos este mes', value: stats?.active??'—', color: 'var(--nuvora-green)' },
+          { label: 'Órdenes totales', value: stats?.orders??'—', color: 'var(--nuvora-amber)' },
+          { label: 'Ingresos generados', value: stats?money(stats.spent,currency):'—', color: 'var(--nuvora-purple)' },
         ].map((stat, i) => (
           <motion.div
             key={stat.label}
@@ -136,26 +140,25 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
           <div className="flex items-center gap-2">
             <Users size={16} style={{ color: '#2563EB' }} />
             <h3 className="text-sm font-semibold" style={{ color: textPrimary }}>
-              Directorio de Clientes <span className="font-normal text-xs ml-1" style={{ color: textMuted }}>({filtered.length} registros)</span>
+              Directorio de Clientes <span className="font-normal text-xs ml-1" style={{ color: textMuted }}>({count} registros)</span>
             </h3>
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        {remote?.loading&&<p className="module-loading" role="status">Consultando clientes…</p>}
+        {remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={remote.retry}>Reintentar</button></p>}
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Directorio de clientes">
+          <table className="w-full text-sm customer-directory-table">
             <thead>
               <tr style={{ borderBottom: `1px solid ${border}`, background: darkMode ? 'rgba(255,255,255,0.02)' : '#FAFAFA' }}>
                 {['Cliente', 'Teléfono', 'Correo', 'Dirección', 'Órdenes', 'Total gastado', 'Acciones'].map(h => (
-                  <th key={h} className="text-left px-5 py-3 text-xs font-medium" style={{ color: textMuted }}>{h}</th>
+                  <th scope="col" key={h} className="text-left px-5 py-3 text-xs font-medium" style={{ color: textMuted }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              <AnimatePresence>
-                {filtered.map((c, i) => (
-                  <motion.tr
+                {filtered.map(c => (
+                  <tr
                     key={c.id}
-                    initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }}
-                    transition={{ delay: i * 0.03 }}
                     style={{ borderBottom: `1px solid ${border}` }}
                     onMouseEnter={e => { e.currentTarget.style.background = darkMode ? 'rgba(255,255,255,0.02)' : '#F8FAFC'; }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
@@ -175,7 +178,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
                     </td>
                     <td className="px-5 py-3.5 text-xs" style={{ color: textPrimary }}>{c.phone}</td>
                     <td className="px-5 py-3.5 text-xs" style={{ color: textMuted }}>{c.email}</td>
-                    <td className="px-5 py-3.5 text-xs max-w-[160px] truncate" style={{ color: textMuted }}>{c.address}</td>
+                    <td className="px-5 py-3.5 text-xs max-w-[220px] break-words" style={{ color: textMuted }}>{c.address}</td>
                     <td className="px-5 py-3.5">
                       <span className="text-xs font-semibold px-2 py-1 rounded-lg" style={{ background: '#EFF6FF', color: '#2563EB' }}>{c.totalOrders}</span>
                     </td>
@@ -203,12 +206,12 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
                         </motion.button>
                       </div>
                     </td>
-                  </motion.tr>
+                  </tr>
                 ))}
-              </AnimatePresence>
             </tbody>
           </table>
-          {filtered.length === 0 && (
+          {remote&&count>25&&<footer className="order-list-pages"><button className="secondary" disabled={directoryPage===0||remote.loading} onClick={()=>setDirectoryPage(p=>p-1)}>Anterior</button><span>Página {directoryPage+1} de {Math.ceil(count/25)}</span><button className="secondary" disabled={(directoryPage+1)*25>=count||remote.loading} onClick={()=>setDirectoryPage(p=>p+1)}>Siguiente</button></footer>}
+          {filtered.length === 0 && !remote?.loading && !remote?.error && (
             <div className="py-16 text-center">
               <Users size={32} style={{ color: textMuted, margin: '0 auto 12px' }} />
               <p className="text-sm" style={{ color: textMuted }}>No se encontraron clientes</p>
@@ -218,7 +221,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
       </motion.div>
 
       {/* Add/Edit Modal */}
-      <Modal open={showModal} onClose={() => setShowModal(false)} title={editing ? 'Editar Cliente' : 'Nuevo Cliente'} darkMode={darkMode}>
+      <Modal open={showModal} busy={busy} onClose={() => setShowModal(false)} title={editing ? 'Editar Cliente' : 'Nuevo Cliente'} darkMode={darkMode}>
         <form onSubmit={handleSubmit} className="space-y-3">
           <InputField label="Nombre completo" value={form.name} onChange={(v: string) => setForm(f => ({ ...f, name: v }))} placeholder="Ej: María García López" icon={User} darkMode={darkMode} />
           <InputField label="Teléfono" value={form.phone} onChange={(v: string) => setForm(f => ({ ...f, phone: v }))} placeholder="Ej: 987-654-321" icon={Phone} darkMode={darkMode} />
@@ -229,7 +232,7 @@ export function Directory({customers,currency,darkMode,canArchive,save,archive,h
           <InputField label="Sector o distrito" value={form.district} onChange={(v:string)=>setForm(f=>({...f,district:v}))} icon={MapPin} darkMode={darkMode}/>
           {error && <p role="alert" className="error">{error}</p>}
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={() => setShowModal(false)}
+            <button type="button" disabled={busy} onClick={() => setShowModal(false)}
               className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-colors duration-200"
               style={{ background: darkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', color: darkMode ? '#94A3B8' : '#64748B' }}>
               Cancelar

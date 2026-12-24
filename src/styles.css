@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './features/orders/order-workspace.css';
 @import './components/management.css';
+@import './components/frontend-quality.css';
 
 @layer base {
   body { @apply m-0 bg-slate-100 text-slate-900; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }

@@ -16,10 +16,12 @@ export function orderLabel(order:Order){
   return order.order_number??(order.id.startsWith('ORD-')?order.id:'#'+order.id.slice(0,8))
 }
 
-export async function loadOrderFinance(shop:string,branch:string|undefined,ids:string[]):Promise<OrderFinance>{
+export async function loadOrderFinance(shop:string,branch:string|undefined,ids:string[],signal?:AbortSignal):Promise<OrderFinance>{
   const rows:Record<string,FinancialSummary>={}
   for(let start=0;start<Math.max(ids.length,1);start+=250){
-    const response=await client().rpc('order_financial_statuses',{shop,branch:branch??null,ids:ids.slice(start,start+250)})
+    const request=client().rpc('order_financial_statuses',{shop,branch:branch??null,ids:ids.slice(start,start+250)})
+    if(signal)request.abortSignal(signal)
+    const response=await request
     if(response.error)throw Error('No se pudo verificar el estado financiero.')
     const data=response.data as {enabled:boolean;rows:FinancialSummary[]}
     if(!data.enabled)return {kind:'legacy'}

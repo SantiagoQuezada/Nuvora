@@ -1,7 +1,7 @@
 import {client} from '../../lib/supabase'
 import type {PriceSource} from '../../lib/models'
 import {loadCatalogServices} from './catalogApi'
-import {all,loadCommercialCustomers,type CommercialBranch} from './commercialApi'
+import {all,type CommercialBranch} from './commercialApi'
 
 export const priceSourceLabels:Record<PriceSource,string>={
   base:'Precio base',branch:'Tarifa de sucursal',customer_list:'Lista del cliente',customer_branch:'Lista del cliente por sucursal',
@@ -20,11 +20,8 @@ export type Simulation={unavailable:CommercialNotice[]}|{
 export type SimulatedInput={service_id:string;quantity:number}
 
 export async function loadSimulationOptions(shop:string){
-  const [branches,customers]=await Promise.all([
-    all<CommercialBranch>(shop,'branches','id,name,active','name',true,'id'),
-    loadCommercialCustomers(shop),
-  ])
-  return {branches:branches.filter(row=>row.active),customers}
+  const branches=await all<CommercialBranch>(shop,'branches','id,name,active','name',true,'id')
+  return {branches:branches.filter(row=>row.active)}
 }
 
 export function findSimulationServices(shop:string,search:string){

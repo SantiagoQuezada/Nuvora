@@ -53,7 +53,7 @@ export function Users({users,save,darkMode,recover,assign,activity,toggleActive,
   const card = darkMode ? '#1E293B' : 'white';
   const border = darkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0';
   const textPrimary = darkMode ? '#F1F5F9' : '#1E293B';
-  const textMuted = darkMode ? '#64748B' : '#94A3B8';
+  const textMuted = darkMode ? '#B6C6DB' : '#526682';
 
   const active = users.filter(u => u.status === 'Activo').length;
   const [query,setQuery]=useState('');

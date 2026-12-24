@@ -1,10 +1,11 @@
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import {BadgePercent,CalendarClock,Calculator,Ticket,X} from 'lucide-react'
 import type {Customer,Laundry} from '../../lib/models'
 import {money} from '../../lib/formatting'
 import {field} from '../../components/Actions'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
-import {matchesCustomer} from '../customers/CustomerPicker'
+import {CustomerPicker} from '../customers/CustomerPicker'
+import {searchWorkspaceCustomers} from '../customers/customerSearchApi'
 import {campaignAction,isCampaign,type Campaign,type CampaignEntity,type CampaignRow} from './campaignApi'
 import {commercialDate} from './commercialApi'
 import {discountUsageLabels,type Discount} from './discountApi'
@@ -20,8 +21,8 @@ export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers
   const coupon=row&&!isCampaign(row)?row:undefined
   const [discount,setDiscount]=useState(promotion?.discount_id??'')
   const [campaign,setCampaign]=useState(coupon?.promotion_id??'')
-  const [customerSearch,setCustomerSearch]=useState('')
   const [customer,setCustomer]=useState(coupon?.customer_id??'')
+  const searchCustomers=useCallback((search:string,signal:AbortSignal)=>searchWorkspaceCustomers(laundry.id,search,signal),[laundry.id])
   const [targetUnit,setTargetUnit]=useState(promotion?.target_unit_id??'')
   const isPromo=entity==='promotion'
   const title=isPromo?(row?'Editar promoción':'Nueva promoción'):(row?'Editar cupón':'Nuevo cupón')
@@ -87,8 +88,6 @@ export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers
       }}>{errors=>{
         const props=(name:string)=>({name,'aria-invalid':!!errors[name],'aria-describedby':errors[name]?'campaign-error-'+name:undefined})
         const feedback=(name:string)=><FieldError id={'campaign-error-'+name} message={errors[name]}/>
-        const allowed=customers.filter(row=>!row.archived&&matchesCustomer(row,customerSearch))
-        const visibleCustomer=customers.find(row=>row.id===customer)
         return <>
           <section className="catalog-discount-group management-wide"><h3>Información</h3>
             {row&&<dl className="catalog-service-meta"><div><dt>ID interno</dt><dd>{row.id}</dd></div></dl>}
@@ -115,12 +114,9 @@ export function CampaignEditor({laundry,entity,row,discounts,campaigns,customers
                 <option value="">Cualquier grupo compatible</option>{units.filter(unit=>unit.active||unit.id===targetUnit).map(unit=>
                   <option value={unit.id} key={unit.id}>{unit.name} · {unit.abbreviation}</option>)}</ManagementSelect></label>
             </div><div className="catalog-choices"><label><input name="first_purchase" type="checkbox" defaultChecked={promotion?.first_purchase}/> Solo primera compra</label></div></>:
-              <div className="catalog-discount-grid">
-                <label>Buscar cliente<input type="search" maxLength={100} value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} placeholder="Nombre, documento o teléfono"/></label>
-                <label>Cliente elegible<ManagementSelect value={customer} onChange={e=>setCustomer(e.target.value)}><option value="">Cualquier cliente</option>
-                  {visibleCustomer&&!allowed.slice(0,35).some(row=>row.id===visibleCustomer.id)&&<option value={visibleCustomer.id}>{visibleCustomer.name}</option>}
-                  {allowed.slice(0,35).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</ManagementSelect></label>
-              </div>}
+              <div className="catalog-discount-grid"><div className="management-wide"><p className="muted">{customer?'Cliente elegible':'Cualquier cliente · sin restricción individual'}</p>
+                <CustomerPicker customers={customers} selected={customers.find(row=>row.id===customer)} searchCustomers={searchCustomers} onSelect={setCustomer} clearLabel="Permitir cualquier cliente"/>
+              </div></div>}
           </section>
           <section className="catalog-discount-group management-wide"><h3 className="catalog-inline-action"><CalendarClock size={16}/> Calendario</h3>
             <div className="catalog-discount-grid">

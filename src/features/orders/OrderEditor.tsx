@@ -1,7 +1,7 @@
 import {useConfirmation} from '../../components/useConfirmation'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import { ClipboardList, Plus, Trash2, X } from 'lucide-react'
-import { CustomerPicker } from '../customers/CustomerPicker'
+import { CustomerPicker,type SearchCustomers } from '../customers/CustomerPicker'
 import {localDay, money} from '../../lib/formatting'
 import {priceSourceLabels} from '../catalog/catalogIntegrationApi'
 import type { Customer,Order,OrderQuote,PriceSource,Service } from '../../lib/models'
@@ -17,14 +17,15 @@ type DraftLine={position?:number;key:string; service:PricedService; quantity:str
 
 const precision=(service:Service)=>service.quantity_precision??(service.unit==='kg'?2:0)
 
-export function OrderEditor({customers,services,currency,close,save,order,quote,discardDraftOnSave=false}:{
-  discardDraftOnSave?:boolean;order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>;quote?:LoadOrderQuote
+export function OrderEditor({customers,services,currency,close,save,order,quote,searchCustomers,discardDraftOnSave=false}:{
+  discardDraftOnSave?:boolean;order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>;quote?:LoadOrderQuote;searchCustomers?:SearchCustomers
 }){
   const {ask,confirmation}=useConfirmation()
   const dialog=useRef<HTMLDialogElement>(null)
   const requestQuote=useRef(quote)
   requestQuote.current=quote
   const [customerId,setCustomerId]=useState(order?.customer_id??'')
+  const [searchedCustomer,setSearchedCustomer]=useState<string>()
   const originalDay=order?.due_at?localDay(new Date(order.due_at)):''
   const [category,setCategory]=useState('')
   const [lines,setLines]=useState<DraftLine[]>(()=>{
@@ -79,7 +80,7 @@ export function OrderEditor({customers,services,currency,close,save,order,quote,
     const form=new FormData(event.currentTarget)
     const date=String(form.get('due')??'')
     const due=new Date(date===originalDay&&order?.due_at?order.due_at:date+'T23:59:59')
-    if(!customers.some(customer=>customer.id===customerId&&!customer.archived)){setMessage('Selecciona un cliente activo.');return}
+    if(!customerId||(!customers.some(customer=>customer.id===customerId&&!customer.archived)&&searchedCustomer!==customerId)){setMessage('Selecciona un cliente activo.');return}
     if(!lines.length || reviewedLines.some(line=>{const value=Number(line.quantity),parts=line.quantity.split('.');return !/^\d+(\.\d+)?$/.test(line.quantity)||
       value<.01||value>9999||(parts[1]?.length??0)>precision(line.service)})){
       setMessage('Añade servicios y revisa la precisión permitida por cada unidad.');return
@@ -107,7 +108,7 @@ export function OrderEditor({customers,services,currency,close,save,order,quote,
     </header>
     <form onSubmit={submit}>
       <fieldset className="space-y-4 p-5" disabled={busy}>
-        <CustomerPicker customers={customers} selected={customers.find(customer=>customer.id===customerId)} onSelect={setCustomerId}/>
+        <CustomerPicker customers={customers} selected={customers.find(customer=>customer.id===customerId)} onSelect={(id,customer)=>{setCustomerId(id);setSearchedCustomer(customer&&!customer.archived?customer.id:undefined)}} searchCustomers={searchCustomers}/>
         <section aria-label="Catálogo de servicios">
           <h3 className="text-sm font-semibold">Servicios ({lines.length} seleccionados)</h3>
           <div className="my-2 flex flex-wrap gap-2">{categories.map(name=><button type="button" key={name}

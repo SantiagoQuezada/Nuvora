@@ -30,8 +30,15 @@ export async function all<T>(shop:string,table:string,columns:string,order:strin
     if(data.length<limit)return rows
   }
 }
-export function loadCommercialCustomers(shop:string){
-  return all<Customer>(shop,'customers','id,name,phone,document_no,archived','name',true,'id')
+export async function loadReferencedCustomers(shop:string,ids:string[]){
+  const unique=[...new Set(ids)]
+  const rows:Customer[]=[]
+  for(let start=0;start<unique.length;start+=100){
+    const {data,error}=await client().from('customers').select('id,name,phone,document_no,archived').eq('laundry_id',shop).in('id',unique.slice(start,start+100)).returns<Customer[]>()
+    if(error)throw Error('No se pudieron consultar los clientes asignados.')
+    rows.push(...data)
+  }
+  return rows
 }
 
 export async function loadCommercial(shop:string){
@@ -42,8 +49,7 @@ export async function loadCommercial(shop:string){
     all<PriceList>(shop,'catalog_price_lists','id,code,name,description,active,updated_at','name',true,'id'),
     all<Rate>(shop,'catalog_price_rates','*','valid_from',false,'id'),
     all<Assignment>(shop,'catalog_customer_lists','list_id,customer_id','customer_id'),
-    loadCommercialCustomers(shop),
-  ]).then(([services,branches,availability,lists,rates,assignments,customers])=>({services,branches,availability,lists,rates,assignments,customers}))
+  ]).then(async([services,branches,availability,lists,rates,assignments])=>({services,branches,availability,lists,rates,assignments,customers:await loadReferencedCustomers(shop,assignments.map(row=>row.customer_id))}))
 }
 export type CommercialData=Awaited<ReturnType<typeof loadCommercial>>
 
