@@ -27,6 +27,16 @@ test('navegación por teclado, modal y diseño adaptable en datos de demostraci�
       await page.getByRole('button',{name:'Activar tema oscuro'}).click()
       await expect(page.locator('.reference-users')).toHaveAttribute('data-theme','dark')
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+      if(viewport.width===390){
+        await page.getByRole('button',{name:'Abrir menú'}).click()
+        await page.locator('aside nav').getByRole('button',{name:/^Órdenes/}).click()
+        await expect(page.getByRole('button',{name:'Nueva Orden'})).toBeVisible()
+        const panel=page.locator('.orders-panel')
+        expect(await panel.evaluate(element=>getComputedStyle(element).backgroundColor)).toBe('rgb(30, 41, 59)')
+        const orderTable=page.locator('.orders-data-table')
+        expect(await orderTable.evaluate(element=>element.getBoundingClientRect().width<=element.parentElement.clientWidth+1)).toBe(true)
+        await expect(orderTable.locator('td[data-label="Cliente"]').first()).toBeVisible()
+      }
     }finally{await context.close()}
   }
 })
