@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
+import {changeCustomer,readCustomer,readDirectory} from './directoryApi'
 import { CustomerHistory } from './CustomerHistory'
 import { Directory } from './Directory'
 import {directoryPageKey,type Customer,type Contact,type Visit,type DirectoryStats,type HistoryFilters} from './customerTypes'
@@ -17,7 +18,7 @@ type HistoryRow = {
 }
 const statuses:Record<string,string>={received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 
-export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false,customerId,openHistory,openReceivable,branchId,branches}:{branchId?:string;branches?:{id:string;name:string}[];laundry:Laundry;darkMode:boolean;canArchive:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;openHistory?:(id:string)=>void;openReceivable?:(id:string)=>void}){
+export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,showHistory=false,customerId,openHistory,openReceivable,branchId,branches}:{branchId?:string;branches?:{id:string;name:string}[];laundry:Laundry;darkMode:boolean;canArchive:boolean;canWrite?:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;openHistory?:(id:string)=>void;openReceivable?:(id:string)=>void}){
  const [rows,setRows]=useState<Customer[]>([])
  const [total,setTotal]=useState(0)
  const [stats,setStats]=useState<DirectoryStats>()
@@ -25,21 +26,21 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
  const [error,setError]=useState('')
  const [revision,setRevision]=useState(0)
  const statsCache=useRef<{key:string;value:DirectoryStats}>(null)
- const [criteria,setCriteria]=useState({search:'',page:0,selected:customerId??''})
- const pageKey=directoryPageKey(criteria.search,criteria.page,criteria.selected)
+ const [criteria,setCriteria]=useState({search:'',page:0,selected:customerId??'',state:'active',sort:'name'})
+ const pageKey=directoryPageKey(criteria.search,criteria.page,criteria.selected,criteria.state,criteria.sort)
  const requestKey=JSON.stringify([laundry.id,branchId,showHistory,revision,pageKey])
  const loading=completedKey!==requestKey
- const request=useCallback((search:string,page:number)=>setCriteria(current=>current.search===search&&current.page===page&&!current.selected?current:{search,page,selected:''}),[])
+ const request=useCallback((search:string,page:number,state='active',sort='name')=>setCriteria(current=>current.search===search&&current.page===page&&!current.selected&&current.state===state&&current.sort===sort?current:{search,page,selected:'',state,sort}),[])
  useEffect(()=>{
    const controller=new AbortController()
    const statsKey=laundry.id+':'+(branchId??'all')+':'+revision
    setError('')
    const timer=window.setTimeout(()=>{
-     result(client().rpc('workspace_customer_directory',{shop:laundry.id,branch:branchId??null,include_archived:showHistory,search:criteria.search.slice(0,120),page_start:criteria.page*25,selected:criteria.selected||null,include_stats:!showHistory&&statsCache.current?.key!==statsKey}).abortSignal(controller.signal))
-       .then(value=>{
+     const query=showHistory?result(client().rpc('workspace_customer_directory',{shop:laundry.id,branch:branchId??null,include_archived:showHistory,search:criteria.search.slice(0,120),page_start:criteria.page*25,selected:criteria.selected||null,include_stats:!showHistory&&statsCache.current?.key!==statsKey}).abortSignal(controller.signal)):readDirectory(laundry.id,branchId,criteria.search,criteria.page,criteria.state,criteria.sort,statsCache.current?.key!==statsKey,controller.signal)
+     query.then(value=>{
          if(controller.signal.aborted)return
          const data=value as {rows:RecordRow[];total:number;stats?:DirectoryStats}
-         setRows(data.rows.map(r=>({...r,phone:r.phone??'',email:r.email??'',address:r.address??'',district:r.district??'',document_no:r.document_no??'',createdAt:r.created_at?.slice(0,10)??'Sin registro',totalOrders:Number(r.orders_count),totalSpent:Number(r.spent),totalSpentByCurrency:r.amounts??undefined,lastOrder:r.last_order})))
+         setRows(showHistory?data.rows.map(r=>({...r,phone:r.phone??'',email:r.email??'',address:r.address??'',district:r.district??'',document_no:r.document_no??'',createdAt:r.created_at?.slice(0,10)??'Sin registro',totalOrders:Number(r.orders_count),totalSpent:Number(r.spent),totalSpentByCurrency:r.amounts??undefined,lastOrder:r.last_order})):(value as Awaited<ReturnType<typeof readDirectory>>).rows)
          setTotal(data.total)
          if(data.stats){statsCache.current={key:statsKey,value:data.stats};setStats(data.stats)}
        }).catch(()=>{if(!controller.signal.aborted)setError('No se pudo cargar el directorio. Comprueba la conexión.')})
@@ -48,7 +49,8 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
    return ()=>{window.clearTimeout(timer);controller.abort()}
  },[laundry.id,branchId,showHistory,criteria,revision,requestKey])
  const reload=()=>setRevision(n=>n+1)
- const remote={key:loading?'':pageKey,total,stats,loading,error,request,retry:reload}
+ const profile=useCallback((id:string,signal:AbortSignal)=>readCustomer(laundry.id,branchId,id,signal),[laundry.id,branchId])
+ const remote={profile,key:loading?'':pageKey,total,stats,loading,error,request,retry:reload}
  const history=useCallback(async(c:Customer,page:number,filters?:HistoryFilters,signal?:AbortSignal):Promise<Visit[]>=>{
    const query=client().from('orders').select((branches?.length?'branch_id,':'')+'id,order_number,created_at,quantity,total,status,unit_price,paid_at,payment_method,due_at,service_name,notes,priority,services(name),order_items(position,service_name,article,unit,quantity,unit_price),deliveries(id,direction,status,scheduled_at,completed_at,completed_by_name,address)')
      .eq('laundry_id',laundry.id).eq('customer_id',c.id)
@@ -76,16 +78,11 @@ export function Customers({laundry,darkMode,canArchive,refresh,showHistory=false
    if(error)throw Error('No se pudieron consultar los saldos a favor.')
    return data as {currency:string;free:number;reserved:number}[]
  },[laundry.id,branchId])
- async function save(form:Contact,editing:Customer|null){
-   const values={...form,phone:form.phone||null,email:form.email||null,address:form.address||null,district:form.district||null,document_no:form.document_no||null}
-   if(editing)await result(client().from('customers').update(values).eq('laundry_id',laundry.id).eq('id',editing.id).eq('archived',false).select('id').single())
-   else await result(client().from('customers').insert({...values,laundry_id:laundry.id}))
-   reload();await refresh()
- }
- async function archive(c:Customer){
-   await result(client().from('customers').update({archived:true}).eq('laundry_id',laundry.id).eq('id',c.id).eq('archived',false).select('id').single())
-   reload();await refresh()
+ async function change(c:Customer|null,fields:Contact|null,confirmed=false){
+   await changeCustomer(laundry.id,branchId,c,fields,confirmed)
+   reload()
+   void refresh().catch(()=>setError('Se guardó la ficha. Reintenta actualizar los indicadores.'))
  }
  if(showHistory)return <CustomerHistory remote={remote} customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history} loadFunds={loadFunds} openReceivable={openReceivable}/>
- return <Directory remote={remote} openHistory={openHistory} customers={rows} currency={laundry.currency} darkMode={darkMode} canArchive={canArchive} save={save} archive={archive} history={history}/>
+ return <Directory remote={remote} openHistory={openHistory} customers={rows} currency={laundry.currency} darkMode={darkMode} canArchive={canArchive} canWrite={canWrite} save={(form,c,confirmed)=>change(c,form,confirmed)} archive={c=>change(c,null)} history={history}/>
 }

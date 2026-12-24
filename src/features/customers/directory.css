@@ -1,0 +1,38 @@
+.client-controls,.client-summary header,.client-summary dt,.client-summary button{display:flex;align-items:center;gap:.55rem}
+.client-controls{flex-wrap:wrap;align-items:end;gap:.8rem}
+.client-controls label,.client-form label,.client-summary dt{font-size:.8125rem;font-weight:600;color:var(--nuvora-muted)}
+.client-controls select,.client-form textarea{display:block;width:100%;margin-top:.35rem;min-height:42px;background:var(--nuvora-field);color:var(--nuvora-ink);border:1px solid var(--nuvora-line);border-radius:12px;padding:.6rem .9rem;font-size:.875rem}
+.client-controls .secondary{min-height:42px;color:var(--nuvora-blue);background:var(--nuvora-surface)}
+.customer-dialog:has(.client-form,.client-summary){width:min(45rem,calc(100vw - 1.5rem))}
+.client-form,.client-ledger{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.client-form>div:first-child,.client-form>div:last-child{grid-column:1/-1}
+.client-form input:focus-visible,.client-form select:focus-visible,.client-form textarea:focus-visible{outline:2px solid var(--nuvora-focus);outline-offset:2px}
+.client-summary{overflow-wrap:anywhere;display:grid;gap:1rem;font-size:.875rem}
+.client-summary h3,.client-ledger dd{font-weight:700}
+.client-summary header,.client-ledger>div{padding:1rem;background:var(--nuvora-field);border-radius:14px}
+.client-summary header{color:var(--nuvora-blue)}
+.client-summary dl{display:grid;gap:.8rem;margin-top:.5rem}
+.client-summary dd{margin:.25rem 0 0;font-variant-numeric:tabular-nums}
+.client-grid td:last-child button{min-height:38px;min-width:38px}
+.client-grid td:last-child>div{flex-wrap:wrap}
+.client-grid td:last-child button:focus-visible{outline:2px solid var(--nuvora-focus);outline-offset:1px}
+.client-grid tbody tr td button.row-action{color:var(--nuvora-blue)}
+.client-controls select{max-width:100%}
+.client-controls label{min-width:0}
+.client-form :is(input,textarea){min-width:0}
+@media(max-width:500px){.client-ledger{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1023px){
+ .client-controls label{flex:1 1 9rem}
+ .client-form{grid-template-columns:minmax(0,1fr)}
+ .client-table-wrap .client-grid{display:block;min-width:0;width:100%}
+ .client-grid thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .client-grid tbody{display:grid;gap:.75rem;background:var(--nuvora-field);padding:.75rem}
+ .client-grid tbody tr{display:grid;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--nuvora-surface);border:1px solid var(--nuvora-line);border-radius:15px;padding:.8rem;gap:.6rem}
+ .client-grid tbody tr td{display:block;grid-column:1/-1;max-width:none;white-space:normal;padding:0}
+ .client-grid tbody tr td:is(:nth-child(5),:nth-child(6)){grid-column:auto}
+ .client-grid td:nth-child(5)::before,.client-grid td:nth-child(6)::before{display:block;margin-bottom:.4rem;color:var(--nuvora-muted);font-size:.75rem}
+ .client-grid td:nth-child(5)::before{content:'Órdenes'}
+ .client-grid td:nth-child(6)::before{content:'Última orden'}
+ .client-grid tbody tr td:last-child>div{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0}
+ .client-grid tbody tr td:last-child button{min-height:44px;min-width:44px}
+}
