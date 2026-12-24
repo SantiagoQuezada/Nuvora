@@ -57,8 +57,13 @@
 .customer-dialog > header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--nuvora-line); padding: 1rem 1.25rem; gap: .75rem; position: sticky; top: 0; background: var(--nuvora-surface); z-index: 1; }
 .customer-dialog h2 { font-size: 1rem; margin: 0; font-weight: 650; }
 .customer-dialog-body { padding: 1rem 1.25rem 1.25rem; }
-.customer-directory-table { min-width: 720px; }
+.customer-directory-table { min-width: 790px; }
+.customer-directory-table :is(th,td) { padding-inline: 14px; }
 .customer-directory-table td { overflow-wrap: anywhere; }
+.customer-directory-table td:nth-child(2),.customer-directory-table td:nth-child(6),.customer-directory-table td:last-child { white-space: nowrap; }
+.customer-directory-table td:last-child > div { min-width: 155px; flex-wrap: nowrap; }
+.customer-directory-table td:last-child button { white-space: nowrap; flex-shrink: 0; }
+.customer-directory-table [data-action="view"] { min-width: 80px; }
 .reference-users :is(.overflow-x-auto):focus-visible { outline-offset: -2px; }
 @media(max-width: 1023px) {
   .reference-users .workspace-content { padding: 1rem; }
