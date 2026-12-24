@@ -242,7 +242,8 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const register=await cash('save',null,{branch,name:'Caja E2E'})
   const shift=await cash('open',register,{request:crypto.randomUUID(),fund:100})
   await bill('collect',{order,invoice,expected_revision:0,balance:100,mode:'full',key:crypto.randomUUID(),methods:[{method:'cash',amount:100}],cash_shift:shift})
-  const advanceOrder=await createOrder(branch,customer)
+  const {id:advanceCustomer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E anticipo'}).select('id').single(),'Cliente E2E del anticipo')
+  const advanceOrder=await createOrder(branch,advanceCustomer)
   const advance={order:advanceOrder,expected_revision:0,balance:100,mode:'partial',key:crypto.randomUUID(),
     methods:[{method:'cash',amount:20},{method:'debit',amount:10}],cash_shift:shift}
   const [firstAdvance,retriedAdvance]=await Promise.all([bill('collect',advance),bill('collect',advance)])

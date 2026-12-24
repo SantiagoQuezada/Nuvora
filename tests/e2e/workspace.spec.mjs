@@ -77,7 +77,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   test.setTimeout(420000)
   await login(page,accounts.owner)
   await open(page,'Clientes','customers')
-  await expect(page.getByText('Cliente E2E principal',{exact:true})).toBeVisible()
+  await expect(page.getByRole('region',{name:'Directorio de clientes'}).getByText('Cliente E2E principal',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Nuevo Cliente'}).click()
   await page.getByPlaceholder('Ej: María García López').fill('Cliente creado desde navegador')
   await page.getByRole('button',{name:'Crear cliente',exact:true}).click()
