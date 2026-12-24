@@ -17,16 +17,21 @@ returns jsonb language sql stable security invoker set search_path='' as $$
   select nuvora_private.workspace_indicators(shop,branch)
 $$;
 
-create function public.workspace_customer_search(shop uuid, search text, max_rows integer default 20)
+create function nuvora_private.workspace_customer_search(shop uuid, search text, max_rows integer)
 returns table(id uuid,name text,phone text,document_no text,archived boolean)
-language sql stable security invoker set search_path='' as $$
+language sql stable security definer set search_path='' as $$
   select c.id,c.name,c.phone,c.document_no,c.archived from public.customers c
-  where c.laundry_id=shop and not c.archived and length(trim(search)) between 1 and 120 and (
+  where c.laundry_id=shop and public.my_role(shop) in ('owner','manager','cashier','operator') and not c.archived and length(trim(search)) between 1 and 120 and (
     strpos(translate(lower(c.name),'áéíóúüñ','aeiouun'),translate(lower(trim(search)),'áéíóúüñ','aeiouun'))>0
     or (regexp_replace(lower(trim(search)),'[^a-z0-9]','','g')<>'' and (
       strpos(regexp_replace(lower(coalesce(c.phone,'')),'[^a-z0-9]','','g'),regexp_replace(lower(trim(search)),'[^a-z0-9]','','g'))>0 or
       strpos(regexp_replace(lower(coalesce(c.document_no,'')),'[^a-z0-9]','','g'),regexp_replace(lower(trim(search)),'[^a-z0-9]','','g'))>0)))
   order by c.name,c.id limit greatest(1,least(coalesce(max_rows,20),50))
+$$;
+create function public.workspace_customer_search(shop uuid, search text, max_rows integer default 20)
+returns table(id uuid,name text,phone text,document_no text,archived boolean)
+language sql stable security invoker set search_path='' as $$
+  select * from nuvora_private.workspace_customer_search(shop,search,max_rows)
 $$;
 
 create function nuvora_private.workspace_order_page(shop uuid, branch uuid, search text, order_state text,
@@ -83,10 +88,10 @@ returns jsonb language sql stable security invoker set search_path='' as $$
   select nuvora_private.workspace_order_page(shop,branch,search,order_state,first_day,last_day,financial_state,document_state,page_start)
 $$;
 
-revoke all on function public.workspace_indicators(uuid,uuid),nuvora_private.workspace_indicators(uuid,uuid),public.workspace_customer_search(uuid,text,integer),
+revoke all on function public.workspace_indicators(uuid,uuid),nuvora_private.workspace_indicators(uuid,uuid),public.workspace_customer_search(uuid,text,integer),nuvora_private.workspace_customer_search(uuid,text,integer),
   nuvora_private.workspace_order_page(uuid,uuid,text,text,date,date,text,text,integer),
   public.workspace_order_page(uuid,uuid,text,text,date,date,text,text,integer) from public,anon,authenticated,service_role;
-grant execute on function public.workspace_indicators(uuid,uuid),nuvora_private.workspace_indicators(uuid,uuid),public.workspace_customer_search(uuid,text,integer),
+grant execute on function public.workspace_indicators(uuid,uuid),nuvora_private.workspace_indicators(uuid,uuid),public.workspace_customer_search(uuid,text,integer),nuvora_private.workspace_customer_search(uuid,text,integer),
   nuvora_private.workspace_order_page(uuid,uuid,text,text,date,date,text,text,integer),
   public.workspace_order_page(uuid,uuid,text,text,date,date,text,text,integer) to authenticated;
 
@@ -177,3 +182,30 @@ language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function public.workspace_delivery_order_search(uuid,uuid,text,integer) from public,anon,authenticated,service_role;
 grant execute on function public.workspace_delivery_order_search(uuid,uuid,text,integer) to authenticated;
+
+create function nuvora_private.workspace_delivery_page(shop uuid,branch uuid,states text[],page_start integer)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare staff public.staff_role:=public.my_role(shop); permitted uuid[]; response jsonb;
+begin
+  if staff is null or staff not in ('owner','manager','courier') or (branch is not null and not coalesce(nuvora_private.branch_access(shop,branch),false)) then
+    raise insufficient_privilege using message='Sin permiso para consultar entregas';
+  end if;
+  if page_start is null or page_start<0 or states is null or cardinality(states)>4 or exists(select from unnest(states) state where state not in ('scheduled','in_transit','delivered','failed')) then
+    raise exception 'Página de delivery inválida';
+  end if;
+  select coalesce(array_agg(b.id),array[]::uuid[]) into permitted from public.branches b where b.laundry_id=shop and (branch is null or b.id=branch) and nuvora_private.branch_access(shop,b.id);
+  with matched as materialized (
+    select d.id,d.scheduled_at from public.deliveries d where d.laundry_id=shop and d.branch_id=any(permitted)
+      and (staff<>'courier' or d.courier_id=auth.uid()) and (cardinality(states)=0 or d.status::text=any(states))
+  ), page as (select id from matched order by scheduled_at desc,id limit 20 offset page_start)
+  select jsonb_build_object('total',(select count(*) from matched),'rows',coalesce(jsonb_agg(jsonb_build_object('id',d.id,'branch_id',d.branch_id,'order_id',d.order_id,
+    'courier_id',d.courier_id,'direction',d.direction,'contact_name',d.contact_name,'phone',d.phone,'address',d.address,'scheduled_at',d.scheduled_at,'status',d.status) order by d.scheduled_at desc,d.id),'[]'::jsonb)) into response
+  from public.deliveries d join page p on p.id=d.id where d.laundry_id=shop and d.branch_id=any(permitted);
+  return response;
+end $$;
+create function public.workspace_delivery_page(shop uuid,branch uuid,states text[],page_start integer)
+returns jsonb language sql stable security invoker set search_path='' as $$
+  select nuvora_private.workspace_delivery_page(shop,branch,states,page_start)
+$$;
+revoke all on function public.workspace_delivery_page(uuid,uuid,text[],integer),nuvora_private.workspace_delivery_page(uuid,uuid,text[],integer) from public,anon,authenticated,service_role;
+grant execute on function public.workspace_delivery_page(uuid,uuid,text[],integer),nuvora_private.workspace_delivery_page(uuid,uuid,text[],integer) to authenticated;

@@ -11,13 +11,11 @@ export function useDeliveryPage(shop:string,branch:string|undefined,statuses:Del
   useEffect(()=>{setPage(0)},[shop,branch,statusKey])
   useEffect(()=>{
     const controller=new AbortController()
-    const query=client().from('deliveries').select('id,branch_id,order_id,courier_id,direction,contact_name,phone,address,scheduled_at,status',{count:'exact'}).eq('laundry_id',shop)
-    if(branch)query.eq('branch_id',branch)
-    if(statusKey)query.in('status',statusKey.split(','))
-    query.order('scheduled_at',{ascending:false}).order('id').range(page*20,page*20+19).abortSignal(controller.signal).returns<Delivery[]>().then(response=>{
+    client().rpc('workspace_delivery_page',{shop,branch:branch??null,states:statusKey?statusKey.split(','):[],page_start:page*20}).abortSignal(controller.signal).then(response=>{
       if(controller.signal.aborted)return
       const labels=new Map(branches?.map(item=>[item.id,item.name]))
-      setState({key,rows:(response.data??[]).map(item=>({...item,branchName:labels.get(item.branch_id??'')})),total:response.count??0,error:response.error?'No se pudo consultar la agenda.':''})
+      const data=response.data as {total:number;rows:Delivery[]}|null
+      setState({key,rows:(data?.rows??[]).map(item=>({...item,branchName:labels.get(item.branch_id??'')})),total:data?.total??0,error:response.error?'No se pudo consultar la agenda.':''})
     },()=>{if(!controller.signal.aborted)setState({key,rows:[],total:0,error:'No se pudo consultar la agenda.'})})
     return ()=>controller.abort()
   },[key,shop,branch,statusKey,page,branches])

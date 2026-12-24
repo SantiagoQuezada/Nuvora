@@ -16,6 +16,7 @@ PostgreSQL aislado, tres tablas con el mismo número de registros sintéticos. E
 | Registros por tabla | Antes | Después | Bytes después |
 | --- | --- | --- | --- |
 | 1.000 | 15 consultas, 1.293.018 bytes, 21.888 ms | 2 consultas, 90 ms | 26.489 |
+| 10.000 | Recorrido completo no medido | 2 consultas, 212 ms | 26.492 |
 | 50.000 | Recorrido completo no medido | 2 consultas, 943 ms | 26.492 |
 
 La primera página del directorio de 50.000 clientes devolvió 25 registros en 746 ms. Estas mediciones locales son orientativas para la instalación, su hardware y su conjunto sintético. El índice existente de órdenes por sucursal y fecha aparece en el plan con ordenación incremental. Se conservan los índices existentes.
