@@ -21,6 +21,18 @@ PostgreSQL aislado, tres tablas con el mismo número de registros sintéticos. E
 
 La primera página del directorio de 50.000 clientes devolvió 25 registros en 746 ms. Estas mediciones locales son orientativas para la instalación, su hardware y su conjunto sintético. El índice existente de órdenes por sucursal y fecha aparece en el plan con ordenación incremental. Se conservan los índices existentes.
 
+## Estabilización de Fase 6
+
+Órdenes, Clientes e Historial ocultan los resultados anteriores mientras se resuelve la consulta vigente. Las respuestas tardías no pueden sustituir la página actual. El filtro financiero conserva la clasificación existente y reutiliza la autorización de una sucursal explícita. En el ámbito consolidado consulta el conjunto autorizado de sucursales sin repetir la comprobación para cada orden.
+
+En PostgreSQL aislado, 10.000 y 50.000 órdenes sintéticas devolvieron páginas profundas de 25 resultados en 42 y 172 ms antes del ajuste de autorización. Las búsquedas por número de orden y nombre sin tilde devolvieron un resultado en ambos volúmenes. El filtro `no_advance` para 50.000 órdenes tardó 15,49 s con la función anterior y 1,82 s con el ajuste, con 50.000 coincidencias y 25 registros de primera página en ambas mediciones. Son mediciones puntuales de laboratorio. La carga histórica completa no terminó dentro del límite de 20 s.
+
+Playwright registra hallazgos de axe por módulo, tamaño y tema para la sesión sintética del propietario. El recorrido también cubre la sustitución de una búsqueda de Órdenes con respuesta demorada. La integración de Supabase comprueba un anticipo mixto, el reintento concurrente con la misma clave, el saldo del recibo y la emisión posterior.
+
+La prueba móvil local usa CPU limitada 4×, latencia de 150 ms y 200 kB/s de descarga. Registra carga, LCP, CLS, memoria, recursos y duración de interacciones observadas. Los datos de laboratorio presentan variación por carga del equipo y la muestra de interacción no se presenta como INP de campo. La prueba usa la pantalla de inicio de sesión y la demo local de Órdenes. No incluye el tiempo de autenticación sobre el proyecto habitual.
+
+Sigue pendiente la validación manual con lector de pantalla de todos los flujos, incluidos los comprobantes impresos y las operaciones financieras de extremo a extremo que aún se cubren mediante SQL o RPC.
+
 ## Alcance de la accesibilidad
 
 Las pruebas de navegador comprueban cuatro tamaños de pantalla, navegación con teclado, apertura y cierre de diálogos, restauración del foco y ausencia de desbordamiento horizontal global. La inspección visual y los controles compartidos se complementan con los recorridos autenticados. La verificación exhaustiva con tecnologías de asistencia y una auditoría completa WCAG 2.2 AA siguen pendientes. Los módulos financieros mantienen sus reglas y pruebas existentes. Las pantallas heredadas de ventas sin libro financiero y algunos catálogos de configuración todavía pueden cargar sus conjuntos completos al acceder al módulo. ClamAV permanece pendiente de infraestructura propia.
