@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 // Only invoked for the disposable Supabase browser fixture, using real signed sessions.
 export async function checkCustomerAccess({client,accounts,owner,shop,branch,secondBranch,customer,checked}){
   const needle='DOCX887766'
+  const shared=await checked(owner.rpc('customer_change',{shop,branch,person:null,expected:null,
+    operation:'create',fields:{name:'Ficha compartida entre sedes',document_type:'passport'},confirmed:false}),'Ficha común temporal')
   for(const role of ['owner','manager','cashier','operator','courier']){
     const api=role==='owner'?owner:client()
     if(role!=='owner'){
@@ -46,6 +48,20 @@ export async function checkCustomerAccess({client,accounts,owner,shop,branch,sec
     assert.equal(edit.error?.code,canIdentify?'P4090':'42501')
     const archive=await api.rpc('customer_change',{...payload,operation:'archive',expected:999})
     assert.equal(archive.error?.code,['owner','manager'].includes(role)?'P4090':'42501')
+    if(canIdentify){
+      const snapshot=await checked(api.rpc('customer_profile',{shop,branch:seat,person:shared}),'Versión inicial '+role)
+      const revision=snapshot.record_revision
+      const update=(session,seatId,marker)=>session.rpc('customer_change',{shop,branch:seatId,person:shared,
+        expected:revision,operation:'edit',fields:{name:'Ficha compartida entre sedes',document_type:'passport',district:marker},confirmed:true})
+      const label='Actualización de '+role
+      const winner=await update(api,seat,label)
+      assert.equal(winner.data,shared,role+' edición autorizada')
+      const stale=await update(owner,branch,'Escritura anterior')
+      assert.equal(stale.error?.code,'P4090','Versión ajena a '+role)
+      const final=await checked(owner.rpc('customer_profile',{shop,branch,person:shared}),'Guardado de '+role)
+      assert.equal(final.record_revision,revision+1)
+      assert.equal(final.district,label)
+    }
     if(role!=='owner'){
       const denied=await api.rpc('customer_profile',{shop,branch:role==='manager'?branch:secondBranch,person:customer})
       assert.equal(denied.error?.code,'42501')
