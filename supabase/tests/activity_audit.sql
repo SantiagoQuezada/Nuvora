@@ -17,7 +17,7 @@ begin
   perform public.assign_staff(shop,manager_id,'manager');
   perform public.assign_staff(shop,staff_id,'operator');
   secondary:=public.open_branch(shop,'Otra sucursal',null,null,null,null);
-  insert into public.customers(laundry_id,name) values(shop,'Cliente de prueba') returning id into customer;
+  customer:=public.customer_change(shop,null,null,null,'create','{"name":"Cliente de prueba","document_type":"cedula"}',false);
   service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','20',
     'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
     'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='kg')));

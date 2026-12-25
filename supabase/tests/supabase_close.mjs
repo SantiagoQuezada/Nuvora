@@ -1,3 +1,4 @@
+import {checkCustomerAccess,checkCustomerRaces} from './support/customer_access.mjs'
 import assert from 'node:assert/strict'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -225,9 +226,13 @@ if(process.env.NUVORA_E2E_FIXTURE){
     await staff(session,{action:'change-initial-password',password},200)
     accounts[role]={email,password,id:account.userId}
   }
-  const {id:customer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E principal'}).select('id').single(),'Cliente E2E')
-  const {id:remoteCustomer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E secundario'}).select('id').single(),'Cliente de segunda sucursal E2E')
-  await checked(currentEmployee.from('customers').insert(Array.from({length:30},(_,index)=>({laundry_id:shop,name:'ZZ Cliente paginado '+String(index+1).padStart(2,'0')}))),'Clientes sintéticos de paginación')
+  const createContact=(name,document_no='')=>checked(currentEmployee.rpc('customer_change',{shop,branch,person:null,expected:null,
+    operation:'create',fields:{name,document_type:'passport',document_no},confirmed:false}),'Alta RPC de prueba')
+  const customer=await createContact('Cliente E2E principal','DOCX887766')
+  const remoteCustomer=await createContact('Cliente E2E secundario')
+  for(let i=1;i<=30;i++)await createContact('ZZ Cliente paginado '+String(i).padStart(2,'0'))
+  await checkCustomerAccess({client:()=>client(anon),accounts,owner:currentEmployee,shop,branch,secondBranch,customer,checked})
+  await checkCustomerRaces(currentEmployee,shop,branch)
   const {id:categoryId}=await checked(currentEmployee.from('catalog_categories').select('id').eq('laundry_id',shop).eq('name','Básico').single(),'Categoría comercial')
   const {id:unitId}=await checked(currentEmployee.from('catalog_units').select('id').eq('laundry_id',shop).eq('abbreviation','kg').single(),'Unidad comercial')
   const service=await checked(currentEmployee.rpc('save_commercial_catalog',{shop,kind:'services',target:null,operation:'save',fields:{name:'Lavado E2E',price:'100',category_id:categoryId,unit_id:unitId}}),'Servicio E2E')
@@ -242,7 +247,7 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const register=await cash('save',null,{branch,name:'Caja E2E'})
   const shift=await cash('open',register,{request:crypto.randomUUID(),fund:100})
   await bill('collect',{order,invoice,expected_revision:0,balance:100,mode:'full',key:crypto.randomUUID(),methods:[{method:'cash',amount:100}],cash_shift:shift})
-  const {id:advanceCustomer}=await checked(currentEmployee.from('customers').insert({laundry_id:shop,name:'Cliente E2E anticipo'}).select('id').single(),'Cliente E2E del anticipo')
+  const advanceCustomer=await createContact('Cliente E2E anticipo')
   const raceClient=await checked(currentEmployee.rpc('customer_change',{shop,branch,person:null,expected:null,
     operation:'create',fields:{name:'Cliente paralelo de prueba',document_type:'passport'},confirmed:false}),'Alta concurrente de cliente')
   const patchClient=label=>currentEmployee.rpc('customer_change',{shop,branch,person:raceClient,expected:0,

@@ -60,11 +60,21 @@ async function auditWorkspace(page,info){
         await open(page,label,path)
         await expect(page.getByRole('main')).toBeVisible()
         await expect(page.getByText(/^(?:Cargando módulo|Consultando órdenes|Consultando clientes)…$/i)).toHaveCount(0)
+        const contrastTarget=theme==='claro'&&['catalog','reports'].includes(path)
+          ?page.locator(path==='catalog'?'.catalog-heading .primary':'.billing-results-header .workspace-secondary'):null
+        if(contrastTarget)await expect(contrastTarget).toBeVisible()
         const result=await page.evaluate(async()=>{
           const report=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})
           const rules=entries=>entries.map(rule=>({id:rule.id,targets:rule.nodes.map(node=>node.target)}))
           return {violations:rules(report.violations),incomplete:rules(report.incomplete),overflow:document.documentElement.scrollWidth>innerWidth}
         })
+        if(contrastTarget){
+          const failures=result.violations.filter(v=>v.id==='color-contrast').flatMap(v=>v.targets)
+          for(const selectors of failures){
+            const found=await contrastTarget.evaluate((node,selector)=>node.matches(selector),selectors[0])
+            expect(found,'Contraste del botón de '+label+' en '+viewport.width+' px').toBe(false)
+          }
+        }
         reports.push({path,theme,width:viewport.width,...result})
       }
     }

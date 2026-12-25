@@ -14,7 +14,7 @@ export async function loadLegacySalesData(shop: string, branch:string|undefined,
     async function loadCustomers() {
       const rows: Customer[] = []
       for (let start=0;;start+=250) {
-        const batch = await result(supabase.from('customers').select('id,name,phone,document_no,archived').eq('laundry_id',shop)
+        const batch = await result(supabase.from('customer_contacts').select('id,name,phone,document_no,archived').eq('laundry_id',shop)
           .order('id').range(start,start+249).abortSignal(signal).returns<Customer[]>())
         rows.push(...(batch??[]))
         if ((batch?.length??0)<250) return rows.sort((left,right)=>left.name.localeCompare(right.name,'es'))
