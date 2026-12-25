@@ -65,6 +65,15 @@ async function auditWorkspace(page,info){
           const rules=entries=>entries.map(rule=>({id:rule.id,targets:rule.nodes.map(node=>node.target)}))
           return {violations:rules(report.violations),incomplete:rules(report.incomplete),overflow:document.documentElement.scrollWidth>innerWidth}
         })
+        if(theme==='claro'&&['catalog','reports'].includes(path)){
+          const button=path==='catalog'?'.catalog-heading .primary':'.billing-results-header .workspace-secondary'
+          await expect(page.locator(button)).toBeVisible()
+          const failures=result.violations.filter(v=>v.id==='color-contrast').flatMap(v=>v.targets)
+          for(const selectors of failures){
+            const found=await page.locator(button).evaluate((node,selector)=>node.matches(selector),selectors[0])
+            expect(found,'Contraste del botón de '+label+' en '+viewport.width+' px').toBe(false)
+          }
+        }
         reports.push({path,theme,width:viewport.width,...result})
       }
     }

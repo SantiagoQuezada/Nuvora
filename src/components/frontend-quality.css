@@ -101,3 +101,19 @@
 .reference-users .history-directory h2 small,
 .reference-users .expense-board .expense-filters label { color: var(--nuvora-muted); }
 .reference-users[data-theme="dark"] .row-end { color: #6ee7b7; }
+
+/* Keep text contrast during loading and while an export has no rows. */
+.reference-users[data-theme="light"] .catalog-heading .primary[data-action="create"] {
+  background: #1d4ed8;
+  color: #fff;
+}
+.reference-users[data-theme="light"] :is(.catalog-heading .primary[data-action="create"],.billing-results-header .workspace-secondary):disabled {
+  opacity: 1;
+  background: #e2e8f0;
+  color: #334155;
+  border-color: #94a3b8;
+}
+.reference-users[data-theme="light"] .billing-results-header .workspace-secondary:enabled {
+  color: #162438;
+  background: #fff;
+}

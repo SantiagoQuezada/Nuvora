@@ -11,8 +11,7 @@ begin
   shop:=public.create_laundry('Regresión operativa','DOP');
   select id into strict principal from public.branches where laundry_id=shop and is_main;
   second_branch:=public.open_branch(shop,'Sede de pruebas','Calle de prueba',null,null,null);
-  insert into public.customers(laundry_id,name,document_type,document_no,phone)
-    values(shop,'Cliente inicial','passport','PRUEBA123','8090000000') returning id into customer;
+  customer:=public.customer_change(shop,principal,null,null,'create','{"name":"Cliente inicial","document_type":"passport","document_no":"PRUEBA123","phone":"8090000000"}',false);
   service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado de prueba','price','100',
     'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
     'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='pieza')));
@@ -24,7 +23,7 @@ begin
   end if;
   perform public.expense_command(shop,second_branch,'void',jsonb_build_object('id',expense,'revision',0,'key',gen_random_uuid(),'reason','Anulación de prueba'));
   if not exists(select from public.expenses where id=expense and state='voided') then raise exception 'El gasto no se anuló'; end if;
-  update public.customers set name='Cliente actualizado' where id=customer;
+  perform public.customer_change(shop,principal,customer,0,'edit','{"name":"Cliente actualizado","document_type":"passport","document_no":"PRUEBA123","phone":"8090000000"}',false);
   items:=jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1));
   first_order:=public.create_branch_order(shop,principal,customer,now()+interval '1 day','normal','',items);
   perform public.save_commercial_catalog(shop,'services',service,'toggle','{"active":false}');
@@ -42,7 +41,7 @@ begin
     where id=customer and name='Cliente actualizado' and orders_count=1) then
     raise exception 'El directorio no conservó los cambios de cliente y sucursal';
   end if;
-  update public.customers set archived=true where id=customer;
+  perform public.customer_change(shop,principal,customer,1,'archive','{}',false);
   if exists(select from public.customer_account_directory(shop,null,false,0) where id=customer)
     or not exists(select from public.customer_account_directory(shop,null,true,0) where id=customer and orders_count=2) then
     raise exception 'El cliente archivado perdió su historial o siguió en el directorio activo';

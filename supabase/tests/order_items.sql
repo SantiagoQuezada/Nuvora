@@ -10,9 +10,8 @@ begin
   reset role;
   delete from nuvora_private.cash_ledger_enabled where laundry_id=shop;
   set local role authenticated;
-  insert into public.customers(laundry_id,name,document_type,document_no)
-    values(shop,'Cliente pasaporte','passport','TEST12345') returning id into customer;
-  insert into public.customers(laundry_id,name,document_type,document_no) values(shop,'Cliente cédula','cedula','TEST12345');
+  customer:=public.customer_change(shop,null,null,null,'create','{"name":"Cliente pasaporte","document_type":"passport","document_no":"00112345678"}',false);
+  perform public.customer_change(shop,null,null,null,'create','{"name":"Cliente cédula","document_type":"cedula","document_no":"00112345678"}',false);
   if not exists(select 1 from public.client_directory(shop) where id=customer and document_type='passport') then raise exception 'document not returned'; end if;
   weight:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','10.25',
     'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),

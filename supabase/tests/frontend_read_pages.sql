@@ -18,8 +18,8 @@ begin
   perform public.assign_staff_branches(shop,manager_id,array[second_seat]);
   perform public.assign_staff(shop,courier_id,'courier');
   perform public.assign_staff_branches(shop,courier_id,array[main_seat]);
-  insert into public.customers(laundry_id,name,phone) values(shop,'María García','8095550123') returning id into customer;
-  insert into public.customers(laundry_id,name) select shop,'Cliente '||lpad(i::text,3,'0') from generate_series(1,56) i;
+  customer:=public.customer_change(shop,main_seat,null,null,'create','{"name":"María García","phone":"8095550123","document_type":"cedula"}',false);
+  perform public.customer_change(shop,null,null,null,'create',jsonb_build_object('name','Cliente '||lpad(i::text,3,'0'),'document_type','cedula'),false) from generate_series(1,56) i;
   service:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','25',
     'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
     'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='kg')));

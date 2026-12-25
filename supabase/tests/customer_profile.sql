@@ -43,7 +43,7 @@ begin
     perform public.customer_change(shop,main_seat,null,null,'create','{"name":"Otro","document_type":"cedula","document_no":"XYZ987"}',true);
     raise exception 'Cédula inválida';
   exception when invalid_parameter_value then null;end;
-  insert into public.customers(laundry_id,name) select shop,'Zeta '||i from generate_series(1,31) i;
+  perform public.customer_change(shop,null,null,null,'create',jsonb_build_object('name','Zeta '||i,'document_type','cedula'),false) from generate_series(1,31) i;
   first_page:=public.customer_page(shop,null,'Zeta',0,'active','orders',true);
   second_page:=public.customer_page(shop,null,'Zeta',25,'active','orders',false);
   if jsonb_array_length(first_page->'rows')<>25 or jsonb_array_length(second_page->'rows')<>6 or exists(

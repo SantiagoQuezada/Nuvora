@@ -13,7 +13,7 @@ begin
     'category_id',public.expense_read(shop,expense_branch,'categories','{}')->0->>'id','amount','10',
     'spent_on',(now() at time zone 'America/Santo_Domingo')::date));
   perform public.assign_staff(shop,'00a60001-0000-4000-8000-000000000002','courier');
-  insert into public.customers(laundry_id,name) values(shop,'Cliente sintético') returning id into c;
+  c:=public.customer_change(shop,null,null,null,'create','{"name":"Cliente sintético","document_type":"cedula"}',false);
   s:=public.save_commercial_catalog(shop,'services',null,'save',jsonb_build_object('name','Lavado','price','10',
     'category_id',(select id from public.catalog_categories where laundry_id=shop and name='Básico'),
     'unit_id',(select id from public.catalog_units where laundry_id=shop and abbreviation='kg')));

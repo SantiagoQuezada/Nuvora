@@ -20,7 +20,7 @@ begin
   select id into branch from public.branches where laundry_id=shop and is_main;
   insert into public.branches(laundry_id,name) values(shop,'Segunda sede de integración') returning id into second;
   insert into public.memberships(laundry_id,user_id,role) values(shop,cashier,'cashier');
-  insert into public.customers(laundry_id,name) values(shop,'Cliente integración') returning id into customer;
+  customer:=public.customer_change(shop,null,null,null,'create','{"name":"Cliente integración","document_type":"cedula"}',false);
   insert into public.services(laundry_id,name,unit,price) values(shop,'Prenda de prueba','pieza',100) returning id into pieces;
   insert into public.services(laundry_id,name,unit,price,available_everywhere) values(shop,'Lavado de prueba','kg',40,false) returning id into kilos;
   insert into public.catalog_service_branches values(shop,kilos,branch);
@@ -197,7 +197,7 @@ begin
     raise exception 'El canje o la primera compra siguen disponibles tras emitir: %',result;
   end if;
 
-  insert into public.customers(laundry_id,name) values(shop,'Cliente para prioridades') returning id into new_customer;
+  new_customer:=public.customer_change(shop,null,null,null,'create','{"name":"Cliente para prioridades","document_type":"cedula"}',false);
   promo:=jsonb_build_object('status','active','mode','automatic','starts_on',day-1,'ends_on',day+1,'weekdays',array[1,2,3,4,5,6,7]);
   perform public.manage_catalog_campaign(shop,'promotion','save',null,promo||jsonb_build_object('name','Primera cortesía','discount_id',f->>'full','priority',30));
   perform public.manage_catalog_campaign(shop,'promotion','save',null,promo||jsonb_build_object('name','Segunda exclusiva','discount_id',f->>'low','priority',20));

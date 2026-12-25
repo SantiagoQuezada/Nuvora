@@ -34,7 +34,7 @@ export async function loadReferencedCustomers(shop:string,ids:string[]){
   const unique=[...new Set(ids)]
   const rows:Customer[]=[]
   for(let start=0;start<unique.length;start+=100){
-    const {data,error}=await client().from('customers').select('id,name,phone,document_no,archived').eq('laundry_id',shop).in('id',unique.slice(start,start+100)).returns<Customer[]>()
+    const {data,error}=await client().from('customer_contacts').select('id,name,phone,document_no,archived').eq('laundry_id',shop).in('id',unique.slice(start,start+100)).returns<Customer[]>()
     if(error)throw Error('No se pudieron consultar los clientes asignados.')
     rows.push(...data)
   }
