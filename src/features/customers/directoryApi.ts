@@ -2,7 +2,7 @@ import {client,result} from '../../lib/supabase'
 import type {Contact,Customer,CustomerProfile,DirectoryStats} from './customerTypes'
 
 type CustomerRow=Partial<Contact> & {id:string;name:string;created_at:string|null;orders_count:number;last_order:string|null;archived:boolean;record_revision:number}
-function mapContact(row:CustomerRow):Customer {
+export function mapContact(row:CustomerRow):Customer {
   const day=row.created_at?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santo_Domingo'}).format(new Date(row.created_at)):'Sin registro'
   return {...row,phone:row.phone??'',email:row.email??'',address:row.address??'',district:row.district??'',
     document_no:row.document_no??'',createdAt:day,totalOrders:row.orders_count,lastOrder:row.last_order,totalSpent:0}

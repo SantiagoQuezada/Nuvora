@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {ArrowLeft,ArrowRight,ClipboardCheck,FileLock2} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -152,7 +153,7 @@ export function CashClosures({shop,actor,branch,branches,chooseBranch,section,ve
       </div>
       {invalid&&<p role="alert" className="management-alert cash-message">La fecha final debe ser igual o posterior a la inicial.</p>}
       {(current?.error||detailError)&&<p role="alert" className="management-alert cash-message">{current?.error||detailError}</p>}
-      {!invalid&&!current&&<p className="muted cash-message" role="status">Consultando Caja…</p>}
+      {!invalid&&!current&&<Skeleton kind="list">Consultando Caja…</Skeleton>}
       {data?.rows.length===0&&<p className="muted cash-message">No hay registros para los filtros seleccionados.</p>}
       {!!data?.rows.length&&<div className="cash-shift-list">{data.rows.slice(0,closurePageSize).map(row=>
         <article key={row.id} className="cash-card cash-close-history">

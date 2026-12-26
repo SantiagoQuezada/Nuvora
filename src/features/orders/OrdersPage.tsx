@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {priceSourceLabels} from '../catalog/catalogIntegrationApi'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
@@ -106,7 +107,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
     {finance.kind==='error'&&<p className="error" role="alert">No se pudo verificar el estado financiero. <button className="secondary" onClick={retryFinance}>Reintentar</button></p>}
     <section className="panel orders-panel">
       <h2 className="flex items-center gap-2"><ClipboardList size={17}/> Órdenes <small className="muted">{pending||invalidDates||remote?.error?'—':`(${matchingCount} resultados)`}</small></h2>
-      {pending&&!invalidDates&&<p className="module-loading" role="status">Consultando órdenes…</p>}
+      {pending&&!invalidDates&&<Skeleton kind="table">Consultando órdenes…</Skeleton>}
       {!pending&&remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={retryFinance}>Reintentar</button></p>}
       <div className="overflow-x-auto" role="region" aria-label="Listado de órdenes" tabIndex={0}><table className="orders-data-table"><thead><tr>{['Orden','Cliente','Servicios','Estado','Fecha est.','Total','Pago','Acción'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{pageOrders.map(order=>{

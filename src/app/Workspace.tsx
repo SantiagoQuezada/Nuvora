@@ -1,3 +1,4 @@
+import {Skeleton} from '../components/Loading'
 import {billingApi,billingOverview,type BillingOverview} from '../features/billing/billingApi'
 import type {InvoiceLink,SalesLink} from '../features/billing/BillingPage'
 import {BranchControls,useBranches} from '../features/branches/BranchScope'
@@ -24,7 +25,7 @@ const Team=lazy(()=>import('../features/team/Team').then(m=>({default:m.Team})))
 const BillingPage=lazy(()=>import('../features/billing/BillingPage').then(m=>({default:m.BillingPage})))
 const BillingReport=lazy(()=>import('../features/billing/BillingReport').then(m=>({default:m.BillingReport})))
 const ServiceTaxSettings=lazy(()=>import('../features/billing/ServiceTaxSettings').then(m=>({default:m.ServiceTaxSettings})))
-const loadingModule=<p className="panel module-loading" role="status">Cargando módulo…</p>
+const loadingModule=<Skeleton kind="panel">Cargando módulo…</Skeleton>
 
 export function Workspace({ laundry, actor, role, profile, displayName,refreshProfile,photo,companyPage }: { laundry: Laundry; actor:string; role: Role; profile: React.ReactNode; displayName:string;refreshProfile:()=>void;photo?:string;companyPage?:React.ReactNode }) {
   const scope=useBranches(laundry.id,role)
@@ -103,29 +104,29 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
     const names=new Map(scope.multiple?scope.branches?.map(b=>[b.id,b.name]):[])
     return {...currentData,orders:currentData.orders.map(order=>({...order,branchName:names.get(order.branch_id??'')}))}
   },[currentData,scope.multiple,scope.branches])
-  const financialStatus=billingError?<p role="alert">No se pudo consultar el registro de facturación.</p>:<p role="status">Consultando facturación…</p>
+  const financialStatus=billingError?<p role="alert">No se pudo consultar el registro de facturación.</p>:<Skeleton kind="panel">Consultando facturación…</Skeleton>
   const report=overview?.enabled?<BillingReport key={billingScope+':'+billingRevision} laundry={laundry} branch={branchId} branchName={scope.branches?.find(branch=>branch.id===branchId)?.name}/>:overview?<SalesPanel key={branchId??'todas'} branchId={branchId} laundry={laundry}/>:financialStatus
   if (courier) return <main className="courier-workspace">
     <BranchControls shop={laundry.id} role={role} scope={scope}/>
     {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
-    {!scope.branches && <p role="status">Consultando sucursales…</p>}
+    {!scope.branches && <Skeleton kind="panel">Consultando sucursales…</Skeleton>}
     {scope.branches && <Suspense fallback={loadingModule}><CourierWorkspace key={branchId??'todas'} laundry={laundry} branchId={branchId} refresh={refresh} /></Suspense>}
   </main>
   return <WorkspaceLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo}
       inProcessCount={scopedCounts?.washing??0} readyOrdersCount={scopedCounts?.ready??0} activeDeliveriesCount={scopedCounts?.inTransit??0}>
       <Suspense fallback={loadingModule}>
-      {!scope.branches?<p className="panel" role={scope.error?'alert':'status'}>{scope.error||'Consultando sucursales…'}{scope.error&&<button className="secondary" onClick={()=>void scope.load().catch(()=>undefined)}>Reintentar</button>}</p>:<>
+      {!scope.branches&&!scope.error?<Skeleton kind="form">Consultando sucursales…</Skeleton>:!scope.branches?<p className="panel" role={scope.error?'alert':'status'}>{scope.error||'Consultando sucursales…'}{scope.error&&<button className="secondary" onClick={()=>void scope.load().catch(()=>undefined)}>Reintentar</button>}</p>:<>
       {accountModule?<>{companyPage}<BranchControls shop={laundry.id} role={role} scope={scope} manageRetirement/></>:tab!=='Catálogo'&&tab!=='Caja'&&<BranchControls shop={laundry.id} role={role} scope={scope}/>}
       {tab==='Caja'&&(role==='owner'||role==='manager'||role==='cashier')&&<CashPage key={laundry.id} actor={actor} laundry={laundry} role={role} branches={scope.available} selectedBranch={branchId}/>}
       {tab==='Catálogo'&&role==='owner'&&<CatalogPage laundry={laundry} onChange={refresh}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
       {tab==='Clientes'&&<Customers canWrite={role!=='operator'} key={branchId??'todas'} laundry={laundry} branchId={branchId} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
-      {tab==='Historial' && <Customers key={branchId??'todas'} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}
+      {tab==='Historial' && <Customers canWrite={role!=='operator'} key={JSON.stringify([laundry.id,branchId,role,scope.branches?.map(b=>b.id),historyCustomer])} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}
         openReceivable={branchId&&overview?.enabled&&(manager||role==='cashier')?id=>{setSalesHistory(undefined);setSalesOrder({id,advance:false,branch:branchId});setTab('Ventas')}:undefined}/>}
       {manager && scope.branches && tab==='Usuarios' && <Team key={branchId??'todas'} branchId={branchId} branches={scope.branches} canCreate={scope.canWrite} manager={role==='manager'} laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
       <div hidden={accountModule||tab==='Usuarios'||tab==='Clientes'||tab==='Historial'||tab==='Catálogo'||tab==='Caja'}>
       {error && <p role="alert" className="error">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
-      {!data && !error && <p role="status">Cargando datos…</p>}
+      {!data && !error && <Skeleton kind="metrics">Cargando datos…</Skeleton>}
       {data && <>
         {tab === 'Dashboard' && <div className="stack"><section className="panel"><h2>Actividad de los pedidos recientes</h2><div className="stats dashboard-stats">
           <div><span>En operación</span><strong>{scopedCounts?scopedCounts.received+scopedCounts.washing:'—'}</strong></div>

@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {RotateCcw} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {money} from '../../lib/formatting'
@@ -132,7 +133,7 @@ export function CorrectionDialog({target,api,branch,recovery,record,resolved,clo
     onCancel={e=>{e.preventDefault();dismiss()}}>
     <header className="billing-dialog-title"><span className="billing-icon"><RotateCcw size={20}/></span><div><h2 id="correction-title">{target.kind==='credit'?'Nota de crédito':'Corregir cobro'}</h2>
     <p>{target.label}</p></div></header>
-    {!options&&!error&&<p role="status">Consultando importes disponibles…</p>}
+    {!options&&!error&&<Skeleton kind="form">Consultando importes disponibles…</Skeleton>}
     {options&&!options.choices.length&&!options.canVoid&&<p>Este documento no tiene movimientos disponibles para corregir.</p>}
     <form onSubmit={submit}>
       {recovery&&!review&&<p role="status">Reingresa los datos originales para reintentar esta solicitud.</p>}

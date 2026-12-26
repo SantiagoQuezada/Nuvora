@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {ArrowLeft,ArrowRight,BadgePercent,Copy,Ellipsis,Pencil,Plus,Search} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -72,7 +73,7 @@ export function DiscountCatalog({laundry}:{laundry:Laundry}){
           {Object.entries(statuses).map(([id,label])=><option key={id} value={id}>{label}</option>)}</ManagementSelect></label>
       </div>
       {error&&<p role="alert" className="management-alert">{error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
-      {!rows&&!error&&<p role="status" className="catalog-empty muted">Cargando descuentos…</p>}
+      {!rows&&!error&&<Skeleton kind="list">Cargando descuentos…</Skeleton>}
       {rows&&(!list.length?<p className="catalog-empty muted">{rows.length?'No se encontraron descuentos con estos filtros.':'Aún no hay descuentos configurados.'}</p>:
         <div className="catalog-table"><table>
           <thead><tr>{['Código','Nombre','Tipo','Valor','Alcance','Vigencia','Estado','Acciones'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>

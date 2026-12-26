@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import { useEffect,useState } from 'react'
 import { ActionForm, Empty, field } from '../../components/Actions'
 import type { DeliveryStatus, Laundry } from '../../lib/models'
@@ -55,7 +56,7 @@ export function Deliveries({ laundry,branchId,branches,refresh }: {
       <label>Estado<select value={filter} onChange={event => setFilter(event.target.value as DeliveryStatus|'')}><option value="">Todos</option>
         {Object.entries(labels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
       </select></label></div>
-      {agenda.loading?<p role="status" className="module-loading">Consultando agenda…</p>:agenda.error?<p role="alert">{agenda.error} <button className="secondary" onClick={agenda.reload}>Reintentar</button></p>:agenda.rows.length ? <ul className="rows">{agenda.rows.map(item => <li key={item.id}>
+      {agenda.loading?<Skeleton kind="list">Consultando agenda…</Skeleton>:agenda.error?<p role="alert">{agenda.error} <button className="secondary" onClick={agenda.reload}>Reintentar</button></p>:agenda.rows.length ? <ul className="rows">{agenda.rows.map(item => <li key={item.id}>
         <div><strong>{item.direction === 'pickup' ? 'Retiro' : 'Entrega'} · {item.contact_name}</strong>
           <p>{item.address}</p>{item.branchName&&<p className="muted">{item.branchName}</p>}<p className="muted">{new Date(item.scheduled_at).toLocaleString('es')} · {labels[item.status]}{item.phone && ' · ' + item.phone}</p>
           <p className="muted">{item.courier_id ? 'Repartidor asignado' : 'Sin repartidor'}</p>

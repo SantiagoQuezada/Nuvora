@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,Banknote,Building2,ClipboardList,CircleCheck,Clock3,ClipboardCheck,FileLock2,History,LayoutGrid,Pencil,Plus,Power,RefreshCw,Search,UsersRound,Wallet} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -212,7 +213,7 @@ export function CashPage({laundry,actor,role,branches,selectedBranch}:{laundry:L
       {invalidRange&&<p className="management-alert cash-message" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
       {current?.error&&<p className="management-alert cash-message" role="alert">{current.error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
       {actionError&&<p className="management-alert cash-message" role="alert">{actionError}</p>}
-      {!invalidRange&&!current&&<p className="cash-message muted" role="status">Consultando cajas y turnos…</p>}
+      {!invalidRange&&!current&&<Skeleton kind="metrics">Consultando cajas y turnos…</Skeleton>}
       {data?.total===0&&<p className="cash-message muted">{displaysRegisters?'No hay cajas para mostrar con estos filtros.':section==='shifts'?'No hay turnos abiertos para mostrar.':'No hay turnos que coincidan con estos filtros.'}</p>}
       {displaysRegisters&&!!data?.registers.length&&<div className="cash-card-grid">{data.registers.map(register=>
         <article className="cash-card" key={register.id}>

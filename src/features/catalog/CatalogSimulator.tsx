@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react'
 import {AlertCircle,Calculator,Plus,Search,X} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -89,7 +90,7 @@ export function CatalogSimulator({laundry}:{laundry:Laundry}){
         <h3>Simulador comercial</h3><p className="muted">Estima el precio y los beneficios. Las condiciones se vuelven a validar al realizar la operación.</p>
       </div></header>
       {optionsError&&<p className="management-alert" role="alert">{optionsError} <button className="secondary" onClick={()=>setAttempt(n=>n+1)}>Reintentar</button></p>}
-      {!options&&!optionsError&&<p className="catalog-empty" role="status">Cargando sucursales y clientes…</p>}
+      {!options&&!optionsError&&<Skeleton kind="panel">Cargando sucursales y clientes…</Skeleton>}
       {options&&<form className="management-form catalog-insight-content" onSubmit={submit}>
         {error&&<p role="alert" className="management-alert"><AlertCircle size={17}/>{error}</p>}
         <fieldset className="management-fields" disabled={running}>

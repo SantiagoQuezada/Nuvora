@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import { ClipboardList, Plus, Trash2, X } from 'lucide-react'
@@ -117,7 +118,7 @@ export function OrderEditor({customers,services,currency,close,save,order,quote,
             <span><strong>{service.name}</strong><small>{money(service.price,currency)} / {service.unit}</small>{service.price_source&&<small>{priceSourceLabels[service.price_source]}</small>}</span><Plus size={15}/>
           </button>)}</div>
           {quote&&!customerId&&<p className="muted">Selecciona un cliente para consultar los servicios de la sucursal.</p>}
-          {quote&&customerId&&!quoteState&&<p className="muted" role="status">Consultando disponibilidad y precios…</p>}
+          {quote&&customerId&&!quoteState&&<Skeleton kind="form">Consultando disponibilidad y precios…</Skeleton>}
           {quoteState?.error&&<p className="error" role="alert">{quoteState.error} <button type="button" className="secondary" onClick={()=>setVersion(value=>value+1)}>Reintentar</button></p>}
           {!catalog.length&&(!quote||quoteState?.prices)&&<p className="muted">No hay servicios disponibles para esta sucursal.</p>}
         </section>

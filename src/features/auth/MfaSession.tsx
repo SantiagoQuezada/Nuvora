@@ -1,3 +1,4 @@
+import {Launch} from '../../components/Loading'
 import {useEffect,useState,type ReactNode} from 'react'
 import type {Session} from '@supabase/supabase-js'
 import {ActionForm,field} from '../../components/Actions'
@@ -26,10 +27,11 @@ export function MfaSession({session,children}:{session:Session;children:ReactNod
   },[session.access_token,attempt])
 
   if(factors?.length===0&&!error)return children
+  if(!factors&&!error)return <Launch message="Comprobando la seguridad de tu cuenta…"/>
   return <main className="gate"><section className="panel">
     <h1>Verifica tu identidad</h1>
     {error?<p role="alert">{error} <button className="secondary" onClick={()=>setAttempt(n=>n+1)}>Reintentar</button></p>:
-      !factors?<p role="status">Comprobando la seguridad de tu cuenta…</p>:
+      !factors?null:
       <ActionForm label="Verificar autenticador" onSubmit={async data=>{
         const code=field(data,'code')
         if(!/^\d{6}$/.test(code))throw Error('Introduce el código de seis dígitos.')

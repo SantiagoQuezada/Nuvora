@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {money} from '../../lib/formatting'
 import type {Laundry} from '../../lib/models'
@@ -80,7 +81,7 @@ export function BillingReport({laundry,branch,branchName}:{laundry:Laundry;branc
       <button className="secondary" type="button" onClick={()=>setRange(period(30))}>Últimos 30 días</button>
       {!valid&&<p role="alert" className="billing-field-error">Selecciona dos fechas en orden, con un máximo de 366 días entre ellas.</p>}
     </fieldset>
-    {valid&&(!rows?<p role="status">Cargando movimientos…</p>:report?.error?<p role="alert">No se pudieron cargar los movimientos.</p>:!rows.length?<p>Sin movimientos en este período.</p>:<>
+    {valid&&(!rows?<Skeleton kind="chart">Cargando movimientos…</Skeleton>:report?.error?<p role="alert">No se pudieron cargar los movimientos.</p>:!rows.length?<p>Sin movimientos en este período.</p>:<>
       <ActivityChart rows={rows} range={range}/>
       <div className="overflow-x-auto"><table><thead><tr>{columns.map(column=><th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>
         {rows.map(row=><tr key={row.day+row.currency}><td>{row.day}</td><td>{row.currency}</td>

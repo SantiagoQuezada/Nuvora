@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,BadgePercent,Building2,Calculator,Copy,Ellipsis,Eye,Layers3,ListChecks,Megaphone,Pencil,Plus,Ruler,Search,Tags,Ticket} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -151,7 +152,7 @@ export function CatalogPage({laundry,onChange}:{laundry:Laundry;onChange:()=>Pro
       </div>}
       {error&&<p className="management-alert" role="alert">{error} <button className="secondary" onClick={()=>setVersion(value=>value+1)}>Reintentar</button></p>}
       {actionError&&<p className="management-alert" role="alert">{actionError}</p>}
-      {waiting&&<p className="catalog-empty muted" role="status">Cargando {tab.label.toLowerCase()}…</p>}
+      {waiting&&<Skeleton kind="table">Cargando {tab.label.toLowerCase()}…</Skeleton>}
       {!waiting&&!error&&(records?.length?<div className="catalog-table"><table>
         <thead><tr>{headers.map(header=><th key={header} scope="col">{header}</th>)}</tr></thead>
         <tbody>{records.map(entry=><tr key={entry.id}>

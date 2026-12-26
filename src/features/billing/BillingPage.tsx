@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {Laundry} from '../../lib/models'
 import {money} from '../../lib/formatting'
@@ -157,7 +158,7 @@ export function BillingPage({laundry,branch,sales=false,onMovement,apiOverride,o
       {!sales&&<InvoiceFilters documentDates={tab==='issued'||tab==='credit_notes'} condition={tab==='drafts'||tab==='issued'} filters={filters} change={value=>{setFilters(value);setPage(0)}}/>}
       {error&&<div role="alert" className="billing-message is-error"><span>{error}</span><button className="secondary" onClick={()=>setVersion(v=>v+1)}>Actualizar</button></div>}
       {notice&&<p className="billing-message is-success" role="status">{notice}</p>}
-      {loading&&<p className="billing-empty" role="status">Cargando {activeTab.label.toLowerCase()}…</p>}
+      {loading&&<Skeleton kind="table">Cargando {activeTab.label.toLowerCase()}…</Skeleton>}
       {!loading&&!error&&!count&&<div className="billing-empty">
         <activeTab.icon size={24} aria-hidden="true"/>
         <strong>{search.trim()?'La búsqueda no encontró coincidencias.':activeTab.empty}</strong>

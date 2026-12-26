@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,BadgePercent,Clock3,Copy,Ellipsis,Pencil,Plus,Search,Ticket,X} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -42,7 +43,7 @@ function History({row,entity,laundry,close}:{row:CampaignRow;entity:CampaignEnti
     <header className="management-heading"><span className="management-icon"><Clock3 size={20}/></span><div>
       <h2 id="campaign-history-title">Historial de canjes</h2><p>{row.code}{isCampaign(row)?' · '+row.name:''}</p></div>
       <button type="button" aria-label="Cerrar" onClick={close}><X size={19}/></button></header>
-    {!result&&<p role="status" className="catalog-empty muted">Consultando canjes…</p>}
+    {!result&&<Skeleton kind="list">Consultando canjes…</Skeleton>}
     {result?.error&&<p role="alert" className="catalog-empty">{result.error} <button className="secondary" onClick={()=>setRetry(n=>n+1)}>Reintentar</button></p>}
     {result?.rows&&(result.rows.length?<div className="catalog-table"><table>
       <thead><tr>{['Factura','Cupón','Descontado','Canje y estado'].map(value=><th key={value} scope="col">{value}</th>)}</tr></thead>
@@ -129,7 +130,7 @@ export function CampaignCatalog({entity,laundry}:{entity:CampaignEntity;laundry:
             :loaded?.campaigns.filter(row=>row.mode==='coupon').map(row=><option value={row.id} key={row.id}>{row.name}</option>)}</ManagementSelect></label>
       </div>
       {err&&<p className="management-alert" role="alert">{err} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
-      {!loaded&&!err&&<p role="status" className="catalog-empty muted">Cargando {title.toLowerCase()}…</p>}
+      {!loaded&&!err&&<Skeleton kind="list">Cargando {title.toLowerCase()}…</Skeleton>}
       {loaded&&(!result.length?<p className="catalog-empty muted">{rows.length?'No hay resultados con estos filtros.':nothing}</p>:
         <div className="catalog-table"><table>
           <thead><tr>{['Código',entity==='promotion'?'Promoción':'Campaña',entity==='promotion'?'Beneficio':'Disponibles','Vigencia','Usos','Estado','Acciones'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>

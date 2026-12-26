@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {Building2,ShieldCheck} from 'lucide-react'
 import {field} from '../../components/Actions'
@@ -45,7 +46,7 @@ export function CompanySettings({company,role,refresh}:{company:Laundry;role:Rol
     </div>
     <AccountSecurity onVerified={()=>setFactorVersion(n=>n+1)}/>
     {loadError?<p className="management-alert" role="alert">{loadError} <button className="secondary" onClick={reload}>Reintentar</button></p>:
-      !administration?<p className="muted" role="status">Consultando la administración general…</p>:
+      !administration?<Skeleton kind="form">Consultando la administración general…</Skeleton>:
       (owner||administration.pending)&&<CompanyHandoff key={administration.pending?.id??'empty'} shop={company.id} owner={owner}
         administration={administration} factorVersion={factorVersion} refresh={()=>{reload();refresh()}}/>}
   </section>
@@ -76,7 +77,7 @@ function CompanyHandoff({shop,owner,administration,refresh,factorVersion}:{shop:
       {error&&<p className="management-alert" role="alert">{error} <button className="secondary" onClick={()=>{
         setError('');void verifiedTotp().then(setFactors).catch((failure:Error)=>setError(failure.message))
       }}>Reintentar</button></p>}
-      {!factors&&!error&&<p className="muted" role="status">Consultando el autenticador…</p>}
+      {!factors&&!error&&<Skeleton kind="form">Consultando el autenticador…</Skeleton>}
       {factors?.length===0&&<p className="muted">Configura y verifica tu autenticador en Seguridad de la cuenta.</p>}
       {!!factors?.length&&<ManagementForm validate={data=>{
         const errors:Record<string,string>={}

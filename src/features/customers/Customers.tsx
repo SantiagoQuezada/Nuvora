@@ -32,6 +32,7 @@ export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,sho
  const loading=completedKey!==requestKey
  const request=useCallback((search:string,page:number,state='active',sort='name')=>setCriteria(current=>current.search===search&&current.page===page&&!current.selected&&current.state===state&&current.sort===sort?current:{search,page,selected:'',state,sort}),[])
  useEffect(()=>{
+   if(showHistory&&criteria.selected){setCompletedKey(requestKey);return}
    const controller=new AbortController()
    const statsKey=laundry.id+':'+(branchId??'all')+':'+revision
    setError('')
@@ -73,16 +74,11 @@ export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,sho
        completedAt:d.completed_at,completedBy:d.completed_by_name,address:d.address})),
    }))
  },[laundry.id,branchId,branches])
- const loadFunds=useCallback(async(customer:Customer)=>{
-   const {data,error}=await client().rpc('customer_available_balances',{shop:laundry.id,branch:branchId??null,customer:customer.id})
-   if(error)throw Error('No se pudieron consultar los saldos a favor.')
-   return data as {currency:string;free:number;reserved:number}[]
- },[laundry.id,branchId])
  async function change(c:Customer|null,fields:Contact|null,confirmed=false){
    await changeCustomer(laundry.id,branchId,c,fields,confirmed)
    reload()
    void refresh().catch(()=>setError('Se guardó la ficha. Reintenta actualizar los indicadores.'))
  }
- if(showHistory)return <CustomerHistory remote={remote} customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history} loadFunds={loadFunds} openReceivable={openReceivable}/>
+ if(showHistory)return <CustomerHistory remote={remote} customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history} scope={{shop:laundry.id,branch:branchId,branches,commercial:canWrite}} openReceivable={openReceivable}/>
  return <Directory remote={remote} openHistory={openHistory} customers={rows} currency={laundry.currency} darkMode={darkMode} canArchive={canArchive} canWrite={canWrite} save={(form,c,confirmed)=>change(c,form,confirmed)} archive={c=>change(c,null)} history={history}/>
 }

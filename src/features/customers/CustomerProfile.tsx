@@ -6,7 +6,7 @@ export function orderDate(date:string|null){
   return date?new Intl.DateTimeFormat('es-DO',{dateStyle:'medium',timeZone:'America/Santo_Domingo'}).format(new Date(date)):'Sin órdenes'
 }
 
-export function CustomerProfile({customer,history}:{customer:Profile;history:()=>void}){
+export function CustomerProfile({customer,history}:{customer:Profile;history?:()=>void}){
   return <section className="client-summary">
     <header><UserRound aria-hidden="true" size={24}/><div><h3>{customer.name}</h3>
       <span>{customer.archived?'Archivado':'Activo'} · Registro {customer.createdAt}</span></div></header>
@@ -24,6 +24,6 @@ export function CustomerProfile({customer,history}:{customer:Profile;history:()=
           <div key={label}><dt>{label}</dt><dd>{money(value,row.currency)}</dd></div>)}
       </dl>)}
     </section>}
-    <button type="button" className="primary" onClick={history}><ClipboardList size={16}/> Ver historial</button>
+    {history&&<button type="button" className="primary" onClick={history}><ClipboardList size={16}/> Ver historial</button>}
   </section>
 }

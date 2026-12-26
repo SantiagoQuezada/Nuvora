@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {ArrowLeft,ArrowRight,BadgePercent,Building2,Clock3,ListChecks,Megaphone,Tags} from 'lucide-react'
 import {money} from '../../lib/formatting'
@@ -42,7 +43,7 @@ export function CatalogServiceDetail({shop,service,currency,back,open}:{shop:str
         {service.instructions&&<div><dt>Instrucciones</dt><dd>{service.instructions}</dd></div>}
       </dl>}
     </section>
-    {!current&&<p role="status" className="panel catalog-empty">Cargando condiciones comerciales…</p>}
+    {!current&&<Skeleton kind="profile">Cargando condiciones comerciales…</Skeleton>}
     {current?.error&&<p role="alert" className="management-alert">{current.error} <button className="secondary" onClick={()=>setAttempt(n=>n+1)}>Reintentar</button></p>}
     {data&&<>
       <div className="catalog-insight-grid">

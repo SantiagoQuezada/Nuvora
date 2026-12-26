@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {ArrowLeft,ArrowRight,ClipboardList,Coins} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -73,7 +74,7 @@ export function CashReconciliation({shop,branch,branches,changeBranch,version}:{
       </form>
       {error&&<p className="management-alert cash-message" role="alert">{error}</p>}
       {current?.error&&<p className="management-alert cash-message" role="alert">{current.error}</p>}
-      {!current&&<p className="muted cash-message" role="status">Consultando el libro de Caja…</p>}
+      {!current&&<Skeleton kind="list">Consultando el libro de Caja…</Skeleton>}
       {result&&<p className="muted cash-reconciliation-period">Período {result.from} a {result.to} · Hora de Santo Domingo</p>}
     </section>
     {result&&<>
