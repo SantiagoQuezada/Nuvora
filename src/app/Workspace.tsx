@@ -1,3 +1,4 @@
+import {useHistoryRoute} from '../features/customers/useHistoryRoute'
 import {Skeleton} from '../components/Loading'
 import {billingApi,billingOverview,type BillingOverview} from '../features/billing/billingApi'
 import type {InvoiceLink,SalesLink} from '../features/billing/BillingPage'
@@ -58,16 +59,15 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
   const accountModule=tab==='Empresa'
   const visiblePaths=allowedPaths(role)
   const currentPath=visiblePaths.find(path=>moduleRoutes[path]===tab)??visiblePaths[0]
-  useEffect(()=>{
-    window.history.replaceState(null,'',currentPath)
-  },[currentPath])
+  const historyScope=JSON.stringify([laundry.id,actor,branchId,role,scope.branches?.map(b=>b.id).sort()??[]])
+  const historyRoute=useHistoryRoute(historyScope,currentPath,setTab)
+  const historyCustomer=historyRoute.active?.person
+  const fromClients=historyRoute.active?.origin==='Clientes'
   const [dark, setDark] = useState(false)
-  const [historyCustomer,setHistoryCustomer] = useState<string>()
   useEffect(()=>{
     setSalesOrder(undefined)
     setSalesHistory(undefined)
     setInvoiceLink(undefined)
-    setHistoryCustomer(undefined)
     setTaxBranch(undefined)
   },[billingScope])
   const kind=tab==='Ventas'&&overview&&!overview.enabled?'legacySales':undefined
@@ -112,7 +112,7 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
     {!scope.branches && <Skeleton kind="panel">Consultando sucursales…</Skeleton>}
     {scope.branches && <Suspense fallback={loadingModule}><CourierWorkspace key={branchId??'todas'} laundry={laundry} branchId={branchId} refresh={refresh} /></Suspense>}
   </main>
-  return <WorkspaceLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);setHistoryCustomer(undefined);setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo}
+  return <WorkspaceLayout path={currentPath} displayName={displayName} initials={displayName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()} brand="Nuvora" roleLabel={roles[role]} darkMode={dark} toggleDarkMode={()=>setDark(!dark)} allowedPaths={visiblePaths} navigate={path=>{const target=visiblePaths.find(p=>p===path);if(target){setSalesOrder(undefined);setSalesHistory(undefined);setInvoiceLink(undefined);historyRoute.clear();setTab(moduleRoutes[target])}}} logout={()=>signOut(false,currentPath)} profile={profile} photo={photo}
       inProcessCount={scopedCounts?.washing??0} readyOrdersCount={scopedCounts?.ready??0} activeDeliveriesCount={scopedCounts?.inTransit??0}>
       <Suspense fallback={loadingModule}>
       {!scope.branches&&!scope.error?<Skeleton kind="form">Consultando sucursales…</Skeleton>:!scope.branches?<p className="panel" role={scope.error?'alert':'status'}>{scope.error||'Consultando sucursales…'}{scope.error&&<button className="secondary" onClick={()=>void scope.load().catch(()=>undefined)}>Reintentar</button>}</p>:<>
@@ -120,8 +120,8 @@ export function Workspace({ laundry, actor, role, profile, displayName,refreshPr
       {tab==='Caja'&&(role==='owner'||role==='manager'||role==='cashier')&&<CashPage key={laundry.id} actor={actor} laundry={laundry} role={role} branches={scope.available} selectedBranch={branchId}/>}
       {tab==='Catálogo'&&role==='owner'&&<CatalogPage laundry={laundry} onChange={refresh}/>}
       {consolidated&&['Órdenes','Gastos','Usuarios'].includes(tab)&&<p className="muted">Selecciona una sucursal para registrar datos nuevos.</p>}
-      {tab==='Clientes'&&<Customers canWrite={role!=='operator'} key={branchId??'todas'} laundry={laundry} branchId={branchId} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>{setHistoryCustomer(id);setTab('Historial')}}/>}
-      {tab==='Historial' && <Customers canWrite={role!=='operator'} key={JSON.stringify([laundry.id,branchId,role,scope.branches?.map(b=>b.id),historyCustomer])} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer}
+      {(tab==='Clientes'||fromClients)&&<div hidden={fromClients}><Customers canWrite={role!=='operator'} key={historyScope} laundry={laundry} branchId={branchId} darkMode={dark} canArchive={manager} refresh={refresh} openHistory={id=>historyRoute.open(id,'Clientes')}/></div>}
+      {tab==='Historial' && <Customers canWrite={role!=='operator'} key={'history:'+historyScope} laundry={laundry} darkMode={dark} canArchive={manager} refresh={refresh} showHistory branches={scope.multiple?scope.branches:undefined} branchId={branchId} customerId={historyCustomer} historyOrigin={historyRoute.active?.origin} returnDirectory={historyRoute.back} openHistory={id=>historyRoute.open(id,'Historial')}
         openReceivable={branchId&&overview?.enabled&&(manager||role==='cashier')?id=>{setSalesHistory(undefined);setSalesOrder({id,advance:false,branch:branchId});setTab('Ventas')}:undefined}/>}
       {manager && scope.branches && tab==='Usuarios' && <Team key={branchId??'todas'} branchId={branchId} branches={scope.branches} canCreate={scope.canWrite} manager={role==='manager'} laundry={laundry} dark={dark} refreshProfile={refreshProfile}/>}
       <div hidden={accountModule||tab==='Usuarios'||tab==='Clientes'||tab==='Historial'||tab==='Catálogo'||tab==='Caja'}>

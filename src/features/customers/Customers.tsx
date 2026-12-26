@@ -18,7 +18,7 @@ type HistoryRow = {
 }
 const statuses:Record<string,string>={received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 
-export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,showHistory=false,customerId,openHistory,openReceivable,branchId,branches}:{branchId?:string;branches?:{id:string;name:string}[];laundry:Laundry;darkMode:boolean;canArchive:boolean;canWrite?:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;openHistory?:(id:string)=>void;openReceivable?:(id:string)=>void}){
+export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,showHistory=false,customerId,historyOrigin,returnDirectory,openHistory,openReceivable,branchId,branches}:{branchId?:string;branches?:{id:string;name:string}[];laundry:Laundry;darkMode:boolean;canArchive:boolean;canWrite?:boolean;refresh:()=>Promise<void>;showHistory?:boolean;customerId?:string;historyOrigin?:'Clientes'|'Historial';returnDirectory?:()=>void;openHistory?:(id:string)=>void;openReceivable?:(id:string)=>void}){
  const [rows,setRows]=useState<Customer[]>([])
  const [total,setTotal]=useState(0)
  const [stats,setStats]=useState<DirectoryStats>()
@@ -26,13 +26,13 @@ export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,sho
  const [error,setError]=useState('')
  const [revision,setRevision]=useState(0)
  const statsCache=useRef<{key:string;value:DirectoryStats}>(null)
- const [criteria,setCriteria]=useState({search:'',page:0,selected:customerId??'',state:'active',sort:'name'})
+ const [criteria,setCriteria]=useState({search:'',page:0,selected:'',state:'active',sort:'name'})
  const pageKey=directoryPageKey(criteria.search,criteria.page,criteria.selected,criteria.state,criteria.sort)
  const requestKey=JSON.stringify([laundry.id,branchId,showHistory,revision,pageKey])
- const loading=completedKey!==requestKey
+ const loading=completedKey!==requestKey&&!(showHistory&&customerId)
  const request=useCallback((search:string,page:number,state='active',sort='name')=>setCriteria(current=>current.search===search&&current.page===page&&!current.selected&&current.state===state&&current.sort===sort?current:{search,page,selected:'',state,sort}),[])
  useEffect(()=>{
-   if(showHistory&&criteria.selected){setCompletedKey(requestKey);return}
+   if(showHistory&&customerId)return
    const controller=new AbortController()
    const statsKey=laundry.id+':'+(branchId??'all')+':'+revision
    setError('')
@@ -48,7 +48,7 @@ export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,sho
        .finally(()=>{if(!controller.signal.aborted)setCompletedKey(requestKey)})
    },200)
    return ()=>{window.clearTimeout(timer);controller.abort()}
- },[laundry.id,branchId,showHistory,criteria,revision,requestKey])
+ },[laundry.id,branchId,showHistory,customerId,criteria,revision,requestKey])
  const reload=()=>setRevision(n=>n+1)
  const profile=useCallback((id:string,signal:AbortSignal)=>readCustomer(laundry.id,branchId,id,signal),[laundry.id,branchId])
  const remote={profile,key:loading?'':pageKey,total,stats,loading,error,request,retry:reload}
@@ -79,6 +79,6 @@ export function Customers({laundry,darkMode,canArchive,canWrite=true,refresh,sho
    reload()
    void refresh().catch(()=>setError('Se guardó la ficha. Reintenta actualizar los indicadores.'))
  }
- if(showHistory)return <CustomerHistory remote={remote} customers={rows} initialId={customerId} currency={laundry.currency} loadOrders={history} scope={{shop:laundry.id,branch:branchId,branches,commercial:canWrite}} openReceivable={openReceivable}/>
+ if(showHistory)return <CustomerHistory remote={remote} customers={rows} initialId={customerId} navigation={returnDirectory&&openHistory?{open:openHistory,back:returnDirectory,origin:historyOrigin}:undefined} currency={laundry.currency} loadOrders={history} scope={{shop:laundry.id,branch:branchId,branches,commercial:canWrite}} openReceivable={openReceivable}/>
  return <Directory remote={remote} openHistory={openHistory} customers={rows} currency={laundry.currency} darkMode={darkMode} canArchive={canArchive} canWrite={canWrite} save={(form,c,confirmed)=>change(c,form,confirmed)} archive={c=>change(c,null)} history={history}/>
 }

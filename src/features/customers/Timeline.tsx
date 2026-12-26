@@ -19,7 +19,7 @@ function options(labels:Record<string,string>){
   return Object.entries(labels).map(([id,name])=><option key={id} value={id}>{name}</option>)
 }
 
-export function Timeline({scope,person,back,openReceivable}:{scope:TimelineScope;person:string;back:()=>void;openReceivable?:(id:string)=>void}){
+export function Timeline({scope,person,back,backLabel,openReceivable}:{scope:TimelineScope;person:string;back:()=>void;backLabel:string;openReceivable?:(id:string)=>void}){
   const [criteria,setCriteria]=useState(initialCriteria)
   const [branch,setBranch]=useState(scope.branch)
   const [page,setPage]=useState(0)
@@ -49,12 +49,9 @@ export function Timeline({scope,person,back,openReceivable}:{scope:TimelineScope
   const visits=data?.visits??[]
   const commercial=scope.commercial&&customer?.finance!=null
   const visible=selected.filter(id=>visits.some(v=>v.id===id))
-  return <div className="stack nv-timeline">
-    <button className="row-action justify-self-start" onClick={back}><ArrowLeft size={16}/> Volver al directorio</button>
-    {customer?<details className="panel nv-profile" open>
-      <summary>{customer.name} · {customer.totalOrders} órdenes en la sucursal o ámbito seleccionado</summary>
-      <CustomerProfile customer={customer}/>
-    </details>:null}
+  return <div className="stack nv-timeline" lang="es-DO">
+    <button className="row-action justify-self-start" onClick={back}><ArrowLeft size={16}/> {backLabel}</button>
+    {customer&&<section className="panel nv-profile"><CustomerProfile customer={customer}/></section>}
     <section className="panel nv-filters">
       <h2><ListFilter size={17}/> Filtrar órdenes</h2>
       <div>
@@ -74,17 +71,17 @@ export function Timeline({scope,person,back,openReceivable}:{scope:TimelineScope
     {invalid?<p role="alert">La fecha final debe ser igual o posterior a la inicial.</p>:response?.key!==key?<><Skeleton kind="profile">Consultando perfil…</Skeleton><Skeleton kind="list">Consultando órdenes…</Skeleton></>:!data?
       <section className="panel" role="alert">No se pudo consultar el historial. Verifica tu conexión y acceso. <button className="secondary" onClick={()=>retry(n=>n+1)}>Reintentar</button></section>:
       <>
-        <section className="panel nv-matches" aria-live="polite"><h2>Resultado de los filtros · {data.count} órdenes</h2>
-          {commercial&&data.totals?.map(t=><div key={t.currency}>Facturado neto <strong>{money(t.billed,t.currency)}</strong> · Cobros vinculados netos <strong>{money(t.collected,t.currency)}</strong> · Por cobrar <strong>{money(t.pending,t.currency)}</strong></div>)}
-          {commercial&&<small>Los recibos compartidos se cuentan una vez por su valor completo. Los saldos del perfil corresponden a toda la sucursal o ámbito seleccionado.</small>}
+        <section className="panel nv-matches" aria-live="polite"><h2>{data.count} {data.count===1?'orden encontrada':'órdenes encontradas'}</h2>
+          {commercial&&data.totals?.map(t=><dl key={t.currency}><div><dt>Facturado neto</dt><dd>{money(t.billed,t.currency)}</dd></div><div><dt>Cobros vinculados netos</dt><dd>{money(t.collected,t.currency)}</dd></div><div><dt>Por cobrar</dt><dd>{money(t.pending,t.currency)}</dd></div></dl>)}
+          {commercial&&<small>Los filtros afectan solo a este resumen. Cada recibo compartido se cuenta una vez por su valor completo.</small>}
         </section>
         {!visits.length&&<p className="panel">{customer?.totalOrders?'No hay órdenes con estos filtros.':'Este cliente aún no tiene órdenes en este ámbito.'}</p>}
         {commercial&&visits.length>0&&<div className="receipt-toolbar"><label>Formato <select value={paper} onChange={e=>setPaper(e.target.value)}><option>A4</option><option>80 mm</option></select></label>
           <button className="primary" disabled={!visible.length} onClick={()=>window.print()}><Printer size={16}/> Imprimir servicios ({visible.length})</button></div>}
         {visits.map(v=><section key={key+v.id} className="select-receipt">
-          {commercial&&<label><input type="checkbox" checked={selected.includes(v.id)} onChange={e=>select(e.target.checked?[...selected,v.id]:selected.filter(id=>id!==v.id))}/> Seleccionar comprobante de servicio {v.orderNumber}</label>}
+          {commercial&&<label><input type="checkbox" checked={selected.includes(v.id)} onChange={e=>select(e.target.checked?[...selected,v.id]:selected.filter(id=>id!==v.id))}/> <span className="sr-only">Seleccionar comprobante de servicio {v.orderNumber}</span><span aria-hidden="true">Incluir en impresión</span></label>}
           <details open={visits.length===1}>
-            <summary><ChevronDown size={16}/><strong>{v.orderNumber}</strong> {stamp(v.date)} · {v.branchName} <span>{v.status}</span>
+            <summary><ChevronDown size={16}/><strong>{v.orderNumber}</strong> <time dateTime={v.date}>{stamp(v.date)}</time> <span className="nv-branch-name">{v.branchName}</span> <span>{v.status}</span>
               {commercial&&v.financial&&<small>{financialLabels[v.financial.financial_status]}</small>}</summary>
             <OrderHistoryCard visit={v} currency={v.financial?.currency??'DOP'}/>
             {commercial&&v.events?.length?<ol className="nv-events">{v.events.map(e=><li key={e.kind+e.id}>
