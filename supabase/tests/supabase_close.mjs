@@ -282,6 +282,22 @@ if(process.env.NUVORA_E2E_FIXTURE){
   assert.equal(afterIssue.reserved,0)
   const history=(person,criteria={},seat=branch,start=0)=>checked(currentEmployee.rpc('customer_timeline',
     {shop,branch:seat,person,criteria,page_start:start}),'Historial sintético')
+  // Cuenta real de prueba del entorno efímero. La orden tiene líneas y cobro.
+  const worker=client(anon)
+  await checked(worker.auth.signInWithPassword({email:accounts.operator.email,password:accounts.operator.password}),'Operador para historial')
+  const operational=await checked(worker.rpc('customer_timeline',{shop,branch,person:customer,criteria:{},page_start:0}),'Historial operativo')
+  assert.equal(operational.count,1)
+  const projection=operational.rows[0]
+  assert.equal(projection.id,order)
+  assert.equal(projection.total,null)
+  assert.equal(projection.unit_price,null)
+  assert.ok(projection.order_items.length>0)
+  assert.ok(projection.order_items.every(i=>i.unit_price===null))
+  assert.equal(projection.financial,null)
+  assert.equal(projection.events,null)
+  assert.equal(operational.totals,null)
+  assert.equal(operational.profile.finance,null)
+  await worker.auth.signOut({scope:'local'})
   const linked=await history(customer,{financial:'settled',document:'issued'})
   assert.equal(linked.count,1)
   assert.equal(linked.rows[0].id,order)

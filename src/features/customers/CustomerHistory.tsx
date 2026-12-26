@@ -16,10 +16,11 @@ function customerTotals(customer:Customer,currency:string){
     :money(customer.totalSpent,currency)
 }
 
-export function CustomerHistory({customers,initialId,currency,loadOrders,scope,openReceivable,remote}:{
-  scope?:TimelineScope;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number,filters?:HistoryFilters,signal?:AbortSignal)=>Promise<Visit[]>;openReceivable?:(id:string)=>void;remote?:RemoteDirectory
+export function CustomerHistory({customers,initialId,navigation,currency,loadOrders,scope,openReceivable,remote}:{
+  navigation?:{open:(id:string)=>void;back:()=>void;origin?:'Clientes'|'Historial'};scope?:TimelineScope;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number,filters?:HistoryFilters,signal?:AbortSignal)=>Promise<Visit[]>;openReceivable?:(id:string)=>void;remote?:RemoteDirectory
 }){
-  const [selected,setSelected]=useState(initialId??'')
+  const [localPerson,setSelected]=useState(initialId??'')
+  const selected=navigation?initialId??'':localPerson
   const [receipts,setReceipts]=useState<Visit[]>([])
   function toggleReceipt(visit:Visit){
     setReceipts(current=>current.some(item=>item.id===visit.id)?current.filter(item=>item.id!==visit.id):[...current,visit])
@@ -27,7 +28,7 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,scope,o
   const [query,setQuery]=useState('')
   const [directoryPage,setDirectoryPage]=useState(0)
   const request=remote?.request
-  useEffect(()=>{if(!selected)request?.(query,directoryPage)},[request,query,directoryPage,selected])
+  useEffect(()=>{if(!selected&&remote?.key!==directoryPageKey(query,directoryPage,selected))request?.(query,directoryPage)},[request,query,directoryPage,selected,remote?.key])
   const directoryPending=!!remote&&(remote.loading||remote.key!==directoryPageKey(query,directoryPage,selected))
   const filtered=remote?(directoryPending||remote.error?[]:customers):customers.filter(item=>matchesCustomer(item,query))
   const [page,setPage]=useState(0)
@@ -70,11 +71,11 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,scope,o
     const timer=window.setTimeout(()=>{collect(customer).catch(()=>{if(active){setMessage('No se pudo cargar el historial.');setLoadedHistoryKey(historyKey)}})},remote?200:0)
     return ()=>{active=false;window.clearTimeout(timer);controller.abort()}
   },[scope,customer,loadOrders,!!remote,remote?page:0,remote?filters:undefined,invalid])
-  if(scope&&selected)return <Timeline key={selected} scope={scope} person={selected} back={()=>setSelected('')} openReceivable={openReceivable}/>
+  if(scope&&selected)return <Timeline key={selected} scope={scope} person={selected} back={navigation?.back??(()=>setSelected(''))} backLabel={navigation?.origin==='Clientes'?'Volver a Clientes':'Volver al directorio de Historial'} openReceivable={openReceivable}/>
   return <div className="stack" aria-label="Historial de clientes">
     {!customer ? <>
       <label className="directory-search"><Search size={17}/><input type="search" aria-label="Buscar cliente" maxLength={120} placeholder={scope&&!scope.commercial?"Buscar por nombre o teléfono…":"Buscar por nombre, documento o teléfono…"} value={query} onChange={e=>{setQuery(e.target.value);setDirectoryPage(0);setSelected('')}}/></label>
-      <section className="panel orders-panel history-directory">
+      <section className="panel orders-panel history-directory nv-directory">
         <h2><Users size={18}/> Historial por cliente <small>{directoryPending?'—':remote?.total??filtered.length} registros</small></h2>
         {directoryPending&&<Skeleton kind="table">Consultando clientes…</Skeleton>}
         {!directoryPending&&remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={remote.retry}>Reintentar</button></p>}
@@ -82,7 +83,7 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,scope,o
           <tbody>{filtered.map(item=><tr key={item.id}>
             <td><div className="history-contact"><span aria-hidden="true">{item.name.charAt(0)}</span><div><strong>{item.name}</strong><small>{item.email}{item.archived&&' · Archivado'}</small></div></div></td>
             <td>{item.document_no||'—'}</td><td>{item.phone||'—'}</td><td><span className="order-counter">{item.totalOrders}</span></td>
-            <td>{scope&&!scope.commercial?'—':customerTotals(item,currency)}</td><td><button className="row-action" aria-label={'Ver historial de '+item.name} onClick={()=>{setPage(0);setReceipts([]);setLoadedHistoryKey('');setSelected(item.id)}}>Ver historial <ChevronRight size={14}/></button></td>
+            <td>{scope&&!scope.commercial?'—':customerTotals(item,currency)}</td><td><button className="row-action" aria-label={'Ver historial de '+item.name} onClick={()=>{setPage(0);setReceipts([]);setLoadedHistoryKey('');if(navigation)navigation.open(item.id);else setSelected(item.id)}}>Ver historial <ChevronRight size={14}/></button></td>
           </tr>)}</tbody></table></div>
         {remote&&remote.total>25&&<footer className="order-list-pages"><button className="secondary" disabled={!directoryPage||directoryPending} onClick={()=>setDirectoryPage(n=>n-1)}>Anterior</button><span>Página {directoryPage+1} de {Math.ceil(remote.total/25)}</span><button className="secondary" disabled={(directoryPage+1)*25>=remote.total||directoryPending} onClick={()=>setDirectoryPage(n=>n+1)}>Siguiente</button></footer>}
         {!filtered.length&&!directoryPending&&!remote?.error && <p className="p-5 muted">No se encontraron clientes.</p>}

@@ -9,9 +9,9 @@ export type Activity={kind:'invoice'|'credit_note'|'payment'|'payment_void'|'ref
 export type TimelineVisit=Visit & {branch:string;events:Activity[]|null}
 type Entry={
   id:string;branch_id:string;branch_name:string;order_number:string;created_at:string;status:string;service_name:string
-  due_at:string|null;quantity:number;total:number;unit_price:number;notes:string|null;priority:string
+  due_at:string|null;quantity:number;total:number|null;unit_price:number|null;notes:string|null;priority:string
   financial:Visit['financial']|null;events:Activity[]|null
-  order_items:{service_name:string;article:string|null;quantity:number;unit:string;unit_price:number}[]
+  order_items:{service_name:string;article:string|null;quantity:number;unit:string;unit_price:number|null}[]
   deliveries:{id:string;direction:'pickup'|'dropoff';status:string;scheduled_at:string;completed_at:string|null;completed_by_name:string|null;address:string}[]
 }
 type Response={profile:Parameters<typeof mapContact>[0]&Pick<CustomerProfile,'finance'>;count:number;rows:Entry[];totals:{currency:string;billed:number;collected:number;pending:number}[]|null}
@@ -20,9 +20,9 @@ export async function fetchTimeline(shop:string,branch:string|undefined,person:s
   const data=await result(client().rpc('customer_timeline',{shop,branch:branch??null,person,criteria,page_start:page*20}).abortSignal(signal)) as Response
   const visits:TimelineVisit[]=data.rows.map(r=>({
     id:r.id,branch:r.branch_id,branchName:r.branch_name,orderNumber:r.order_number,date:r.created_at,status:orderStates[r.status]??r.status,
-    dueAt:r.due_at,service:r.service_name,quantity:r.quantity,total:r.total,unitPrice:r.unit_price,notes:r.notes,priority:r.priority,
+    dueAt:r.due_at,service:r.service_name,quantity:r.quantity,total:r.total??0,unitPrice:r.unit_price??0,notes:r.notes,priority:r.priority,
     paidAt:null,paymentMethod:null,financial:r.financial??undefined,ledgerRequired:true,events:r.events,
-    items:r.order_items.map(i=>({name:i.service_name,article:i.article,unit:i.unit,quantity:i.quantity,unitPrice:i.unit_price})),
+    items:r.order_items.map(i=>({name:i.service_name,article:i.article,unit:i.unit,quantity:i.quantity,unitPrice:i.unit_price??0})),
     movements:r.deliveries.map(d=>({id:d.id,direction:d.direction,status:d.status,scheduledAt:d.scheduled_at,
       completedAt:d.completed_at,completedBy:d.completed_by_name,address:d.address})),
   }))

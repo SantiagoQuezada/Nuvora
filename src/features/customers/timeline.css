@@ -32,3 +32,50 @@
   .print-receipts :is(h2,h3,h4,.receipt-heading){break-after:avoid}
   .print-receipts :is(.receipt-total,dl>div){break-inside:avoid}
 }
+.nv-timeline{container-type:inline-size;--secondary-text:#516783;--border-soft:#dce6f3;--soft:#f4f8ff;--heading:#183059}
+[data-theme=dark] .nv-timeline{--secondary-text:#c6d5e9;--border-soft:#364962;--soft:#203450;--heading:#f2f7ff}
+.nv-timeline :is(.nv-profile,.nv-filters,.nv-matches){min-width:0;padding:clamp(15px,2cqi,23px);border-radius:16px;border:1px solid var(--border-soft)}
+.nv-timeline :is(.nv-filters,.nv-matches) h2{color:var(--heading);letter-spacing:-.02em}
+.nv-timeline .nv-filters>div{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.nv-timeline .nv-filters :is(label,button){min-width:0}
+.nv-timeline .nv-filters label{font-size:13px;color:var(--secondary-text)}
+.reference-users .nv-timeline .nv-filters :is(input,select,button){width:100%;max-width:100%;height:42px;padding:0 11px;font-size:14px;box-sizing:border-box}
+.reference-users .nv-timeline .nv-filters button{color:var(--heading);background:var(--soft)}
+.nv-timeline .nv-matches{display:grid;gap:10px}
+.nv-timeline .nv-matches h2{margin:0}
+.nv-matches dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nv-matches dl div{border-radius:10px;padding:9px 13px;background:var(--soft)}
+.nv-matches dt,.nv-matches small{color:var(--secondary-text);font-size:12px;line-height:1.5}
+.nv-matches dd{color:var(--heading);font-weight:650;font-size:15px;font-variant-numeric:tabular-nums}
+.nv-timeline .select-receipt{border-radius:14px;border-color:var(--border-soft)}
+.nv-timeline .select-receipt>label{padding:9px 16px;cursor:pointer;background:var(--soft);color:var(--secondary-text)}
+.nv-timeline .select-receipt summary{display:grid;grid-template-columns:auto auto 1fr auto auto;gap:8px 12px;padding:16px;color:var(--secondary-text)}
+.nv-timeline .select-receipt summary strong{color:var(--heading);font-size:15px}
+.nv-timeline .select-receipt summary small{font-size:12px;color:var(--secondary-text)}
+.nv-timeline .select-receipt summary svg{color:#4476ef}
+.nv-timeline details[open]>summary{border-bottom:1px solid var(--border-soft)}
+.nv-timeline .nv-events{margin-block:6px 18px}
+.nv-timeline .receipt-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nv-timeline .receipt-toolbar label{display:flex;align-items:center;gap:10px}
+.nv-timeline .receipt-toolbar :is(button,select){height:42px}
+.nv-timeline .receipt-toolbar input[type=checkbox]{height:auto}
+@container (max-width:800px){
+ .nv-timeline .nv-filters>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nv-timeline .select-receipt summary{grid-template-columns:auto minmax(0,1fr) auto}
+ .nv-timeline .select-receipt summary span{grid-area:1/3}
+ .nv-timeline .select-receipt summary time{grid-column:2/-1}
+ .nv-timeline .select-receipt summary small{grid-column:2/-1}
+}
+@container(max-width:490px){
+ .nv-timeline .nv-filters>div,.nv-matches dl{grid-template-columns:1fr;gap:10px}
+ .nv-matches dl div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ .nv-timeline .receipt-toolbar>*{width:100%;justify-content:space-between}
+ .nv-timeline .select-receipt summary{padding:13px;gap:7px}
+ .nv-timeline .select-receipt summary span{font-size:12px;padding:4px 8px}
+ .nv-timeline .select-receipt summary strong{font-size:14px}
+}
+.nv-timeline .select-receipt summary .nv-branch-name{color:inherit;background:none;padding:0;flex:1;margin:0;border-radius:0}
+.nv-timeline .select-receipt>label{display:flex;align-items:center;gap:9px;font-size:12px}
+.nv-timeline .select-receipt>label input[type=checkbox]{width:16px;height:16px;margin:0}
+.nv-timeline .nv-filters div>select,.nv-timeline .nv-filters input[type=date]{min-width:0}
+@container(max-width:800px){.nv-timeline .select-receipt summary .nv-branch-name{grid-column:2/-1}}

@@ -1,3 +1,4 @@
+import './order-list.css'
 import {Skeleton} from '../../components/Loading'
 import {priceSourceLabels} from '../catalog/catalogIntegrationApi'
 import {useConfirmation} from '../../components/useConfirmation'
@@ -15,7 +16,8 @@ import type {SearchCustomers} from '../customers/CustomerPicker'
 const titles:Record<OrderStatus,string> = {received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washing:'ready',ready:'completed'}
 const receiptDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'})
-const date=(value:string|null)=>value?new Date(value).toLocaleDateString('es'):'—'
+const orderDate=new Intl.DateTimeFormat('es-DO',{day:'2-digit',month:'short',year:'numeric',timeZone:'America/Santo_Domingo'})
+const date=(value:string|null)=>value?orderDate.format(new Date(value)):'—'
 export type OrderPageQuery={search:string;status:OrderStatus|'all';financial:FinancialStatus|'';document:string;from:string;to:string;page:number}
 export const orderPageKey=(query:OrderPageQuery)=>JSON.stringify([query.search,query.status,query.financial,query.document,query.from,query.to,query.page])
 type RemoteOrderPage={key:string;total:number;counts:Partial<Record<OrderStatus,number>>;loading:boolean;error?:string;request:(query:OrderPageQuery)=>void}
@@ -72,9 +74,10 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
     catch{setStatus('No se pudo actualizar la orden. Actualiza la lista y vuelve a intentarlo.')}
     finally{setBusy(false)}
   }
-  return <div className="stack">
-    <div className="order-banner"><Package size={22}/><div><strong>{count('received')+count('washing')} órdenes activas en proceso</strong>
-      <p>{count('washing')} en lavado · {count('received')} recibidas · {count('ready')} listas para entrega</p></div></div>
+  return <div className="stack nv-orders" lang="es-DO">
+    <div className="order-banner"><Package size={22}/><div><strong>{count('received')+count('washing')} en preparación</strong>
+      <p>{count('received')} recibidas · {count('washing')} en proceso</p></div>
+      <div><strong>{count('ready')} listas para entrega</strong><p>Pendientes de retiro o envío</p></div></div>
     <div className="flex flex-wrap gap-2" aria-label="Filtrar órdenes">
       <button className="order-pill" aria-pressed={filter==='all'} onClick={()=>{setFilter('all');setPage(0)}}>Todos ({totalOrders})</button>
       {(Object.keys(titles) as OrderStatus[]).map(state=><button className="order-pill" aria-pressed={filter===state} key={state} onClick={()=>{setFilter(state);setPage(0)}}>{titles[state]} ({count(state)})</button>)}
@@ -85,8 +88,8 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
       </label>
       {canCreate&&<button data-action="create" className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>}
     </div>
-    <fieldset className="order-list-filters panel">
-      <legend>Filtrar órdenes</legend>
+    <fieldset lang="es-DO" className="panel order-list-filters">
+      <legend>Filtros de recepción y pago</legend>
       <label>Recepción desde<input type="date" value={orderDates.from} max={orderDates.to||undefined} onChange={e=>{setOrderDates({...orderDates,from:e.target.value});setPage(0)}}/></label>
       <label>Recepción hasta<input type="date" value={orderDates.to} min={orderDates.from||undefined} aria-invalid={invalidDates} onChange={e=>{setOrderDates({...orderDates,to:e.target.value});setPage(0)}}/></label>
       {finance.kind==='ledger'&&<>
@@ -101,6 +104,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
       {(query||filter!=='all'||financialFilter||documentFilter||orderDates.from||orderDates.to)&&<button className="secondary" onClick={()=>{
         setQuery('');setFilter('all');setOrderDates({from:'',to:''});setFinancialFilter('');setDocumentFilter('');setPage(0)
       }}>Limpiar filtros</button>}
+      <small className="nv-date-hint">Fechas de recepción · Hora dominicana (UTC−4). El formato de entrada depende del navegador.</small>
       {invalidDates&&<p role="alert" className="error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </fieldset>
     {status && <p role="status">{status}</p>}
@@ -109,7 +113,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
       <h2 className="flex items-center gap-2"><ClipboardList size={17}/> Órdenes <small className="muted">{pending||invalidDates||remote?.error?'—':`(${matchingCount} resultados)`}</small></h2>
       {pending&&!invalidDates&&<Skeleton kind="table">Consultando órdenes…</Skeleton>}
       {!pending&&remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={retryFinance}>Reintentar</button></p>}
-      <div className="overflow-x-auto" role="region" aria-label="Listado de órdenes" tabIndex={0}><table className="orders-data-table"><thead><tr>{['Orden','Cliente','Servicios','Estado','Fecha est.','Total','Pago','Acción'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+      <div className="overflow-x-auto" role="region" aria-label="Listado de órdenes" tabIndex={0}><table className="orders-data-table"><thead><tr>{['Orden','Cliente','Servicios','Estado','Entrega est.','Total','Pago','Acción'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{pageOrders.map(order=>{
           const customer=customerById.get(order.customer_id),following=next[order.status]
           const payment=finance.kind==='ledger'?finance.rows[order.id]:undefined
@@ -124,11 +128,11 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
             <td data-label="Estado de la orden"><span className={'order-status '+order.status}>{titles[order.status]}</span>{order.priority==='urgent'&&<small>Urgente</small>}</td>
             <td data-label="Fecha estimada">{date(order.due_at)}</td><td data-label="Importe"><strong>{money(payment?.document_status==='issued'?payment.invoice_total??order.total:order.total,payment?.currency??currency)}</strong></td>
             <td data-label="Pago">{payment?<><span className={'order-status '+(payment.balance===0?'ready':'washing')}>{financialLabels[payment.financial_status]}</span>
-              {payment.balance!=null&&<small>Saldo {money(payment.balance,payment.currency)}</small>}
+              {payment.balance!=null&&<small className="nv-order-due"><span>Saldo</span> <strong>{money(payment.balance,payment.currency)}</strong></small>}
               {payment.invoice_number&&<small>{payment.invoice_number}</small>}
             </>:finance.kind==='legacy'?<span className={'order-status '+(order.paid_at?'ready':'washing')}>{order.paid_at?'Pagado':'Pendiente'}</span>
               :<small>{finance.kind==='pending'?'Consultando…':'Saldo sin verificar'}</small>}</td>
-            <td className="orders-card-actions"><div className="row-actions">{following?<button data-action="advance" className="row-action advance" disabled={busy} onClick={()=>change(order,following)}>Avanzar <ChevronRight size={14}/></button>
+            <td className="orders-card-actions" data-label="Acciones"><div className="row-actions">{following?<button data-action="advance" className="row-action advance" disabled={busy} onClick={()=>change(order,following)}>Avanzar <ChevronRight size={14}/></button>
               :<span className="row-end"><Check size={14}/>{titles[order.status]}</span>}
               <button className="row-action" onClick={()=>setDetail(order)}><Ellipsis size={14}/> Más acciones</button>
             </div></td>
