@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState} from 'react'
 import {Banknote,ClipboardCheck,UsersRound,X} from 'lucide-react'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
@@ -113,7 +114,7 @@ export function CashEditor({shop,actor,currency,role,branches,selectedBranch,edi
         {edit.kind==='finish'&&<p>{shiftCode(edit.shift.number)} · {edit.shift.register_name}</p>}
       </div><button type="button" aria-label="Cerrar" disabled={submitting} onClick={dismiss}><X size={18}/></button>
     </header>
-    {loadPeople&&!staff&&!loadError&&<p className="cash-editor-status" role="status">Consultando responsables…</p>}
+    {loadPeople&&!staff&&!loadError&&<Skeleton kind="form">Consultando responsables…</Skeleton>}
     {loadError&&<p className="management-alert cash-editor-status" role="alert">{loadError} <button className="secondary" onClick={()=>{setLoadError('');setAttempt(n=>n+1)}}>Reintentar</button></p>}
     {(!loadPeople||staff)&&<ManagementForm validate={validate} save={save} confirm={confirm}>{errors=>{
       const attrs=(key:string)=>({name:key,'aria-invalid':!!errors[key],'aria-describedby':errors[key]?'cash-error-'+key:undefined})

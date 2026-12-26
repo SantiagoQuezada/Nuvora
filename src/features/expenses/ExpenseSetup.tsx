@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState,type FormEvent} from 'react'
 import {CalendarClock,Plus,Tag} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -73,7 +74,7 @@ export function ExpenseRecurrences({shop,branch,categories,currency,version,chan
       <button className="primary" data-action="create" disabled={!branch} onClick={()=>{setError('');setEdit(null)}}><Plus size={16}/> Nueva recurrencia</button>
     </header>
     {fetchError&&<p className="management-alert" role="alert">{fetchError}</p>}
-    {!fetchError&&!rows&&<p role="status">Consultando recurrencias…</p>}
+    {!fetchError&&!rows&&<Skeleton kind="list">Consultando recurrencias…</Skeleton>}
     {rows?.length===0&&<p className="muted">Aún no hay recurrencias.</p>}
     <div className="expense-cards">{rows?.slice(0,25).map(row=><article className="expense-item" key={row.id}>
       <div><span className="expense-status" data-state={row.state==='active'?'approved':row.state==='paused'?'pending':'voided'}>{recurrenceStates[row.state]}</span>

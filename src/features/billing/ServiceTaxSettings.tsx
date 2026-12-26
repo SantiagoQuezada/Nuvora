@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {Settings2} from 'lucide-react'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import type {BillingApi} from './billingApi'
@@ -61,7 +62,7 @@ export function ServiceTaxSettings({api,close}:{api:BillingApi;close:()=>void}){
     onCancel={e=>{e.preventDefault();if(!saving.current)close()}}>
     <header className="billing-dialog-title"><span className="billing-icon"><Settings2 size={20}/></span><div><h2 id="tax-title">Impuestos por servicio</h2>
     <p>La configuración se aplica a los borradores de todas las sucursales de la lavandería.</p></div></header>
-    {!services&&!error&&<p role="status">Consultando servicios…</p>}
+    {!services&&!error&&<Skeleton kind="form">Consultando servicios…</Skeleton>}
     {services?.length===0&&<p>Agrega un servicio para configurar su impuesto.</p>}
     <form onSubmit={save}>
       {rule&&<fieldset className="bill-fields" disabled={pending}>

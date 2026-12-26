@@ -1,0 +1,24 @@
+.launch{display:grid;place-items:center;text-align:center;min-height:100vh;min-height:100dvh;padding:1.25rem;background:radial-gradient(circle at center,#fff,#eff5ff);color:#152e55}
+.launch section{width:min(100%,20rem);display:grid;justify-items:center;gap:12px}
+.launch-logo{display:grid;place-items:center;width:64px;height:64px;background:linear-gradient(145deg,#2865ef,#194cd5);box-shadow:0 10px 24px #2460e536;border-radius:17px}
+.launch h1{font-size:1.45rem;font-weight:700;letter-spacing:-.04em}
+.launch p{font-size:.91rem}
+.launch-track{margin:20px auto;width:144px;height:4px;border-radius:6px;overflow:hidden;background:#7896cf38}
+.launch-track:before{content:'';display:block;width:42%;height:100%;background:#407cff;border-radius:inherit;animation:nv-progress 1.25s ease-in-out alternate infinite}
+@keyframes nv-progress{to{transform:translateX(138%)}}
+@media(prefers-color-scheme:dark){.launch{background:radial-gradient(circle,#1b2c47,#0f172a);color:#eff6ff}}
+.nv-loading{display:grid;gap:12px;padding:16px;min-width:0;flex:1;width:100%;--shade:#839aba28}
+.nv-loading i{display:grid;gap:9px;border-radius:12px;padding:12px;background:var(--shade);animation:nv-breathe 1.5s alternate infinite}
+.nv-loading b{height:11px;border-radius:6px;background:var(--shade);width:60%}
+.nv-loading b+b{width:35%}
+.nv-table i{grid-template-columns:2fr 1fr 1fr 1fr;padding:17px}
+.nv-table i:before,.nv-table i:after{content:'';background:var(--shade);border-radius:6px}
+.nv-metrics,.nv-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.nv-form b+b{width:100%;height:32px}
+.nv-metrics i,.nv-panel i{min-height:80px;align-content:center}
+.nv-profile i:first-of-type{height:64px;width:64px;border-radius:50%}
+.nv-chart{grid-template-columns:repeat(7,1fr);height:200px;align-items:end}
+.nv-chart i{height:64%;padding:0}.nv-chart i:nth-of-type(even){height:90%}.nv-chart i:nth-of-type(3n){height:42%}
+.nv-chart b,.nv-profile i:first-of-type b{display:none}
+@keyframes nv-breathe{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.nv-loading i,.launch-track:before{animation:none}}

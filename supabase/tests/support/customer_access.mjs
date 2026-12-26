@@ -26,6 +26,21 @@ export async function checkCustomerAccess({client,accounts,owner,shop,branch,sec
     for(const response of await Promise.all(blocked))assert.equal(response.error?.code,'42501',role+' acceso por tabla')
     const page=await api.rpc('customer_page',{shop,branch:seat,search:needle,page_start:0,state_filter:'active',sort_by:'name',with_stats:false})
     const detail=await api.rpc('customer_profile',{shop,branch:seat,person:customer})
+    const args={shop,branch:seat,person:customer,criteria:{},page_start:0}
+    const timeline=await api.rpc('customer_timeline',args)
+    if(canRead){
+      assert.equal(timeline.error,null,role)
+      assert.equal(timeline.data.profile.id,customer)
+      assert.equal(timeline.data.count,0)
+      if(!canIdentify){
+        assert.equal(timeline.data.profile.document_no,null)
+        assert.equal(timeline.data.profile.finance,null)
+        assert.equal(timeline.data.totals,null)
+        for(const criteria of [{financial:'partial'},{document:'issued'}]){
+          assert.equal((await api.rpc('customer_timeline',{...args,criteria})).error?.code,'42501')
+        }
+      }
+    }else assert.equal(timeline.error?.code,'42501')
     const document=await checked(api.from('customer_contacts').select('id,document_no').eq('id',customer),'Proyección '+role)
     assert.equal(document.length,canRead?1:0)
     if(!canRead){

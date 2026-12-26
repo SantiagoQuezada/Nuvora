@@ -1,3 +1,5 @@
+import {Skeleton} from '../../components/Loading'
+import {Timeline,type TimelineScope} from './Timeline'
 import {createPortal} from 'react-dom'
 import './receipts.css'
 import { useEffect,useState } from 'react'
@@ -14,8 +16,8 @@ function customerTotals(customer:Customer,currency:string){
     :money(customer.totalSpent,currency)
 }
 
-export function CustomerHistory({customers,initialId,currency,loadOrders,loadFunds,openReceivable,remote}:{
-  loadFunds?:(customer:Customer)=>Promise<{currency:string;free:number;reserved:number}[]>;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number,filters?:HistoryFilters,signal?:AbortSignal)=>Promise<Visit[]>;openReceivable?:(id:string)=>void;remote?:RemoteDirectory
+export function CustomerHistory({customers,initialId,currency,loadOrders,scope,openReceivable,remote}:{
+  scope?:TimelineScope;customers:Customer[];initialId?:string;currency:string;loadOrders:(customer:Customer,page:number,filters?:HistoryFilters,signal?:AbortSignal)=>Promise<Visit[]>;openReceivable?:(id:string)=>void;remote?:RemoteDirectory
 }){
   const [selected,setSelected]=useState(initialId??'')
   const [receipts,setReceipts]=useState<Visit[]>([])
@@ -49,15 +51,8 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
   const rows=remote?(invalid||historyPending?[]:orders):matches.slice(page*20,page*20+21)
   const [message,setMessage]=useState('')
   const customer=customers.find(item=>item.id===selected)
-  const [funds,setFunds]=useState<{customerId:string;rows:{currency:string;free:number;reserved:number}[];error?:boolean}>()
   useEffect(()=>{
-    if(!customer||!loadFunds)return
-    let active=true
-    loadFunds(customer).then(rows=>{if(active)setFunds({customerId:customer.id,rows})}).catch(()=>{if(active)setFunds({customerId:customer.id,rows:[],error:true})})
-    return ()=>{active=false}
-  },[customer,loadFunds])
-  useEffect(()=>{
-    if(!customer||invalid)return
+    if(scope||!customer||invalid)return
     let active=true
     const controller=new AbortController()
     setMessage('Cargando órdenes…')
@@ -74,19 +69,20 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
     }
     const timer=window.setTimeout(()=>{collect(customer).catch(()=>{if(active){setMessage('No se pudo cargar el historial.');setLoadedHistoryKey(historyKey)}})},remote?200:0)
     return ()=>{active=false;window.clearTimeout(timer);controller.abort()}
-  },[customer,loadOrders,!!remote,remote?page:0,remote?filters:undefined,invalid])
+  },[scope,customer,loadOrders,!!remote,remote?page:0,remote?filters:undefined,invalid])
+  if(scope&&selected)return <Timeline key={selected} scope={scope} person={selected} back={()=>setSelected('')} openReceivable={openReceivable}/>
   return <div className="stack" aria-label="Historial de clientes">
     {!customer ? <>
-      <label className="directory-search"><Search size={17}/><input type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre, documento o teléfono…" value={query} onChange={e=>{setQuery(e.target.value);setDirectoryPage(0);setSelected('')}}/></label>
+      <label className="directory-search"><Search size={17}/><input type="search" aria-label="Buscar cliente" maxLength={120} placeholder={scope&&!scope.commercial?"Buscar por nombre o teléfono…":"Buscar por nombre, documento o teléfono…"} value={query} onChange={e=>{setQuery(e.target.value);setDirectoryPage(0);setSelected('')}}/></label>
       <section className="panel orders-panel history-directory">
         <h2><Users size={18}/> Historial por cliente <small>{directoryPending?'—':remote?.total??filtered.length} registros</small></h2>
-        {directoryPending&&<p role="status" className="module-loading">Consultando clientes…</p>}
+        {directoryPending&&<Skeleton kind="table">Consultando clientes…</Skeleton>}
         {!directoryPending&&remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={remote.retry}>Reintentar</button></p>}
         <div className="overflow-x-auto" role="region" aria-label="Historial por cliente" tabIndex={0}><table><thead><tr>{['Cliente','Documento','Teléfono','Órdenes','Total cobrado','Historial'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{filtered.map(item=><tr key={item.id}>
             <td><div className="history-contact"><span aria-hidden="true">{item.name.charAt(0)}</span><div><strong>{item.name}</strong><small>{item.email}{item.archived&&' · Archivado'}</small></div></div></td>
             <td>{item.document_no||'—'}</td><td>{item.phone||'—'}</td><td><span className="order-counter">{item.totalOrders}</span></td>
-            <td>{customerTotals(item,currency)}</td><td><button className="row-action" aria-label={'Ver historial de '+item.name} onClick={()=>{setPage(0);setReceipts([]);setLoadedHistoryKey('');setSelected(item.id)}}>Ver historial <ChevronRight size={14}/></button></td>
+            <td>{scope&&!scope.commercial?'—':customerTotals(item,currency)}</td><td><button className="row-action" aria-label={'Ver historial de '+item.name} onClick={()=>{setPage(0);setReceipts([]);setLoadedHistoryKey('');setSelected(item.id)}}>Ver historial <ChevronRight size={14}/></button></td>
           </tr>)}</tbody></table></div>
         {remote&&remote.total>25&&<footer className="order-list-pages"><button className="secondary" disabled={!directoryPage||directoryPending} onClick={()=>setDirectoryPage(n=>n-1)}>Anterior</button><span>Página {directoryPage+1} de {Math.ceil(remote.total/25)}</span><button className="secondary" disabled={(directoryPage+1)*25>=remote.total||directoryPending} onClick={()=>setDirectoryPage(n=>n+1)}>Siguiente</button></footer>}
         {!filtered.length&&!directoryPending&&!remote?.error && <p className="p-5 muted">No se encontraron clientes.</p>}
@@ -103,11 +99,6 @@ export function CustomerHistory({customers,initialId,currency,loadOrders,loadFun
         <div className="panel"><CreditCard size={18}/><strong>{customerTotals(customer,currency)}</strong><span>Total cobrado</span></div>
         <div className="panel"><CalendarDays size={18}/><strong>{customer.createdAt}</strong><span>Cliente desde</span></div>
       </div>
-      {funds?.customerId===customer.id&&funds.error&&<p className="muted" role="status">Saldo a favor temporalmente no disponible.</p>}
-      {funds?.customerId===customer.id&&funds.rows.length>0&&<section className="panel" aria-label="Fondos del cliente">
-        <h3>Fondos del cliente</h3>
-        {funds.rows.map(row=><p key={row.currency}>{row.currency} · Disponible <strong>{money(row.free,row.currency)}</strong> · Anticipos reservados {money(row.reserved,row.currency)}</p>)}
-      </section>}
       <section aria-label="Órdenes del cliente" className="stack">
         <div className="panel history-filter-grid">
           <label>Pedido desde<input type="date" value={filters.from} onChange={e=>filter({...filters,from:e.target.value})}/></label>

@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {Layers3} from 'lucide-react'
 import {money} from '../../lib/formatting'
@@ -94,7 +95,7 @@ export function AllocationDialog({context,api,close,continueToPayment,applied}:{
     </div></header>
     <form onSubmit={submit}>
       {context.fund&&<p className="bill-total">Fondos disponibles <strong>{fmt(context.fund.available)}</strong></p>}
-      {loading&&<p role="status">Consultando facturas pendientes…</p>}
+      {loading&&<Skeleton kind="form">Consultando facturas pendientes…</Skeleton>}
       {!loading&&!rows.length&&!error&&<p>Este cliente no tiene facturas pendientes en esta sucursal y moneda.</p>}
       {!loading&&<fieldset className="bill-fields" disabled={busy||retry}>
         <legend>Facturas por vencimiento</legend>

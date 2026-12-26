@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState} from 'react'
 import {Activity,X} from 'lucide-react'
 import {client,result} from '../../lib/supabase'
@@ -41,7 +42,7 @@ export function StaffActivity({shop,member,branch,compact=false}:Props){
   },[shop,member,branch,compact])
   return <section className="space-y-3" aria-label="Actividad reciente">
     <h3 className="flex items-center gap-2 font-semibold"><Activity size={16}/> Actividad reciente</h3>
-    {error?<p role="status">{error}</p>:!activity?<p role="status">Cargando actividad…</p>:<>
+    {error?<p role="status">{error}</p>:!activity?<Skeleton kind="profile">Cargando actividad…</Skeleton>:<>
       {activity.totals&&<dl className="grid grid-cols-2 gap-3"><div><dt>Órdenes atendidas</dt><dd className="font-semibold">{activity.totals.orders_handled}</dd></div><div><dt>Retiros y entregas realizados</dt><dd className="font-semibold">{activity.totals.deliveries_completed}</dd></div><div><dt>Cobros registrados</dt><dd className="font-semibold">{activity.totals.payments_recorded}</dd></div></dl>}
       {!!activity.events.length?<ul className="rows">{activity.events.map(event=><li key={event.id}>
         <div><strong>{labels[event.action]??'Actividad registrada'}</strong>{event.branches&&<p className="muted">{event.branches.name}</p>}</div>

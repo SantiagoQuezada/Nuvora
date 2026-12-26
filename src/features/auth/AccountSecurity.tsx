@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {ShieldCheck} from 'lucide-react'
 import {field} from '../../components/Actions'
@@ -47,7 +48,7 @@ export function AccountSecurity({onVerified}:{onVerified?:()=>void}){
     <h2 id="account-security-title"><ShieldCheck size={18} aria-hidden="true"/> Seguridad de la cuenta</h2>
     <p className="muted">Protege tu cuenta con un autenticador de códigos de seis dígitos.</p>
     {error&&<p className="management-alert" role="alert">{error} <button className="secondary" onClick={()=>setVersion(n=>n+1)}>Reintentar</button></p>}
-    {!factors&&!error&&<p className="muted" role="status">Consultando el autenticador…</p>}
+    {!factors&&!error&&<Skeleton kind="list">Consultando el autenticador…</Skeleton>}
     {verified.length>0&&<p role="status">Autenticador configurado. {verifiedSession?'Sesión verificada con doble factor.':'Verifica un código para confirmar esta sesión.'}</p>}
     {factors&&verified.length===0&&!setup&&pending.length===0&&<button className="secondary" disabled={busy} onClick={()=>void startSetup()}>Configurar autenticador</button>}
     {factors&&verified.length===0&&!setup&&pending.length>0&&<>

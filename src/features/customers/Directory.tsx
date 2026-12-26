@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import React, { useState } from 'react';
@@ -157,7 +158,7 @@ export function Directory({customers,currency,darkMode,canArchive,canWrite=true,
         </select></label>
         <button className="secondary" onClick={()=>{setState('active');setSort('name');setSearch('');setDirectoryPage(0)}}>Limpiar filtros</button>
       </div>}
-      {looking&&<p role="status">Abriendo ficha…</p>}
+      {looking&&<Skeleton kind="profile">Abriendo ficha…</Skeleton>}
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
@@ -192,7 +193,7 @@ export function Directory({customers,currency,darkMode,canArchive,canWrite=true,
             </h3>
           </div>
         </div>
-        {pending&&<p className="module-loading" role="status">Consultando clientes…</p>}
+        {pending&&<Skeleton kind="profile">Consultando clientes…</Skeleton>}
         {!pending&&remote?.error&&<p role="alert" className="error p-4">{remote.error} <button className="secondary" onClick={remote.retry}>Reintentar</button></p>}
         <div className="overflow-x-auto client-table-wrap" tabIndex={0} role="region" aria-label="Directorio de clientes">
           <table className="w-full text-sm customer-directory-table client-grid">

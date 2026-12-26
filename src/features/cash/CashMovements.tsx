@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowDownLeft,ArrowLeft,ArrowRight,ArrowUpRight,RotateCcw,Search,Wallet,X} from 'lucide-react'
 import {FieldError,ManagementForm,ManagementSelect} from '../../components/ManagementForm'
@@ -151,7 +152,7 @@ export function CashMovements({shop,actor,branch,role}:{shop:string;actor:string
       <label>Hasta<input type="date" value={filters.to} onChange={event=>filter('to',event.target.value)}/></label>
     </div>
     {invalidDates&&<p className="management-alert cash-message" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
-    {!invalidDates&&!current&&<p className="cash-message muted" role="status">Consultando movimientos…</p>}
+    {!invalidDates&&!current&&<Skeleton kind="list">Consultando movimientos…</Skeleton>}
     {current?.error&&<p className="cash-message management-alert" role="alert">{current.error} <button className="secondary" onClick={()=>setVersion(n=>n+1)}>Reintentar</button></p>}
     {feed&&!feed.enabled&&<p className="cash-message muted">El libro de Caja todavía no está habilitado para esta lavandería.</p>}
     {feed?.enabled&&!feed.rows.length&&<p className="cash-message muted">No hay movimientos que coincidan con estos filtros.</p>}

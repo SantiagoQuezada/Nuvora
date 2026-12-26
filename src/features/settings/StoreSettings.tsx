@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import { useEffect, useState } from 'react'
 import { ActionForm, field } from '../../components/Actions'
 import type { Laundry } from '../../lib/models'
@@ -24,7 +25,7 @@ export function StoreSettings({ laundry }: { laundry: Laundry }) {
   },[laundry.id])
   return <section className="panel"><h2>Datos del negocio</h2>
     <p className="muted">{laundry.name} · {laundry.currency}</p>
-    {error ? <p role="alert" className="error">{error}</p> : !store ? <p role="status">Cargando…</p> :
+    {error ? <p role="alert" className="error">{error}</p> : !store ? <Skeleton kind="form">Cargando…</Skeleton> :
       <ActionForm key={JSON.stringify(store)} label="Guardar datos" tone="edit"
         confirm={{title:'Actualizar datos de la lavandería',message:'¿Guardar los cambios de configuración de '+laundry.name+'?',action:'Guardar cambios'}}
         success="Datos de la lavandería actualizados correctamente." onSubmit={async data => {

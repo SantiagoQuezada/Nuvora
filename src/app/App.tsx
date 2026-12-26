@@ -1,3 +1,4 @@
+import {Launch} from '../components/Loading'
 import { lazy, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Auth } from '../features/auth/Auth'
@@ -20,12 +21,12 @@ export function App() {
       }
       if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED' || event === 'MFA_CHALLENGE_VERIFIED') setSession(value)
     })
-    result(db.auth.getSession()).catch(failure => setAuthError(failure.message))
+    result(db.auth.getSession()).catch(() => setAuthError('No se pudo restaurar la sesión.'))
     return () => data.subscription.unsubscribe()
   }, [])
-  if (!db) return <main className="gate"><section className="panel"><h1>Nuvora</h1><p>Configura la URL y la clave publicable de Supabase en el archivo .env.local.</p></section></main>
-  if (authError) return <main className="gate"><p role="alert">{authError}</p></main>
-  if (session === undefined) return <main className="gate">Abriendo Nuvora…</main>
+  if (!db) return <main className="gate"><section className="panel"><h1>Nuvora</h1><p>No se pudo conectar a Nuvora. Contacta con tu administrador.</p></section></main>
+  if (authError) return <main className="gate"><p role="alert">{authError} <button className="secondary" onClick={()=>location.reload()}>Reintentar</button></p></main>
+  if (session === undefined) return <Launch message="Restaurando tu sesión…"/>
   if (!session) return <Auth />
   return <MfaSession key={session.user.id} session={session}>
     {session.user.app_metadata.nuvora_password_change===true?<InitialPassword/>:

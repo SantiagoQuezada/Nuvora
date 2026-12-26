@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {client,result} from '../../lib/supabase'
 
@@ -17,7 +18,8 @@ export function StaffPayFields({shop,member,currency,change,pending}:{shop:strin
     }).catch(()=>{if(active)setState('error')}).finally(()=>{if(active)pending(false)})
     return ()=>{active=false}
   },[shop,member,pending])
-  if(state!=='ready')return <p className="muted sm:col-span-2" role="status">{state==='loading'?'Cargando compensación…':'Compensación no disponible.'}</p>
+  if(state==='loading')return <Skeleton kind="form">Cargando compensación…</Skeleton>
+  if(state!=='ready')return <p className="muted sm:col-span-2" role="status">Compensación no disponible.</p>
   function update(next:PayTerms['kind']|'',value:string){
     setKind(next);setAmount(value)
     change(next?{kind:next,value:Number(value)}:null)

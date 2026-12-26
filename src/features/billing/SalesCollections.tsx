@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {ArrowDownRight,ArrowUpRight,ClipboardList,FileText,Receipt,Wallet} from 'lucide-react'
 import {money} from '../../lib/formatting'
@@ -30,7 +31,7 @@ function useMetrics<T>(api:BillingApi,version:number,command:string){
 export function SalesMetrics({api,version}:{api:BillingApi;version:number}){
   const {overview,error}=useMetrics<Overview>(api,version,'sales_indicators')
   if(error)return <p className="billing-message is-error" role="alert">{error}</p>
-  if(!overview)return <p className="billing-hint" role="status">Consultando indicadores de ventas…</p>
+  if(!overview)return <Skeleton kind="metrics">Consultando indicadores de ventas…</Skeleton>
   return <section className="billing-sales-metrics" aria-label="Indicadores de ventas">
     {overview.currencies.map(m=>{
       const cash=(v:number)=>money(v,m.currency)
@@ -52,7 +53,7 @@ export function SalesMetrics({api,version}:{api:BillingApi;version:number}){
 export function InvoiceMetrics({api,version,currency}:{api:BillingApi;version:number;currency:string}){
   const {overview,error}=useMetrics<InvoiceOverview>(api,version,'invoice_metrics')
   if(error)return <p className="billing-message is-error" role="alert">{error}</p>
-  if(!overview)return <p className="billing-hint" role="status">Consultando indicadores de facturación…</p>
+  if(!overview)return <Skeleton kind="metrics">Consultando indicadores de facturación…</Skeleton>
   const monetary=overview.currencies.length?overview.currencies:[{currency,billed:0,issued:0,credits:0}]
   return <section className="billing-metric-grid" aria-label="Indicadores de facturación">
     <article><span className="billing-icon"><ClipboardList size={19}/></span><div><p>Órdenes por facturar</p><strong>{overview.unbilled}</strong></div></article>

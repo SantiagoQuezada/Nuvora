@@ -1,3 +1,4 @@
+import {Launch} from '../components/Loading'
 import {useStaffPhoto} from '../features/team/staffPhotos'
 import {StaffActivity} from '../features/team/StaffActivity'
 import {UserRound} from 'lucide-react'
@@ -45,7 +46,8 @@ export function Account({ session }: { session: Session }) {
           <p className="account-email">{session.user.email}</p>
           {current?.laundries&&<><p>{current.laundries.name}</p><StaffActivity shop={current.laundries.id} member={session.user.id} compact/></>}
         </section>
-  if(loading||(!current&&error))return <main className="gate">{loading?<p role="status">Cargando empresa…</p>:<section className="panel"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></section>}</main>
+  if(loading)return <Launch message="Cargando empresa…"/>
+  if(!current&&error)return <main className="gate"><section className="panel"><p role="alert">{error}</p><button className="secondary" onClick={reload}>Reintentar</button></section></main>
   if(current?.laundries&&current.role!=='courier')return <Workspace actor={session.user.id} displayName={displayName} key={current.laundries.id+current.role} laundry={current.laundries} role={current.role}
     profile={profile} photo={photo} refreshProfile={()=>setAttempt(value=>value+1)}
     companyPage={<CompanySettings company={current.laundries} role={current.role} refresh={()=>setAttempt(n=>n+1)}/>}/>

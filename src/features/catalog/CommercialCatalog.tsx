@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {ArrowLeft,ArrowRight,Building2,Clock3,Layers3,ListChecks,Pencil,Plus,Search,Tag,UserRound} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -30,7 +31,7 @@ export function CommercialCatalog({section,laundry,onChange}:{section:Commercial
   },[laundry.id,version])
   const refresh=()=>setVersion(value=>value+1)
   return <>
-    {!state&&<p role="status" className="panel management-page catalog-empty">Cargando configuración comercial…</p>}
+    {!state&&<Skeleton kind="panel">Cargando configuración comercial…</Skeleton>}
     {state?.error&&<p role="alert" className="panel management-alert">{state.error} <button className="secondary" onClick={refresh}>Reintentar</button></p>}
     {state?.data&&(section==='availability'
       ?<AvailabilityPanel data={state.data} edit={setEdit}/>
@@ -185,7 +186,7 @@ function PriceHistory({shop,data}:{shop:string;data:CommercialData}){
   return <section className="panel management-page catalog-results catalog-commercial">
     <header><span className="management-icon"><Clock3 size={19}/></span><div><h3>Historial de precios</h3>
       <p className="muted">Cambios en precios base y tarifas especiales, con su vigencia y responsable.</p></div></header>
-    {!state&&<p role="status" className="catalog-empty muted">Cargando historial…</p>}
+    {!state&&<Skeleton kind="panel">Cargando historial…</Skeleton>}
     {state?.error&&<p role="alert" className="management-alert">{state.error} <button className="secondary" onClick={()=>setVersion(value=>value+1)}>Reintentar</button></p>}
     {state?.data&&(state.data.rows.length?<div className="catalog-table"><table>
       <thead><tr>{['Servicio y alcance','Precio anterior','Precio nuevo','Motivo','Registro'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>

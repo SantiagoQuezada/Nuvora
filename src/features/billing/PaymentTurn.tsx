@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useState} from 'react'
 import {Wallet} from 'lucide-react'
 import {ManagementSelect} from '../../components/ManagementForm'
@@ -28,7 +29,7 @@ export function PaymentTurn({state,disabled=false}:{state:ReturnType<typeof useP
   if(state.options&&!state.options.enabled)return null
   return <section className="billing-cash-turn" aria-label="Caja del movimiento">
     <h3><Wallet size={16} aria-hidden="true"/> Caja del movimiento</h3>
-    {state.error?<span role="alert">{state.error}</span>:!state.options?<span role="status">Consultando turnos…</span>:
+    {state.error?<span role="alert">{state.error}</span>:!state.options?<Skeleton kind="panel">Consultando turnos…</Skeleton>:
       !state.options.turns.length?<span role="alert">Abre un turno autorizado en Caja antes de recibir o devolver dinero.</span>:
         state.options.turns.length===1?null:
           <label>Turno de caja<ManagementSelect value={state.choice} disabled={disabled} onChange={event=>state.setChoice(event.target.value)}>

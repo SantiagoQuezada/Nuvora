@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import { useEffect,useState } from 'react'
 import { ActionForm, Empty, field } from '../../components/Actions'
 import type { Laundry } from '../../lib/models'
@@ -20,7 +21,7 @@ export function CourierWorkspace({ laundry,branchId,refresh }: {
       <button aria-pressed={!history} onClick={() => setHistory(false)}>Activas ({activeCount??'—'})</button>
       <button aria-pressed={history} onClick={() => setHistory(true)}>Historial</button>
     </div>
-    {agenda.loading?<p role="status" className="module-loading">Consultando entregas…</p>:agenda.error?<p role="alert">{agenda.error} <button className="secondary" onClick={agenda.reload}>Reintentar</button></p>:agenda.rows.length===0&&<Empty>{history ? 'No hay movimientos finalizados.' : 'No tienes movimientos asignados.'}</Empty>}
+    {agenda.loading?<Skeleton kind="list">Consultando entregas…</Skeleton>:agenda.error?<p role="alert">{agenda.error} <button className="secondary" onClick={agenda.reload}>Reintentar</button></p>:agenda.rows.length===0&&<Empty>{history ? 'No hay movimientos finalizados.' : 'No tienes movimientos asignados.'}</Empty>}
     {agenda.rows.map(item => {
       const phone = item.phone?.replace(/[^+0-9]/g,'')
       return <section className="panel courier-card" key={item.id}>

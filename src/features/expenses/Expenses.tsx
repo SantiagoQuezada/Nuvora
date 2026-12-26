@@ -1,3 +1,4 @@
+import {Skeleton} from '../../components/Loading'
 import {useEffect,useRef,useState} from 'react'
 import {CalendarClock,ChartNoAxesCombined,ClipboardList,History,Plus,Search,Tag,Wallet} from 'lucide-react'
 import {useActionSuccess} from '../../components/ActionFeedback'
@@ -179,7 +180,7 @@ export function Expenses({laundry,actor,role,branchId,branches}:{laundry:Laundry
         </div>
         <ExpenseFilters period={period} change={next=>{setPeriod(next);setPage(0)}}/>
       </section>
-      {dates&&!current&&<p role="status">Consultando gastos…</p>}
+      {dates&&!current&&<Skeleton kind="list">Consultando gastos…</Skeleton>}
       {current?.error&&<p role="alert" className="management-alert">{current.error} <button className="secondary" onClick={change}>Reintentar</button></p>}
       {summary&&<div className="expense-summary">
         {!summary.totals.length&&<p className="panel management-page">Sin gastos para los filtros seleccionados.</p>}
