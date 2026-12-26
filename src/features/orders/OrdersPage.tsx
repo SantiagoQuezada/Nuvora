@@ -1,3 +1,5 @@
+import {operationalTitles,Deadline,operationalState} from './OrderTracking'
+import {dominicanDay} from './ReceiptFields'
 import './order-list.css'
 import {Skeleton} from '../../components/Loading'
 import {priceSourceLabels} from '../catalog/catalogIntegrationApi'
@@ -15,15 +17,14 @@ import type {SearchCustomers} from '../customers/CustomerPicker'
 
 const titles:Record<OrderStatus,string> = {received:'Recibido',washing:'En proceso',ready:'Listo',completed:'Entregado',cancelled:'Cancelado'}
 const next:Partial<Record<OrderStatus,OrderStatus>> = {received:'washing',washing:'ready',ready:'completed'}
-const receiptDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'})
 const orderDate=new Intl.DateTimeFormat('es-DO',{day:'2-digit',month:'short',year:'numeric',timeZone:'America/Santo_Domingo'})
 const date=(value:string|null)=>value?orderDate.format(new Date(value)):'—'
-export type OrderPageQuery={search:string;status:OrderStatus|'all';financial:FinancialStatus|'';document:string;from:string;to:string;page:number}
-export const orderPageKey=(query:OrderPageQuery)=>JSON.stringify([query.search,query.status,query.financial,query.document,query.from,query.to,query.page])
-type RemoteOrderPage={key:string;total:number;counts:Partial<Record<OrderStatus,number>>;loading:boolean;error?:string;request:(query:OrderPageQuery)=>void}
+export type OrderPageQuery={operational?:string;search:string;status:OrderStatus|'all';financial:FinancialStatus|'';document:string;from:string;to:string;page:number}
+export const orderPageKey=(query:OrderPageQuery)=>JSON.stringify([query.operational??"",query.search,query.status,query.financial,query.document,query.from,query.to,query.page])
+type RemoteOrderPage={operations?:Record<string,number>;key:string;total:number;counts:Partial<Record<OrderStatus,number>>;loading:boolean;error?:string;request:(query:OrderPageQuery)=>void}
 
-export function OrdersPage({currency,customers,services,orders,save,advance,quote,searchCustomers,remote,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments,openCollection}:{
-  openInvoice?:(order:string,invoice?:string,draft?:boolean)=>void;openPayments?:(reference:string)=>void;openCollection?:(order:string,advance:boolean)=>void;finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
+export function OrdersPage({currency,customers,services,orders,save,advance,quote,searchCustomers,readPreference,remote,canCreate=true,finance={kind:'legacy'},retryFinance,openInvoice,openPayments,openCollection}:{
+  readPreference?:(id:string,signal:AbortSignal)=>Promise<string>;openInvoice?:(order:string,invoice?:string,draft?:boolean)=>void;openPayments?:(reference:string)=>void;openCollection?:(order:string,advance:boolean)=>void;finance?:OrderFinance;retryFinance?:()=>void;canCreate?:boolean;currency:string;customers:Customer[];services:Service[];orders:Order[]
   save:(draft:OrderDraft,order?:Order)=>Promise<void>;advance:(order:Order,status:OrderStatus)=>Promise<void>;quote?:LoadOrderQuote;searchCustomers?:SearchCustomers;remote?:RemoteOrderPage
 }){
   const {ask,confirmation}=useConfirmation()
@@ -32,6 +33,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
   const [editing,setEditing]=useState<Order>()
   const [modal,setModal]=useState(false)
   const [query,setQuery]=useState('')
+  const [operational,setOperational]=useState('')
   const [filter,setFilter]=useState<OrderStatus|'all'>('all')
   const [financialFilter,setFinancialFilter]=useState<FinancialStatus|''>('')
   const [documentFilter,setDocumentFilter]=useState('')
@@ -39,9 +41,9 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
   const [page,setPage]=useState(0)
   const invalidDates=!!orderDates.from&&!!orderDates.to&&orderDates.to<orderDates.from
   const request=remote?.request
-  const requested={search:query,status:filter,financial:financialFilter,document:documentFilter,...orderDates,page}
+  const requested={operational,search:query,status:filter,financial:financialFilter,document:documentFilter,...orderDates,page}
   const pending=!!remote&&(remote.loading||remote.key!==orderPageKey(requested))
-  useEffect(()=>{if(request&&!invalidDates)request({search:query,status:filter,financial:financialFilter,document:documentFilter,...orderDates,page})},[request,invalidDates,query,filter,financialFilter,documentFilter,orderDates,page])
+  useEffect(()=>{if(request&&!invalidDates)request({operational,search:query,status:filter,financial:financialFilter,document:documentFilter,...orderDates,page})},[request,invalidDates,operational,query,filter,financialFilter,documentFilter,orderDates,page])
   const [status,setStatus]=useState('')
   const [busy,setBusy]=useState(false)
   const count=(value:OrderStatus)=>remote?remote.counts[value]??0:orders.filter(order=>order.status===value).length
@@ -51,8 +53,8 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
   const filtered=remote?orders:orders.filter(order=>{
     const customer=customerById.get(order.customer_id)
     const financeRow=finance.kind==='ledger'?finance.rows[order.id]:undefined
-    const day=receiptDate.format(new Date(order.created_at))
-    return !invalidDates&&(!orderDates.from||day>=orderDates.from)&&(!orderDates.to||day<=orderDates.to)
+    const day=dominicanDay(new Date(order.created_at))
+    return (!operational||operationalState(order,operational))&&!invalidDates&&(!orderDates.from||day>=orderDates.from)&&(!orderDates.to||day<=orderDates.to)
       &&(!financialFilter||financeRow?.financial_status===financialFilter)
       &&(!documentFilter||(financeRow?.document_status??'none')===documentFilter)
       &&(filter==='all'||filter===order.status) && [order.order_number,order.id,customer?.name,customer?.phone,customer?.document_no]
@@ -75,6 +77,11 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
     finally{setBusy(false)}
   }
   return <div className="stack nv-orders" lang="es-DO">
+    <div className="nv-operational" aria-label="Seguimiento en esta sucursal">
+      {Object.entries(operationalTitles).map(([value,name])=><button key={value} type="button" aria-pressed={operational===value} onClick={()=>{setOperational(value===operational?'':value);setFilter('all');setPage(0)}}>
+        <span>{name}</span><strong>{remote?(pending?'—':remote.operations?.[value]??0):orders.filter(o=>operationalState(o,value)).length}</strong>
+      </button>)}
+    </div>
     <div className="order-banner"><Package size={22}/><div><strong>{count('received')+count('washing')} en preparación</strong>
       <p>{count('received')} recibidas · {count('washing')} en proceso</p></div>
       <div><strong>{count('ready')} listas para entrega</strong><p>Pendientes de retiro o envío</p></div></div>
@@ -84,7 +91,7 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
     </div>
     <div className="flex flex-wrap justify-between gap-3">
       <label className="directory-search"><Search size={17}/>
-        <input type="search" className="pl-9" aria-label="Buscar órdenes" placeholder="Buscar por número de orden, cliente, documento o teléfono…" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/>
+        <input type="search" className="pl-9" aria-label="Buscar órdenes" placeholder="Número, etiqueta, cliente o teléfono…" value={query} maxLength={120} onChange={e=>{setQuery(e.target.value);setPage(0)}}/>
       </label>
       {canCreate&&<button data-action="create" className="primary flex items-center gap-2" onClick={()=>{setEditing(undefined);setModal(true)}}><Plus size={16}/> Nueva Orden</button>}
     </div>
@@ -101,8 +108,8 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
           <option value="">Todos</option><option value="none">Sin factura</option><option value="draft">Borrador</option><option value="issued">Emitida</option>
         </select></label>
       </>}
-      {(query||filter!=='all'||financialFilter||documentFilter||orderDates.from||orderDates.to)&&<button className="secondary" onClick={()=>{
-        setQuery('');setFilter('all');setOrderDates({from:'',to:''});setFinancialFilter('');setDocumentFilter('');setPage(0)
+      {(query||operational||filter!=='all'||financialFilter||documentFilter||orderDates.from||orderDates.to)&&<button className="secondary" onClick={()=>{
+        setOperational('');setQuery('');setFilter('all');setOrderDates({from:'',to:''});setFinancialFilter('');setDocumentFilter('');setPage(0)
       }}>Limpiar filtros</button>}
       <small className="nv-date-hint">Fechas de recepción · Hora dominicana (UTC−4). El formato de entrada depende del navegador.</small>
       {invalidDates&&<p role="alert" className="error">La fecha final debe ser igual o posterior a la inicial.</p>}
@@ -119,14 +126,14 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
           const payment=finance.kind==='ledger'?finance.rows[order.id]:undefined
           const items=order.order_items?.length?order.order_items:[{service_name:serviceById.get(order.service_id)?.name??'Servicio',quantity:order.quantity,unit:serviceById.get(order.service_id)?.unit??'',article:null,position:1,commercial_price:null,unit_price:order.unit_price??null}]
           return <tr key={order.id}>
-            <td data-label="Orden"><strong className="text-blue-600">{orderLabel(order)}</strong><small>{date(order.created_at)}</small>{order.branchName&&<small>{order.branchName}</small>}</td>
+            <td data-label="Orden"><strong className="text-blue-600">{orderLabel(order)}</strong>{order.reference&&<small className="nv-reference">{order.reference}</small>}<small>{date(order.created_at)}</small>{order.branchName&&<small>{order.branchName}</small>}</td>
             <td data-label="Cliente"><strong>{customer?.name??'Cliente'}</strong><small>{customer?.phone}</small></td>
             <td data-label="Servicios">{[...items].sort((a,b)=>a.position-b.position).map(item=><div key={item.position}>{item.article?item.article+' · ':''}{item.service_name} × {item.quantity} {item.unit}</div>)}
               {items.some(item=>item.commercial_price?.source)&&<details className="muted"><summary>Tarifas registradas</summary>
                 {items.filter(item=>item.commercial_price?.source).map(item=><small className="block" key={item.position}>{item.service_name} · {item.unit_price===null?'':money(item.unit_price,currency)+' · '}{priceSourceLabels[item.commercial_price!.source]}</small>)}
               </details>}</td>
             <td data-label="Estado de la orden"><span className={'order-status '+order.status}>{titles[order.status]}</span>{order.priority==='urgent'&&<small>Urgente</small>}</td>
-            <td data-label="Fecha estimada">{date(order.due_at)}</td><td data-label="Importe"><strong>{money(payment?.document_status==='issued'?payment.invoice_total??order.total:order.total,payment?.currency??currency)}</strong></td>
+            <td data-label="Fecha estimada"><Deadline order={order}/></td><td data-label="Importe"><strong>{money(payment?.document_status==='issued'?payment.invoice_total??order.total:order.total,payment?.currency??currency)}</strong></td>
             <td data-label="Pago">{payment?<><span className={'order-status '+(payment.balance===0?'ready':'washing')}>{financialLabels[payment.financial_status]}</span>
               {payment.balance!=null&&<small className="nv-order-due"><span>Saldo</span> <strong>{money(payment.balance,payment.currency)}</strong></small>}
               {payment.invoice_number&&<small>{payment.invoice_number}</small>}
@@ -153,6 +160,6 @@ export function OrdersPage({currency,customers,services,orders,save,advance,quot
       openPayments={openPayments&&detailFinance&&(detailFinance.applied>0||detailFinance.received>0)
         ?()=>openPayments(detailFinance.invoice_number??detailFinance.order_number):undefined} financeMode={finance.kind} currency={currency} onClose={()=>setDetail(null)} edit={(detailFinance?.can_edit||legacyEdit)&&next[detail.status]?()=>{setEditing(detail);setDetail(null);setModal(true)}:undefined} cancel={(detailFinance?.can_cancel||legacyEdit)&&next[detail.status]?()=>{setDetail(null);void change(detail,'cancelled')}:undefined}/>}
     {confirmation}
-    {modal&&<OrderEditor discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} quote={quote} searchCustomers={searchCustomers} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setFilter('all');setQuery('');setPage(0);setStatus('');success(editing?'Orden actualizada correctamente.':'Orden creada correctamente.')}}/>}
+    {modal&&<OrderEditor readPreference={readPreference} discardDraftOnSave={!!editing&&finance.kind==='ledger'&&finance.rows[editing.id]?.document_status==='draft'} order={editing} customers={customers} services={services} quote={quote} searchCustomers={searchCustomers} currency={currency} close={()=>setModal(false)} save={async draft=>{await save(draft,editing);setOperational('');setFilter('all');setQuery('');setFinancialFilter('');setDocumentFilter('');setOrderDates({from:'',to:''});setPage(0);setStatus('');success(editing?'Orden actualizada correctamente.':'Orden creada correctamente.')}}/>}
   </div>
 }

@@ -1,0 +1,48 @@
+.reference-users .intake-form{width:min(920px,calc(100vw - 24px));max-height:94dvh;border-radius:19px;color:var(--nuvora-text,#152c4a)}
+.intake-form form{min-width:0}
+.intake-form fieldset{min-width:0;display:grid;gap:16px}
+.intake-form fieldset>section,.nv-preference{min-width:0;border:1px solid #91a6c84a;border-radius:15px;padding:14px}
+.intake-form .order-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(120px,.55fr) auto;align-items:end;gap:12px;padding:14px;border:1px solid #91a6c859;border-radius:14px}
+.intake-form .order-line>*{min-width:0}
+.intake-form label:not(:has(input[type=checkbox])){display:grid;gap:5px;font-size:13px;font-weight:550;min-width:0}
+.intake-form .intake-find{margin-bottom:14px}
+.intake-form :is(input:not([type=checkbox]),select,textarea){min-width:0;width:100%;max-width:100%;font-size:14px;font-weight:400;border-radius:10px;line-height:1.4}
+.intake-form :is(input:not([type=checkbox]),select){height:41px;padding-block:7px}
+.intake-form .order-line button[data-action=delete]{justify-self:end}
+.intake-form .nv-reception{grid-column:1/-1;border-top:1px solid #90a4c355;padding-top:10px;overflow-wrap:anywhere}
+.nv-reception summary{font-size:13px;cursor:pointer;font-weight:600;color:#2054b5}
+.nv-reception>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;margin-block:13px}
+.intake-hint,.nv-preference{font-size:13px;line-height:1.55;color:#405779}
+.nv-preference{background:#eff6ff;white-space:pre-line;overflow-wrap:anywhere}
+.nv-preference strong{color:#1451c6}
+.nv-operational{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.nv-operational button{border-radius:14px;background:white;display:flex;align-items:center;justify-content:space-between;gap:7px;border:1px solid #dbe5f4;padding:12px 16px;font-size:13px;line-height:1.35;text-align:left;color:#385378;box-shadow:0 1px 4px #1232630a}
+.nv-operational strong{font-size:20px;color:#a54f00;font-variant-numeric:tabular-nums}
+.nv-operational button:nth-child(2) strong{color:#2454c7}
+.nv-operational button:last-child strong,.nv-orders td .nv-late{color:#b31b37}
+.nv-operational button[aria-pressed=true]{outline:2px solid #3971ed;background:#eff5ff}
+.nv-orders .nv-reference{font:500 11px/1.35 monospace;color:#566c8b}
+.nv-orders td time{font-size:13px;font-variant-numeric:tabular-nums}
+[data-theme=dark] :is(.nv-operational button,.intake-form,.nv-preference){color:#e3efff;background:#1c2d46;border-color:#415778}
+[data-theme=dark] :is(.nv-operational button strong,.nv-reception summary,.intake-hint,.nv-preference strong){color:#bed7ff}
+[data-theme=dark] .nv-operational button:first-child strong{color:#ffdc97}
+[data-theme=dark] :is(.nv-operational button:last-child strong,.nv-orders td .nv-late){color:#ffb5bf}
+[data-theme=dark] .nv-orders .nv-reference{color:#cbdbf2}
+@media(max-width:780px){
+ .intake-form .order-line{grid-template-columns:1fr auto}
+ .intake-form .order-line>div:first-child,.intake-form .order-line>label:first-of-type{grid-column:1/-1}
+ .intake-form fieldset{padding:12px}
+ .intake-form fieldset>section{padding:10px}
+ .intake-form input,.intake-form select{font-size:16px}
+ .nv-operational{gap:6px}
+ .nv-operational button{padding:11px 8px;display:grid;grid-template-rows:1fr auto;font-size:12px;overflow-wrap:anywhere}
+}
+.reference-users .intake-form .order-service small{color:#405675}
+.reference-users[data-theme=dark] .intake-form .order-service small{color:#c6ddff}
+.reference-users[data-theme=dark] .intake-form footer>div>strong{color:#f3f7ff}
+.nv-orders .order-banner{display:none}
+.intake-form .order-catalog button{min-height:66px}
+.intake-form fieldset .order-line button[data-action=delete]{min-height:37px}
+.intake-form fieldset label:has([name=notes]) textarea{border-radius:11px}
+.nv-orders .nv-operational button[aria-pressed=true]{outline-offset:-2px}
+.nv-orders .nv-operational button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}

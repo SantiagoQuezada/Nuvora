@@ -1,3 +1,5 @@
+import {readCustomer} from '../customers/directoryApi'
+import {receive} from './orderIntakeApi'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import type {OrderFinance} from './orderFinance'
 import {OrdersPage,orderPageKey,type OrderPageQuery} from './OrdersPage'
@@ -5,7 +7,7 @@ import type {Customer,FinancialSummary,Laundry,Order,OrderQuote,OrderStatus,Serv
 import {client,result} from '../../lib/supabase'
 import {searchWorkspaceCustomers} from '../customers/customerSearchApi'
 
-type OrderPageResponse={orders:Order[];customers:Customer[];services:Service[];total:number;counts:Partial<Record<OrderStatus,number>>;finance:{enabled:boolean;rows:FinancialSummary[]}}
+type OrderPageResponse={operations?:Record<string,number>;orders:Order[];customers:Customer[];services:Service[];total:number;counts:Partial<Record<OrderStatus,number>>;finance:{enabled:boolean;rows:FinancialSummary[]}}
 const empty:OrderPageResponse={orders:[],customers:[],services:[],total:0,counts:{},finance:{enabled:false,rows:[]}}
 const initialQuery:OrderPageQuery={search:'',status:'all',financial:'',document:'',from:'',to:'',page:0}
 
@@ -28,7 +30,7 @@ export function Orders({laundry,branches,refresh,branchId,canCreate,billingRevis
     const controller=new AbortController();currentRequest.current=controller
     setError('')
     const timer=window.setTimeout(()=>{
-      result(client().rpc('workspace_order_page',{shop:laundry.id,branch:branchId??null,search:query.search.slice(0,120),order_state:query.status==='all'?'':query.status,first_day:query.from||null,last_day:query.to||null,financial_state:query.financial,document_state:query.document,page_start:query.page*25}).abortSignal(controller.signal))
+      result(client().rpc('order_board',{operational:query.operational??'',shop:laundry.id,branch:branchId??null,search:query.search.slice(0,120),order_state:query.status==='all'?'':query.status,first_day:query.from||null,last_day:query.to||null,financial_state:query.financial,document_state:query.document,page_start:query.page*25}).abortSignal(controller.signal))
         .then(value=>{if(!controller.signal.aborted)setPage(value as OrderPageResponse)})
         .catch(()=>{if(!controller.signal.aborted)setError('No se pudieron consultar las órdenes.')})
         .finally(()=>{if(!controller.signal.aborted)setCompletedKey(requestKey)})
@@ -38,18 +40,20 @@ export function Orders({laundry,branches,refresh,branchId,canCreate,billingRevis
   const searchCustomers=useCallback((search:string,signal:AbortSignal)=>searchWorkspaceCustomers(laundry.id,search,signal),[laundry.id])
   const finance:OrderFinance=page===empty?(error?{kind:'error'}:{kind:'pending'}):page.finance.enabled?{kind:'ledger',rows:Object.fromEntries(page.finance.rows.map(row=>[row.id,row]))}:{kind:'legacy'}
   const orders=page.orders.map(order=>({...order,branchName:branches?.find(branch=>branch.id===order.branch_id)?.name}))
-  const refreshOrders=async()=>{setReload(n=>n+1);await refresh()}
-  return <OrdersPage openInvoice={openInvoice} openPayments={openPayments} openCollection={openCollection} finance={finance} retryFinance={()=>setReload(n=>n+1)} canCreate={canCreate} currency={laundry.currency} customers={page.customers} services={page.services} orders={error?[]:orders} searchCustomers={searchCustomers}
-    remote={{key:loading?'':orderPageKey(query),total:page.total,counts:page.counts,loading,error,request}}
+  const readPreference=useCallback(async(person:string,signal:AbortSignal)=>(await readCustomer(laundry.id,branchId,person,signal)).service_notes??'',[laundry.id,branchId])
+  const refreshOrders=async()=>{setReload(n=>n+1);await refresh().catch(()=>setError('Orden guardada. Reintenta actualizar la lista.'))}
+  return <OrdersPage readPreference={readPreference} openInvoice={openInvoice} openPayments={openPayments} openCollection={openCollection} finance={finance} retryFinance={()=>setReload(n=>n+1)} canCreate={canCreate} currency={laundry.currency} customers={page.customers} services={page.services} orders={error?[]:orders} searchCustomers={searchCustomers}
+    remote={{operations:page.operations,key:loading?'':orderPageKey(query),total:page.total,counts:page.counts,loading,error,request}}
     quote={async(customer,order)=>{
       const {data,error}=await client().rpc('quote_catalog_order',{shop:laundry.id,branch:(order?order.branch_id:branchId)??null,customer})
       if(error)throw Error('No se pudo consultar la disponibilidad y los precios. Vuelve a intentar.')
       return data as OrderQuote[]
     }}
     save={async(draft,order)=>{
-      const {error}=await client().rpc(order?'edit_item_order':branchId?'create_branch_order':'create_item_order',{...(order?{p_order:order.id,p_revision:order.revision??0}:branchId?{p_branch:branchId}:{}),p_shop:laundry.id,p_customer:draft.customerId,p_due:draft.due,
-        p_priority:draft.priority,p_notes:draft.notes,p_lines:draft.lines})
+      const error=await receive(laundry.id,branchId,draft,order)
       if(error){
+        if(error.code==='P4092'){await refreshOrders();throw Error('Otra persona cambió esta orden. Vuelve a abrir el detalle antes de editar.')}
+        if(error.code==='22023')throw Error('Revisa las características y la identificación de cada renglón.')
         if(error.code==='P4090'||error.message==='Servicio no disponible en la sucursal')throw new Error('Revisa los precios y la disponibilidad actualizados antes de guardar.',{cause:'catalog-quote'})
         if(error.message==='La orden tiene movimientos financieros')throw Error('La orden tiene una factura o un cobro. Corrige el movimiento desde Facturación o Ventas.')
         if(error.message==='La orden tiene delivery asociado')throw Error('Esta orden tiene un retiro o entrega asociado. Conserva el cliente para corregir los demás campos.')
@@ -59,9 +63,8 @@ export function Orders({laundry,branches,refresh,branchId,canCreate,billingRevis
       await refreshOrders()
     }}
     advance={async(order,status)=>{
-      await result(client().from('orders').update({status}).eq('laundry_id',laundry.id).eq('id',order.id).eq('status',order.status).select('id').single())
+      await result(client().rpc('advance_order',{shop:laundry.id,branch:order.branch_id,ticket:order.id,expected:order.revision??0,previous:order.status,target:status}))
       await refreshOrders()
     }}
     />
 }
-
