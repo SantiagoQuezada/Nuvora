@@ -137,7 +137,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   let interceptedSearch
   const blocked=new Promise(resolve=>{releaseSearch=resolve})
   const arrived=new Promise(resolve=>{interceptedSearch=resolve})
-  const orderEndpoint='**/rest/v1/rpc/workspace_order_page'
+  const orderEndpoint='**/rest/v1/rpc/order_board'
   await page.route(orderEndpoint,async route=>{
     if(route.request().postDataJSON()?.search!=='Cliente E2E principal')return route.continue()
     interceptedSearch()
