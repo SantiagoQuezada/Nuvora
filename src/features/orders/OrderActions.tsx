@@ -1,3 +1,4 @@
+import {OrderLabels} from './OrderLabels'
 import {useEffect,useRef} from 'react'
 import {ClipboardList,X} from 'lucide-react'
 import {financialLabels,orderLabel,type OrderFinance} from './orderFinance'
@@ -9,7 +10,8 @@ export function OrderActions({order,currency,onClose,cancel,edit,payment,finance
   return <dialog ref={dialog} className="order-editor payment-dialog" aria-label="Detalle de la orden" onCancel={e=>{e.preventDefault();onClose()}}>
     <header><h2><ClipboardList size={16}/> Detalle de la orden</h2><button aria-label="Cerrar" onClick={onClose}><X size={18}/></button></header>
     <div className="payment-body"><strong>{orderLabel(order)}</strong>
-      {order.order_items?.map(item=><p key={item.position}>{item.article&&item.article+' · '}{item.service_name} × {item.quantity} {item.unit}</p>)}
+      {order.reference&&<OrderLabels order={order}/>}
+      {!order.reference&&order.order_items?.map(item=><p key={item.position}>{item.article&&item.article+' · '}{item.service_name} × {item.quantity} {item.unit}</p>)}
       <p>Total · {money(order.total,currency)}</p>{payment?<section className="order-financial-detail">
         <h3>{financialLabels[payment.financial_status]}</h3>
         <p>{payment.invoice_number??(payment.document_status==='draft'?'Borrador de factura':'Sin factura emitida')}</p>

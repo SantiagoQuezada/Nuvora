@@ -1,0 +1,16 @@
+# Órdenes · Operación 1.3
+
+## Recepción y trazabilidad
+Elige sucursal, cliente activo y servicio de Catálogo. Verifica preferencias, cantidad y condiciones. Para distinguir prendas usa un renglón por prenda con cantidad uno. Para servicios por peso o grupo usa lote. La cantidad y precisión siguen las unidades del catálogo. Urgente únicamente prioriza. Las 24 horas son una ventana móvil, las fechas civiles se consultan en America/Santo_Domingo. Si falta la hora, vence al final del día. No se altera el compromiso previo al editar otro campo.
+
+La pantalla delega cotización y validación comercial en las funciones actuales. receive_order une identificación y metadatos con create_branch_order o edit_item_order en la misma transacción. Los bloqueos de documentos, ventas y delivery siguen en los procedimientos anteriores. advance_order usa RLS, revisión y estado esperado. order_board mantiene la proyección financiera por lotes. Los filtros que solo admiten facturas emitidas descartan órdenes sin ellas antes de evaluar el estado financiero oficial.
+
+La referencia de la orden y las de sus renglones son opacas y únicas. Los originales se conservan mediante original_position durante la edición desde recepción. Los números retirados dejan de buscarse y nunca se reciclan. Las tablas privadas no se exponen por REST. El código no autoriza la lectura. Selecciona etiquetas en Más acciones, configura A4, 80 o 58 mm e imprime a tamaño real. Para buscar, coloca el foco en Buscar órdenes y usa un lector de teclado ITF de 18 dígitos sin verificación adicional o escribe todos los dígitos con los ceros iniciales. Confirma los márgenes, el tamaño y el escáner con papel físico antes de un tiraje.
+
+Los eventos de recepción, edición y estado son transaccionales desde esta migración. Las órdenes antiguas conservan su fecha y estado conocidos. Los cobros y facturas se consultan únicamente desde las funciones financieras vigentes. Los permisos de la matriz existente se conservan. Las categorías operativas pueden coincidir entre sí. Los contadores corresponden al ámbito de sucursales y las filas a todos los filtros activos.
+
+## Recuperación
+La clave opaca de cada envío queda en la sesión de la pestaña, separada por usuario, empresa, sucursal y orden. Si se pierde una respuesta, el cliente comprueba la solicitud propia y conserva la clave cuando el resultado es incierto. Reintentar el mismo contenido recupera la orden, un cuerpo diferente provoca conflicto. Si se perdió el almacenamiento del navegador, primero verifica la lista. Un envío independiente con otra clave puede ser una recepción legítima. Mantener las pestañas anteriores recargadas al cambiar de versión. Los clientes antiguos que llaman a las funciones históricas directamente carecen de la recuperación nueva.
+
+## Pruebas y operación
+La integración temporal de Supabase cubre permisos, reintentos, precios, conflictos y proyección. Playwright intercepta una respuesta de creación ya confirmada, verifica el detalle y elige las etiquetas. Las pruebas de carga y concurrencia se ejecutan sobre PostgreSQL desechable. Nunca se deben sembrar datos en la instalación habitual. En caso de fallo del frontend, restaurar el índice anterior, mantener las referencias privadas y comprobar la versión HTTP. No eliminar las tablas de identificación para deshacer un despliegue.

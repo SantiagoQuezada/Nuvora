@@ -1,0 +1,28 @@
+.nv-tracking{display:grid;gap:10px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.nv-tracking :is(details,article,.nv-reception-state){min-width:0;padding:12px;border:1px solid #93aace55;border-radius:13px}
+.nv-tracking :is(summary,.primary,.nv-tag-tools,label>span){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nv-tracking summary{cursor:pointer;font-weight:650}
+.nv-tracking summary:after{content:'+';margin-left:auto}
+.nv-tracking details[open] summary:after{content:'−'}
+.nv-tracking li{padding-left:12px;margin:12px 4px;border-left:3px solid #5180ef}
+.nv-tag-tools{margin-block:10px}
+.nv-tag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-bottom:12px}
+.nv-tag-grid>label{min-width:0;cursor:pointer;padding:8px;border:2px solid #7895bc61;border-radius:12px}
+.nv-tag-grid>label:has(:checked){border-color:#4279fa}
+.nv-tag-grid input[type=checkbox]{width:17px;height:17px;margin:0}
+.nv-tag-grid label>span{margin-bottom:7px}
+.nv-tag{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;background:white!important;color:black!important;border-radius:4px;padding:4px;font:600 12px/1.15 system-ui;break-inside:avoid}
+.nv-tag svg{width:100%;height:42px;display:block}
+.nv-tag code{font:600 12px monospace;letter-spacing:1px}
+.nv-tag-print{display:none}
+@media print{
+ body:has(>.nv-tag-print)>:not(.nv-tag-print),body:has(>.nv-tag-print) dialog{display:none!important}
+ body:has(>.nv-tag-print),html:has(.nv-tag-print){margin:0!important;padding:0!important;min-height:0!important;height:auto!important;overflow:visible!important;background:white!important}
+ .nv-tag-print{display:block;print-color-adjust:exact}
+ .nv-tag-print .nv-tag{height:35mm;box-sizing:border-box;gap:1mm;padding:1mm;break-after:page}
+ .nv-tag-print .nv-tag:last-child{break-after:auto}
+ .nv-tag-print svg{width:100%;height:15mm}
+ .nv-tag-print code{font-size:10pt}
+ .nv-tag-print[data-format=sheet]{display:grid;grid-template-columns:repeat(2,1fr);gap:4mm}
+ .nv-tag-print[data-format=sheet] .nv-tag{break-after:auto;border:1px dashed #999;height:40mm}
+}

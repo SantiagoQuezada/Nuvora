@@ -297,6 +297,15 @@ if(process.env.NUVORA_E2E_FIXTURE){
   assert.equal(projection.events,null)
   assert.equal(operational.totals,null)
   assert.equal(operational.profile.finance,null)
+  // Scope, isolation and projection are checked using signed-in sessions.
+  const inaccessible={shop,branch,request_id:crypto.randomUUID(),person:customer,due:new Date(Date.now()+86400000).toISOString(),
+    priority:'normal',notes:'',lines:[{service_id:service,quantity:1}],ticket:null,expected:null,expected_state:null}
+  assert.equal((await worker.rpc('receive_order',inaccessible)).error?.code,'42501')
+  assert.equal((await worker.rpc('find_order_request',{shop,branch,request_id:inaccessible.request_id})).data,null)
+  const managerProbe=client(anon)
+  await checked(managerProbe.auth.signInWithPassword({email:accounts.manager.email,password:accounts.manager.password}),'Gerente de la segunda sede')
+  assert.equal((await managerProbe.rpc('receive_order',inaccessible)).error?.code,'42501')
+  await managerProbe.auth.signOut({scope:'local'})
   await worker.auth.signOut({scope:'local'})
   const linked=await history(customer,{financial:'settled',document:'issued'})
   assert.equal(linked.count,1)
@@ -313,6 +322,46 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const otherSeat=await checked(currentEmployee.rpc('customer_profile',{shop,branch:secondBranch,person:customer}),'Ficha E2E de otra sucursal')
   assert.equal(otherSeat.orders_count,0)
   assert.deepEqual(otherSeat.finance,[])
+  const intakeContact=await createContact('Órdenes QA aisladas')
+  const incoming={...inaccessible,person:intakeContact,lines:[{service_id:service,quantity:1,article:'Prenda de prueba',intake:{color:'Azul',stains:'Manga'}}]}
+  const submit=payload=>currentEmployee.rpc('receive_order',payload)
+  const readTicket=async(term,operational='')=>checked(currentEmployee.rpc('order_board',{shop,branch,search:term,order_state:'',first_day:null,last_day:null,
+    financial_state:'',document_state:'',page_start:0,operational}),'Tablero 1.3')
+  const saved=await Promise.all([submit(incoming),submit(incoming)])
+  assert.equal(saved[0].error,null)
+  assert.equal(saved[1].error,null)
+  assert.ok(saved[0].data)
+  assert.equal(saved[0].data,saved[1].data)
+  const ticket=saved[0].data
+  const initial=(await readTicket(ticket,'active')).orders[0]
+  assert.equal(initial.total,100)
+  assert.equal(initial.steps.length,1)
+  const mark=initial.order_items[0].receipt_code
+  assert.match(mark,/^[0-9]{18}$/)
+  assert.notEqual(mark,initial.reference)
+  assert.equal((await readTicket(mark)).orders[0].id,ticket)
+  assert.equal((await readTicket(initial.reference)).total,1)
+  assert.equal((await submit({...incoming,notes:'Distinta'})).error?.code,'P4091')
+  assert.equal(await checked(currentEmployee.rpc('find_order_request',{shop,branch,request_id:incoming.request_id}),'Recuperación'),ticket)
+  const patch={...incoming,expected:0,ticket,expected_state:'received',priority:'urgent',
+    lines:[{...incoming.lines[0],original_position:1}]}
+  const orderUpdates=await Promise.all([submit({...patch,request_id:crypto.randomUUID()}),submit({...patch,request_id:crypto.randomUUID()})])
+  assert.equal(orderUpdates.filter(r=>r.data===ticket).length,1)
+  assert.equal(orderUpdates.filter(r=>r.error?.code==='P4092').length,1)
+  const move=()=>currentEmployee.rpc('advance_order',{shop,branch,ticket,expected:1,previous:'received',target:'washing'})
+  const progress=await Promise.all([move(),move()])
+  assert.equal(progress.filter(r=>!r.error).length,1)
+  assert.equal(progress.filter(r=>r.error?.code==='P4092').length,1)
+  const tracked=(await readTicket(mark,'urgent')).orders[0]
+  assert.equal(tracked.order_items[0].intake.color,'Azul')
+  assert.equal(tracked.order_items[0].receipt_code,mark)
+  assert.equal(tracked.total,initial.total)
+  assert.equal(tracked.steps.length,3)
+  assert.equal(tracked.status,'washing')
+  assert.equal((await history(intakeContact)).rows[0].status,'washing')
+  assert.equal((await history(intakeContact,{},secondBranch)).count,0)
+  assert.ok((await submit({...patch,request_id:crypto.randomUUID(),person:customer,ticket:order,expected:0})).error)
+  assert.equal((await history(customer)).totals[0].collected,100)
   await checked(currentEmployee.from('deliveries').insert({laundry_id:shop,order_id:order,courier_id:accounts.courier.id,direction:'dropoff',contact_name:'Cliente E2E principal',address:'Calle sintética E2E',scheduled_at:new Date().toISOString()}),'Delivery E2E')
   const {properties:recovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.cashier.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de navegador sintética')
   const {properties:ownerRecovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.owner.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de administrador con MFA')
