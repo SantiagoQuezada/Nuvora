@@ -11,7 +11,7 @@ export type Intake={mode?:'lot'|'individual';color?:string;traits?:string;condit
 export type OrderStep={at:string;state:OrderStatus;previous:OrderStatus|null;responsible:string|null;action:'received'|'edited'|'status'}
 export type OrderItem = { receipt_code?:string;intake?:Intake; service_id?:string; position:number; service_name:string; article:string|null; unit:string; quantity:number; unit_price:number; quantity_precision?:number|null; commercial_price?:{source:PriceSource}|null }
 export type DeliveryStatus = 'scheduled' | 'in_transit' | 'delivered' | 'failed'
-export type Delivery = { branch_id?:string;branchName?:string; id: string; order_id: string; courier_id: string | null; direction: 'pickup' | 'dropoff'; contact_name: string; phone: string | null; address: string; scheduled_at: string; status: DeliveryStatus }
+export type Delivery = { revision:number;can_start:boolean;landmark?:string;instructions?:string;window_end?:string; branch_id?:string;branchName?:string; id: string; order_id: string; courier_id: string | null; direction: 'pickup' | 'dropoff'; contact_name: string; phone: string | null; address: string; scheduled_at: string; status: DeliveryStatus }
 export type Sales = { day: string; sales: number; payments: number }
 
 export const roles: Record<Role, string> = {

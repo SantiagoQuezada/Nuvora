@@ -23,7 +23,7 @@ begin
   insert into public.customers(laundry_id,name) values(shop,'Cliente compartido') returning id into customer;
   insert into public.services(laundry_id,name,unit,price) values(shop,'Lavado','kg',10) returning id into service;
   insert into public.orders(laundry_id,branch_id,customer_id,service_id,quantity,status)
-    values(shop,branch_a,customer,service,1,'ready') returning id into order_a;
+    values(shop,branch_a,customer,service,1,'received') returning id into order_a;
   insert into public.orders(laundry_id,branch_id,customer_id,service_id,quantity)
     values(shop,branch_b,customer,service,1) returning id into order_b;
   foreach actor_id in array array[branch_a,branch_b] loop
@@ -31,10 +31,11 @@ begin
       'category_id',public.expense_read(shop,actor_id,'categories','{}')->0->>'id','amount','10',
       'spent_on',(now() at time zone 'America/Santo_Domingo')::date));
   end loop;
-  insert into public.deliveries(laundry_id,order_id,courier_id,direction,contact_name,address,scheduled_at)
-    values(shop,order_a,courier,'dropoff','Cliente A','Calle de prueba',now()) returning id into delivery_a;
-  insert into public.deliveries(laundry_id,order_id,direction,contact_name,address,scheduled_at)
-    values(shop,order_a,'pickup','Cliente A','Calle de prueba',now()),(shop,order_b,'dropoff','Cliente B','Calle de prueba',now());
+  perform public.delivery_action(shop,branch_a,gen_random_uuid(),'create',jsonb_build_object('order',order_a,'customer',customer,'mode','both','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier',null),jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','15:00','end','17:00','courier',courier))));
+  select id into strict delivery_a from public.deliveries where order_id=order_a and direction='dropoff';
+  update public.orders set status='washing' where id=order_a;
+  update public.orders set status='ready' where id=order_a;
+  perform public.delivery_action(shop,branch_b,gen_random_uuid(),'create',jsonb_build_object('order',order_b,'customer',customer,'mode','dropoff','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier',null))));
   perform set_config('request.jwt.claim.sub',outsider::text,true);
   foreign_shop:=public.create_laundry('Empresa independiente','DOP');
   set local role authenticated;
@@ -194,8 +195,7 @@ begin
   end;
   set local role authenticated;
   update public.orders set status='cancelled' where id=order_b;
-  update public.deliveries set status='in_transit' where order_id=order_b;
-  update public.deliveries set status='failed' where order_id=order_b;
+  perform public.delivery_action(shop,branch_b,gen_random_uuid(),'cancel',jsonb_build_object('id',(select id from public.deliveries where order_id=order_b),'revision',0,'status','scheduled','reason','Cambio solicitado'));
   perform public.manage_branch_retirement(shop,branch_b,'archive');
   perform set_config('request.jwt.claim.sub',manager_b::text,true);
   select public.my_role(shop) into role_value;

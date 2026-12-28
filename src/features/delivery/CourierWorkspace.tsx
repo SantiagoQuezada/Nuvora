@@ -3,12 +3,14 @@ import { useEffect,useState } from 'react'
 import { ActionForm, Empty, field } from '../../components/Actions'
 import type { Laundry } from '../../lib/models'
 import { client, result } from '../../lib/supabase'
+import {useCommand} from './agenda'
 import {useDeliveryPage} from './useDeliveryPage'
 
 export function CourierWorkspace({ laundry,branchId,refresh }: {
   laundry: Laundry;branchId?:string;refresh: () => Promise<void>
 }) {
   const [history, setHistory] = useState(false)
+  const request=useCommand()
   const agenda=useDeliveryPage(laundry.id,branchId,history?['delivered','failed']:['scheduled','in_transit'])
   const [activeCount,setActiveCount]=useState<number>()
   useEffect(()=>{if(!history&&!agenda.loading&&!agenda.error)setActiveCount(agenda.total)},[history,agenda.loading,agenda.error,agenda.total])
@@ -30,12 +32,11 @@ export function CourierWorkspace({ laundry,branchId,refresh }: {
         </div>
         {history ? <p>{item.status === 'delivered' ? 'Realizada' : 'No realizada'}</p> : <>
           <h2>{item.contact_name}</h2>
-          <p>{item.address}</p>
+          <p>{item.address}{item.landmark && <small> · {item.landmark}</small>}{item.instructions && <small> · {item.instructions}</small>}</p>
           {phone && /^\+?\d{5,20}$/.test(phone) && <a className="secondary contact" href={'tel:' + phone}>Llamar al contacto</a>}
-          {item.status === 'scheduled' ? <ActionForm label="Iniciar recorrido" tone="advance" success="Recorrido iniciado correctamente."
-            confirm={{title:'Iniciar recorrido',message:'¿Confirmas que ya estás en camino para este servicio?',action:'Iniciar recorrido',tone:'advance'}} onSubmit={async () => {
-            await result(client().from('deliveries').update({ status: 'in_transit' })
-              .eq('laundry_id',laundry.id).eq('id',item.id).eq('status','scheduled').select('id').single())
+          {item.status === 'scheduled' && item.can_start===false ? <p>En espera de preparación de la orden.</p> : item.status === 'scheduled' ? <ActionForm label="Iniciar recorrido" tone="advance" success="Recorrido iniciado correctamente."
+            confirm={{title:'Iniciar recorrido',message:'¿Confirmas que ya estás en camino para este servicio?',action:'Iniciar recorrido',tone:'advance'}} onSubmit={async data => {
+            await request({shop:laundry.id,branch:item.branch_id},'start',{id:item.id,status:item.status,revision:item.revision,reason:field(data,'reason')})
             await update()
           }}>{null}</ActionForm> : <>
             <ActionForm label="Confirmar con código" tone="advance" success="Servicio de delivery completado correctamente."
@@ -50,11 +51,10 @@ export function CourierWorkspace({ laundry,branchId,refresh }: {
             </ActionForm>
             <details><summary>No pude completar el movimiento</summary>
               <ActionForm label="Registrar intento fallido" tone="edit" success="Intento fallido registrado correctamente."
-                confirm={{title:'Registrar intento fallido',message:'¿Confirmas que no se pudo completar este servicio?',action:'Registrar intento'}} onSubmit={async () => {
-                await result(client().from('deliveries').update({ status: 'failed' })
-                  .eq('laundry_id',laundry.id).eq('id',item.id).eq('status','in_transit').select('id').single())
+                confirm={{title:'Registrar intento fallido',message:'¿Confirmas que no se pudo completar este servicio?',action:'Registrar intento'}} onSubmit={async data => {
+                await request({shop:laundry.id,branch:item.branch_id},'fail',{id:item.id,status:item.status,revision:item.revision,reason:field(data,'reason')})
                 await update()
-              }}>{null}</ActionForm>
+              }}><label>Motivo<input name="reason" required minLength={4} maxLength={300}/></label></ActionForm>
             </details>
           </>}
         </>}
