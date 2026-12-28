@@ -27,8 +27,7 @@ begin
     ticket:=public.create_branch_order(shop,main_seat,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
   end loop;
   perform public.create_branch_order(shop,second_seat,customer,now()+interval '1 day','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
-  insert into public.deliveries(laundry_id,branch_id,order_id,courier_id,direction,contact_name,address,scheduled_at)
-  select shop,main_seat,o.id,case when o.id=ticket then courier_id else null end,'dropoff','María García','Calle sintética 123',now() from public.orders o where o.laundry_id=shop and o.branch_id=main_seat;
+  perform public.delivery_action(shop,main_seat,gen_random_uuid(),'create',jsonb_build_object('order',o.id,'customer',o.customer_id,'mode','dropoff','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier',case when o.id=ticket then courier_id else null end)))) from public.orders o where o.laundry_id=shop and o.branch_id=main_seat;
   result:=public.workspace_delivery_page(shop,main_seat,array[]::text[],0);
   if (result->>'total')::integer<>27 or jsonb_array_length(result->'rows')<>20 or jsonb_array_length(public.workspace_delivery_page(shop,main_seat,array['scheduled'],20)->'rows')<>7 then raise exception 'Paginación de delivery incorrecta'; end if;
   first_page:=public.workspace_order_page(shop,main_seat,'','',null,null,'','',0);

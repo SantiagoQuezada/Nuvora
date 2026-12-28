@@ -25,8 +25,7 @@ begin
   set local role authenticated;
   ticket:=public.create_branch_order(shop,branch,customer,now()+interval '1 day','normal','',
     jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
-  insert into public.deliveries(laundry_id,order_id,courier_id,direction,contact_name,address,scheduled_at)
-    values(shop,ticket,courier_id,'pickup','Cliente sintético','Calle sintética 1',now()) returning id into existing_delivery;
+  existing_delivery:=public.delivery_action(shop,branch,gen_random_uuid(),'create',jsonb_build_object('order',ticket,'customer',customer,'mode','pickup','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier',courier_id))));
   reset role;
   update auth.users set banned_until=now()+interval '1 hour' where id=courier_id;
   set local role authenticated;
@@ -49,8 +48,10 @@ begin
     update public.deliveries set branch_id=gen_random_uuid() where id=existing_delivery;
     raise exception 'Se cambió la sucursal mediante un permiso de columna';
   exception when insufficient_privilege then null; end;
-  update public.deliveries set status='in_transit' where id=existing_delivery;
-  update public.deliveries set status='failed' where id=existing_delivery;
+  begin
+    perform public.delivery_action(shop,branch,gen_random_uuid(),'start',jsonb_build_object('id',existing_delivery,'revision',0,'status','scheduled','reason','Cambio solicitado'));
+    raise exception 'Inicio con cuenta suspendida';
+  exception when insufficient_privilege then null;end;
   begin
     update public.deliveries set status='scheduled' where id=existing_delivery;
     raise exception 'Se reactivó un reparto con una cuenta suspendida';
