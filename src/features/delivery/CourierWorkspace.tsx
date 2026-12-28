@@ -3,7 +3,7 @@ import { useEffect,useState } from 'react'
 import { ActionForm, Empty, field } from '../../components/Actions'
 import type { Laundry } from '../../lib/models'
 import { client, result } from '../../lib/supabase'
-import {useCommand} from './agenda'
+import {useCommand,slot,useReceipts} from './agenda'
 import {useDeliveryPage} from './useDeliveryPage'
 
 export function CourierWorkspace({ laundry,branchId,refresh }: {
@@ -11,11 +11,13 @@ export function CourierWorkspace({ laundry,branchId,refresh }: {
 }) {
   const [history, setHistory] = useState(false)
   const request=useCommand()
+ const receipt=useReceipts({shop:laundry.id,branch:branchId})
   const agenda=useDeliveryPage(laundry.id,branchId,history?['delivered','failed']:['scheduled','in_transit'])
   const [activeCount,setActiveCount]=useState<number>()
   useEffect(()=>{if(!history&&!agenda.loading&&!agenda.error)setActiveCount(agenda.total)},[history,agenda.loading,agenda.error,agenda.total])
   const update=async()=>{agenda.reload();await refresh()}
   return <div className="stack">
+    {receipt&&<p role="status">{receipt}</p>}
     <div className="heading-row"><div><h1>Mis entregas</h1><p className="muted">{laundry.name}</p></div>
       <button className="secondary" onClick={update}>Actualizar</button>
     </div>
@@ -28,7 +30,7 @@ export function CourierWorkspace({ laundry,branchId,refresh }: {
       const phone = item.phone?.replace(/[^+0-9]/g,'')
       return <section className="panel courier-card" key={item.id}>
         <div className="heading-row"><span className="status-pill">{item.direction === 'pickup' ? 'Retiro' : 'Entrega'}</span>
-          <span className="muted">{new Date(item.scheduled_at).toLocaleString('es')}</span>
+          <span className="muted">{slot(item)}</span>
         </div>
         {history ? <p>{item.status === 'delivered' ? 'Realizada' : 'No realizada'}</p> : <>
           <h2>{item.contact_name}</h2>

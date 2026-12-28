@@ -43,8 +43,8 @@ export function ServiceEditor({scope,branches,selection,close,updated}:Props){
    const body=create?{order:ticket?.id,customer:ticket?.customer,mode,legs}:{id:leg?.id,status:leg?.status,revision:leg?.revision,reason:why,courier:driver?.id??'',...window}
    const summary=legs.map(l=>[l.contact,l.address,l.day,l.start+' – '+l.end,l.courier?'Asignado':'Sin asignar'].join(' · ')).join(' / ')
    if(!await ask({title,action:'Confirmar',message:[ticket?.order_number??card?.order_number,summary||[driver?.name,window.day,window.start,window.end,why].filter(Boolean).join(' · ')||'¿Confirmas la operación?',action==='cancel'?'Se cancelarán todos los trayectos pendientes.':''].join(' · '),danger:action==='cancel'}))return
-   await request(local,action,body)
-   notify(create?'Delivery programado correctamente.':'Servicio actualizado correctamente.')
+   const outcome=await request(local,action,body)
+   notify(outcome==='recovered'?'Ya se había confirmado la operación anterior. Revisa la agenda antes de hacer otros cambios.':create?'Delivery programado correctamente.':'Servicio actualizado correctamente.')
    updated()
   }catch(e){warn(e instanceof Error?e.message:'Reintenta la operación.')}finally{set(false)}
  }

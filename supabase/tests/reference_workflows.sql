@@ -43,6 +43,26 @@ begin
   end if;
   if public.complete_delivery(shop,d,code) then raise exception 'replayed code accepted'; end if;
   perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000001',true);
+  if public.delivery_view(shop,expense_branch,'board',jsonb_build_object('q',d::text),0)->'rows'->0->>'mode' is distinct from 'dropoff'
+    then raise exception 'Entrega finalizada mal clasificada';end if;
+  insert into public.orders(laundry_id,customer_id,service_id,quantity) values(shop,c,s,1) returning id into o;
+  pickup:=public.delivery_action(shop,expense_branch,gen_random_uuid(),'create',jsonb_build_object('order',o,'customer',c,'mode','both','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier','00a60001-0000-4000-8000-000000000002'),jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+3,'start','15:00','end','17:00'))));
+  declare
+   confirmation text:=public.issue_delivery_code(shop,pickup);
+   pending_leg uuid;
+  begin
+   select id into strict pending_leg from public.deliveries where order_id=o and direction='dropoff';
+   perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000002',true);
+   perform public.delivery_action(shop,expense_branch,gen_random_uuid(),'start',jsonb_build_object('id',pickup,'revision',0,'status','scheduled'));
+   if not public.complete_delivery(shop,pickup,confirmation) then raise exception 'Retiro no confirmado';end if;
+   perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000001',true);
+   perform public.delivery_action(shop,expense_branch,gen_random_uuid(),'cancel',jsonb_build_object('id',pending_leg,'revision',0,'status','scheduled','reason','Cambio del cliente'));
+   if not exists(select from public.deliveries where id=pickup and status='delivered' and cancelled_at is null and completed_at is not null) or
+     public.delivery_view(shop,expense_branch,'board',jsonb_build_object('q',pickup::text),0)->'rows'->0->>'stage' is distinct from 'cancelled'
+     then raise exception 'Cancelación alteró un retiro confirmado';end if;
+  end;
+
+  perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000001',true);
   insert into public.orders(laundry_id,customer_id,service_id,quantity) values(shop,c,s,1) returning id into o;
   pickup:=public.delivery_action(shop,expense_branch,gen_random_uuid(),'create',jsonb_build_object('order',o,'customer',c,'mode','pickup','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier','00a60001-0000-4000-8000-000000000002'))));
   code := public.issue_delivery_code(shop,pickup);

@@ -243,6 +243,25 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await filter.fill('Cliente E2E principal')
   const card=board.locator('.dv-card').first()
   await expect(card).toBeVisible()
+  const mode=board.getByLabel('Tipo de servicio')
+  for(const [value,name,length] of [['pickup','Solo retiro',3],['dropoff','Solo entrega',4],['both','Retiro y entrega',6]]){
+    await mode.selectOption(value)
+    await expect(card.getByText(name,{exact:true})).toBeVisible()
+    await expect(card.locator('ol li')).toHaveCount(length)
+    await expect(card.getByText('Retiro',{exact:true})).toHaveCount(value==='dropoff'?0:1)
+    await expect(card.getByText('Entrega',{exact:true})).toHaveCount(value==='pickup'?0:1)
+  }
+  for(const stat of await board.locator('.dv-stats button').all()){
+    const amount=stat.locator('b')
+    await expect(amount).toHaveText(/^\d+$/)
+    const n=Number(await amount.innerText())
+    await stat.click()
+    await expect(board.locator('.dv-top strong[role="status"]')).toHaveText(new RegExp('^'+n+' servicios'))
+    await expect(board.locator('.dv-card')).toHaveCount(n)
+  }
+  await mode.selectOption('pickup')
+  await board.locator('.dv-stats button').first().click()
+  await expect(card.getByText('Solo retiro',{exact:true})).toBeVisible()
   await card.locator('.dv-link').first().click()
   const linked=page.getByRole('dialog',{name:'Consultar orden'})
   await expect(linked.getByRole('heading',{name:'Prendas y servicios'})).toBeVisible()
@@ -256,6 +275,22 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await board.getByText('Limpiar filtros').click()
   await expect(filter).toHaveValue('')
   await expect(card).toBeVisible()
+  await page.getByLabel('Sucursal',{exact:true}).selectOption(fixture.branch)
+  await board.getByPlaceholder('Buscar por nombre',{exact:true}).fill('courier')
+  await board.locator('.dv-options button').first().click()
+  await filter.fill('Cliente E2E principal')
+  await board.getByText('Nuevo Delivery',{exact:true}).click()
+  // Emulate a scope change while the modal owns focus; a native modal makes the header inert.
+  await page.evaluate(next=>{
+    const seat=Array.from(document.querySelectorAll('select')).find(el=>Array.from(el.options).some(o=>o.value===next)&&!el.closest('dialog'))
+    if(!seat)throw Error('Falta selector de sucursal')
+    seat.value=next
+    seat.dispatchEvent(new Event('change',{bubbles:true}))
+  },fixture.secondBranch)
+  await expect(page.locator('.dv-dialog')).toHaveCount(0)
+  await expect(board.getByRole('searchbox',{name:'Buscar servicio'})).toHaveValue('')
+  await expect(board.getByPlaceholder('Buscar por nombre',{exact:true})).toHaveValue('')
+  await expect(board.getByText('Cliente E2E principal',{exact:true})).toHaveCount(0)
   await auditWorkspace(page,test.info())
 })
 
