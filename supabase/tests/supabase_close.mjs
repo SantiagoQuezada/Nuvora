@@ -362,6 +362,20 @@ if(process.env.NUVORA_E2E_FIXTURE){
   assert.equal((await history(intakeContact,{},secondBranch)).count,0)
   assert.ok((await submit({...patch,request_id:crypto.randomUUID(),person:customer,ticket:order,expected:0})).error)
   assert.equal((await history(customer)).totals[0].collected,100)
+  // Exercise each modality on signed PostgREST, preserving the single active pickup for the browser.
+  const route=({courier:accounts.courier.id,contact:'Cliente E2E principal',address:'Calle sintética E2E',phone:'8095550111',day:new Date(Date.now()+172800000).toISOString().slice(0,10),start:'09:00',end:'10:00'})
+  for(const mode of ['dropoff','both']){
+    const draft={order,customer,mode,legs:mode==='both'?[route,{...route,start:'16:00',end:'17:00'}]:[route]}
+    const key=crypto.randomUUID()
+    const invoke=(command,params,request_id=crypto.randomUUID())=>currentEmployee.rpc('delivery_action',{shop,branch,request_id,command,params})
+    const id=await checked(invoke('create',draft,key),'Trayectos '+mode)
+    assert.equal(await checked(invoke('lookup',{},key),'Recuperación '+mode),id)
+    const filtered=await checked(currentEmployee.rpc('delivery_view',{shop,branch,purpose:'board',filters:{mode,q:id},page_start:0}),'Modalidad '+mode)
+    assert.equal(filtered.count,1)
+    assert.equal(filtered.rows[0].mode,mode)
+    assert.equal(filtered.rows[0].legs.length,draft.legs.length)
+    await checked(invoke('cancel',{id,status:'scheduled',revision:0,reason:'Fin de prueba temporal'}),'Cancelar '+mode)
+  }
   await checked(currentEmployee.rpc('delivery_action',{shop,branch,request_id:crypto.randomUUID(),command:'create',params:{order,customer,mode:'pickup',legs:[{courier:accounts.courier.id,contact:'Cliente E2E principal',address:'Calle sintética E2E',phone:'8095550111',day:new Date(Date.now()+172800000).toISOString().slice(0,10),start:'09:00',end:'10:00'}]}}),'Delivery E2E')
   const {properties:recovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.cashier.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de navegador sintética')
   const {properties:ownerRecovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.owner.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de administrador con MFA')

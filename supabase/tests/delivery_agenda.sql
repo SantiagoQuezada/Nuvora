@@ -26,7 +26,7 @@ begin
   -- A fresh ticket isolates scheduling from the historical page fixture.
   ticket:=public.create_branch_order(shop,main_seat,customer,now()+interval '2 days','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
   declare
-    service_id uuid; second_leg uuid; token uuid:=gen_random_uuid(); body jsonb; request jsonb; stats jsonb;
+    service_id uuid; second_leg uuid; service_id_previous uuid; token uuid:=gen_random_uuid(); body jsonb; request jsonb; stats jsonb;
     slot jsonb:=jsonb_build_object('contact','Cliente sintético','phone','8095550123','address','Calle sintética 123','day',current_date+2,'start','08:00','end','09:00');
   begin
     body:=jsonb_build_object('order',ticket,'mode','both','customer',customer,'legs',jsonb_build_array(slot,slot||'{"start":"16:00","end":"17:00"}'));
@@ -63,7 +63,92 @@ begin
     end loop;
     perform set_config('request.jwt.claim.sub',owner_id::text,true);
     if has_column_privilege('authenticated','public.deliveries','status','UPDATE') or has_any_column_privilege('authenticated','public.deliveries','INSERT') then raise exception 'Escritura directa habilitada';end if;
-    if public.delivery_action(shop,main_seat,gen_random_uuid(),'create',body)=service_id then raise exception 'Dos servicios distintos con el mismo ID';end if;
+    -- No permission can be acquired through the recovery token.
+    perform set_config('request.jwt.claim.sub',manager_id::text,true);
+    begin
+      perform public.delivery_action(shop,main_seat,token,'lookup','{}');
+      raise exception 'Consulta fuera de la sede';
+    exception when insufficient_privilege then null;end;
+    perform set_config('request.jwt.claim.sub',owner_id::text,true);
+    -- Each new service has an ID, even without a partner. Keep run_id null on imported rows.
+    if public.delivery_action(shop,main_seat,token,'lookup','{}')<>service_id then raise exception 'Respuesta perdida';end if;
+    begin
+      perform public.delivery_action(shop,main_seat,gen_random_uuid(),'lookup','{}');
+      raise exception 'Resultado inventado';
+    exception when sqlstate 'P4093' then null;end;
+    if public.delivery_view(shop,main_seat,'board',jsonb_build_object('q',service_id::text,'mode','both'),0)->'rows'->0->>'stage' is distinct from 'cancelled' then raise exception 'Cancelación doble sin trazabilidad';end if;
+    for n in 1..3 loop
+      ticket:=public.create_branch_order(shop,main_seat,customer,now()+interval '2 days','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+      body:=body||jsonb_build_object('order',ticket,'mode',case n when 1 then 'pickup' when 2 then 'dropoff' else 'both' end,
+         'legs',case when n=3 then jsonb_build_array(slot,slot||'{"start":"16:00","end":"17:00"}') else jsonb_build_array(slot) end);
+      service_id:=public.delivery_action(shop,main_seat,gen_random_uuid(),'create',body);
+      stats:=public.delivery_view(shop,main_seat,'board',jsonb_build_object('mode',body->>'mode','q',service_id::text),0);
+      if stats->'rows'->0->>'mode' is distinct from body->>'mode' or (stats->>'count')::int<>1 then raise exception 'Modalidad %',n; end if;
+      if n=3 then
+        begin
+          perform public.delivery_action(shop,main_seat,gen_random_uuid(),'schedule',slot||jsonb_build_object('id',service_id,'revision',0,'status','scheduled','start','16:00','end','17:00'));
+          raise exception 'Ventanas superpuestas';
+        exception when invalid_datetime_format or invalid_parameter_value then null;end;
+      end if;
+      if n=1 then
+        update public.orders set status='washing' where id=ticket;
+        begin
+          perform public.delivery_action(shop,main_seat,gen_random_uuid(),'assign',jsonb_build_object('id',service_id,'revision',0,'status','scheduled','courier',courier_id));
+          raise exception 'Retiro desfasado';
+        exception when sqlstate 'P4092' then null;end;
+      elsif n=2 then
+        update public.orders set status='cancelled' where id=ticket;
+      end if;
+      if n<3 and public.delivery_view(shop,main_seat,'board',jsonb_build_object('q',service_id::text),0)->'rows'->0->>'stage' is distinct from 'blocked' then raise exception 'Orden incompatible';end if;
+      perform public.delivery_action(shop,main_seat,gen_random_uuid(),'cancel',jsonb_build_object('id',service_id,'revision',0,'status','scheduled','reason','Solicitud del cliente'));
+      if public.delivery_view(shop,main_seat,'board',jsonb_build_object('q',service_id::text),0)->'rows'->0->>'mode' is distinct from body->>'mode' then raise exception 'Cancelación cambió la modalidad';end if;
+    end loop;
+    second_leg:=service_id;
+    service_id:=public.delivery_action(shop,main_seat,gen_random_uuid(),'create',body);
+    if service_id=second_leg then raise exception 'Dos servicios distintos con el mismo ID';end if;
+    service_id_previous:=ticket;
+    ticket:=public.create_branch_order(shop,main_seat,customer,now()+interval '2 days','normal','',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1)));
+    reset role;
+    if exists(select from public.deliveries where run_id is null and order_id=ticket) then raise exception 'Trayecto actual sin clave'; end if;
+    -- Reproduce the pre-run storage shape with a single historical, overdue leg.
+    insert into public.deliveries(laundry_id,branch_id,order_id,direction,contact_name,address,scheduled_at)
+      values(shop,main_seat,ticket,'pickup','Cliente histórico','Dirección de prueba',now()-interval '1 day') returning id into second_leg;
+    set local role authenticated;
+    stats:=public.delivery_view(shop,main_seat,'board',jsonb_build_object('q',second_leg::text,'late',true,'empty',true),0);
+    if stats->'rows'->0->>'mode' is distinct from 'pickup' then raise exception 'Histórico individual mal agrupado'; end if;
+    perform public.delivery_action(shop,main_seat,gen_random_uuid(),'cancel',jsonb_build_object('id',second_leg,'revision',0,'status','scheduled','reason','Solicitud histórica'));
+    ticket:=service_id_previous;
+    -- Revoke the driver's scope during a visit. A supervisor records the failure,
+    -- removes the stale assignment and recovers without touching the sale.
+    request:=jsonb_build_object('id',service_id,'revision',0,'status','scheduled','courier',courier_id);
+    perform public.delivery_action(shop,main_seat,gen_random_uuid(),'assign',request);
+    perform public.issue_delivery_code(shop,service_id);
+    perform public.delivery_action(shop,main_seat,gen_random_uuid(),'start',request||'{"revision":1}');
+    reset role;
+    update auth.users set banned_until=now()+interval '1 hour' where id=courier_id;
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub',courier_id::text,true);
+    begin
+      perform public.delivery_action(shop,main_seat,gen_random_uuid(),'fail',request||'{"revision":2,"status":"in_transit","reason":"Fallo sin acceso"}');
+      raise exception 'Repartidor suspendido';
+    exception when insufficient_privilege then null;end;
+    perform set_config('request.jwt.claim.sub',owner_id::text,true);
+    perform public.delivery_action(shop,main_seat,gen_random_uuid(),'fail',request||'{"revision":2,"status":"in_transit","reason":"Conductor suspendido"}');
+    perform public.delivery_action(shop,main_seat,gen_random_uuid(),'assign',request||'{"revision":3,"status":"failed","courier":"","reason":"Asignación suspendida"}');
+    perform public.delivery_action(shop,main_seat,gen_random_uuid(),'recover',request||slot||'{"revision":4,"status":"failed","reason":"Segunda visita","start":"10:10","end":"10:30"}');
+    reset role;
+    if exists(select from nuvora_private.delivery_codes where delivery_id=service_id) or
+       (select count(*) from nuvora_private.delivery_events where leg=service_id and operation in ('recover','fail'))<>2 then raise exception 'Código o auditoría inconsistente'; end if;
+    set local role authenticated;
+    stats:=public.delivery_view(shop,main_seat,'board','{}',0);
+    declare pair record; rule jsonb;
+    begin
+      for pair in select * from jsonb_each_text(stats->'metrics') loop
+        rule:=case pair.key when 'unassigned' then '{"empty":true}'::jsonb when 'late' then '{"late":true}'::jsonb
+          when 'total' then '{}'::jsonb else jsonb_build_object('phase',pair.key) end;
+        if (public.delivery_view(shop,main_seat,'board',rule,0)->>'count')::int<>pair.value::int then raise exception 'Indicador %',pair.key;end if;
+      end loop;
+    end;
   end;
 end $$;
 rollback;
