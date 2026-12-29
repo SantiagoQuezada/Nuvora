@@ -6,7 +6,7 @@ export const modes={both:'Retiro y entrega',pickup:'Solo retiro',dropoff:'Solo e
 export const stages={pending:'Pendiente',collecting:'En retiro',processing:'En lavandería',ready:'Listo para entrega',distributing:'En entrega',done:'Completado',failed:'Fallido',cancelled:'Cancelado',blocked:'Orden cerrada'}
 export type Mode=keyof typeof modes
 export type Leg={id:string;direction:'pickup'|'dropoff';contact:string;phone:string|null;address:string;landmark:string|null;instructions:string|null;scheduled_at:string;window_end:string|null;status:DeliveryStatus;revision:number;cancelled:boolean;completed_at:string|null;completed_by_name:string|null;courier:string|null;driver:string|null;enabled:boolean}
-export type Card={id:string;branch:string;branch_id:string;main:string;stage:keyof typeof stages;late:boolean;mode:Mode;person:string;order_number:string;order_id:string;workflow:string;legs:Leg[]}
+export type Card={id:string;branch:string;branch_id:string;main:string;stage:keyof typeof stages;late:boolean;mode:Mode;person:string;order_number:string;order_id:string;workflow:string;amount?:number|null;zone?:string|null;legs:Leg[]}
 export type Board={metrics:Record<string,number>;counts:Record<string,number>|null;count:number;rows:Card[]}
 export type Scope={shop:string;branch?:string}
 export type Driver={id:string;name:string;load:number}
@@ -97,6 +97,10 @@ export function useCommand(){
   if(error){
    if(error.code==='P4091')throw Error('La solicitud anterior cambió. Vuelve a consultar antes de continuar.')
    if(/^(22|23|42|P40|P00)/.test(error.code))sessionStorage.removeItem(key)
+   if(error.code==='P4094')throw Error('Revisa primero la factura. Un documento emitido requiere la corrección formal de Facturación.')
+   if(error.code==='P4095')throw Error('Cambió la tarifa o su vigencia. Consulta el importe y confirma de nuevo.',{cause:'requote'})
+   if(error.code==='P4096')throw Error('Ya se completó el retiro. Contacta con administración para revisar el cargo.')
+   if(error.code==='P0001')throw Error(error.message)
    if(error.code==='P4092'||error.code==='23505')throw Error('El servicio cambió o ya existe. Cierra y actualiza la agenda.')
    if(error.code==='42501')throw Error('Revisa los permisos de sucursal y la disponibilidad del repartidor.')
    if(error.code==='22007'||error.code==='22008')throw Error('Revisa las fechas, la secuencia y los horarios futuros.')

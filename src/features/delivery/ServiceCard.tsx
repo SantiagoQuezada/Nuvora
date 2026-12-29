@@ -1,3 +1,4 @@
+import {money} from './commerce'
 import {Phone,MapPin,CalendarClock,UserRound,PackageCheck,Truck,House,Send,Check,Clock3,ArrowUpRight,Ellipsis} from 'lucide-react'
 import {modes,stages,slot,type Card} from './agenda'
 
@@ -22,6 +23,7 @@ export function ServiceCard({card:c,open,compact}:{card:Card;open:(a:string)=>vo
  <div className="dv-lines">
  <span><MapPin/>{leg.address}{leg.landmark&&' · '+leg.landmark}</span>
  <span><Phone/>{leg.phone||'Sin teléfono'}</span>
+ {c.zone&&<span><strong>{c.zone} · {money(c.amount)}</strong></span>}
  <span><CalendarClock/>{slot(leg)}</span>
  <span><UserRound/>{leg.driver||'Sin asignar'}{leg.courier&&!leg.enabled?' · Revisar acceso':''}</span></div>
  {!compact&&<ol aria-label="Progreso del servicio">{steps.map(([label,Icon],i)=>({label,Icon,i})).filter(({i})=>c.mode==='both'||(c.mode==='pickup'?i<=1||i===5:i>=2)).map(({i,Icon,label})=><li key={i} aria-current={index===i?'step':undefined} className={index>i?'passed':''}><Icon size={23}/>{label}</li>)}</ol>}

@@ -377,6 +377,11 @@ if(process.env.NUVORA_E2E_FIXTURE){
     await checked(invoke('cancel',{id,status:'scheduled',revision:0,reason:'Fin de prueba temporal'}),'Cancelar '+mode)
   }
   await checked(currentEmployee.rpc('delivery_action',{shop,branch,request_id:crypto.randomUUID(),command:'create',params:{order,customer,mode:'pickup',legs:[{courier:accounts.courier.id,contact:'Cliente E2E principal',address:'Calle sintética E2E',phone:'8095550111',day:new Date(Date.now()+172800000).toISOString().slice(0,10),start:'09:00',end:'10:00'}]}}),'Delivery E2E')
+  const commercial=(purpose,filters)=>checked(currentEmployee.rpc('delivery_commerce',{shop,branch,purpose,filters,page_start:0}),'Tarifas '+purpose)
+  const region=await commercial('zone',{code:'E2E',name:'Centro sintético',active:true,sectors:'Sector de prueba',priority:1})
+  for(const mode of ['pickup','dropoff','both']){
+    await commercial('rate',{zone:region,mode,active:true,amount:mode==='both'?150:95,authorized:true,service,start:new Date(Date.now()-86400000).toISOString().slice(0,10)})
+  }
   const {properties:recovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.cashier.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de navegador sintética')
   const {properties:ownerRecovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.owner.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de administrador con MFA')
   assert.ok(['127.0.0.1','localhost'].includes(new URL(recovery.action_link).hostname))
