@@ -376,11 +376,23 @@ if(process.env.NUVORA_E2E_FIXTURE){
     assert.equal(filtered.rows[0].legs.length,draft.legs.length)
     await checked(invoke('cancel',{id,status:'scheduled',revision:0,reason:'Fin de prueba temporal'}),'Cancelar '+mode)
   }
-  await checked(currentEmployee.rpc('delivery_action',{shop,branch,request_id:crypto.randomUUID(),command:'create',params:{order,customer,mode:'pickup',legs:[{courier:accounts.courier.id,contact:'Cliente E2E principal',address:'Calle sintética E2E',phone:'8095550111',day:new Date(Date.now()+172800000).toISOString().slice(0,10),start:'09:00',end:'10:00'}]}}),'Delivery E2E')
+  const pickupId=await checked(currentEmployee.rpc('delivery_action',{shop,branch,request_id:crypto.randomUUID(),command:'create',params:{order,customer,mode:'pickup',legs:[{courier:accounts.courier.id,contact:'Cliente E2E principal',address:'Calle sintética E2E',phone:'8095550111',day:new Date(Date.now()+172800000).toISOString().slice(0,10),start:'09:00',end:'10:00'}]}}),'Delivery E2E')
   const commercial=(purpose,filters)=>checked(currentEmployee.rpc('delivery_commerce',{shop,branch,purpose,filters,page_start:0}),'Tarifas '+purpose)
   for(const mode of ['pickup','dropoff','both']){
     await createOrder(branch,await createContact('Trayecto sintético '+mode))
   }
+  const assigned={id:pickupId}
+  const handoff=await checked(currentEmployee.rpc('issue_delivery_code',{p_laundry:shop,p_delivery:assigned.id}),'Confirmación sintética')
+  const addressBook=await createContact('Entrega de prueba interna')
+  const outbound=await createOrder(branch,addressBook)
+  for(const [previous,target] of [['received','washing'],['washing','ready']]){
+    const {revision:expected}=await checked(currentEmployee.from('orders').select('revision').eq('id',outbound).single(),'Revisión de la orden preparada')
+    await checked(currentEmployee.rpc('advance_order',{shop,branch,ticket:outbound,expected,previous,target}),'Preparar entrega')
+  }
+  const deliveryId=await checked(currentEmployee.rpc('delivery_action',{shop,branch,request_id:crypto.randomUUID(),command:'create',params:{
+    order:outbound,customer:addressBook,mode:'dropoff',legs:[{...route,contact:'Entrega de prueba interna',start:'14:00',end:'15:00'}]
+  }}),'Entrega sintética')
+  const finalCode=await checked(currentEmployee.rpc('issue_delivery_code',{p_laundry:shop,p_delivery:deliveryId}),'Código de la entrega')
   const region=await commercial('zone',{code:'E2E',name:'Centro sintético',active:true,sectors:'Sector de prueba',priority:1})
   for(const mode of ['pickup','dropoff','both']){
     await commercial('rate',{zone:region,mode,active:true,amount:mode==='both'?150:95,authorized:true,service,start:new Date(Date.now()-86400000).toISOString().slice(0,10)})
@@ -389,5 +401,5 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const {properties:ownerRecovery}=await checked(infrastructure.auth.admin.generateLink({type:'recovery',email:accounts.owner.email,options:{redirectTo:'http://127.0.0.1:4183/recuperar'}}),'Recuperación de administrador con MFA')
   assert.ok(['127.0.0.1','localhost'].includes(new URL(recovery.action_link).hostname))
   assert.ok(['127.0.0.1','localhost'].includes(new URL(ownerRecovery.action_link).hostname))
-  await writeFile(process.env.NUVORA_E2E_FIXTURE,JSON.stringify({accounts,recoveryLink:recovery.action_link,ownerRecoveryLink:ownerRecovery.action_link,shop,branch,secondBranch,order}),{mode:0o600})
+  await writeFile(process.env.NUVORA_E2E_FIXTURE,JSON.stringify({accounts,recoveryLink:recovery.action_link,ownerRecoveryLink:ownerRecovery.action_link,shop,branch,secondBranch,order,assigned,handoff,deliveryId,finalCode}),{mode:0o600})
 }

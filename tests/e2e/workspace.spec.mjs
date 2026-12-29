@@ -390,14 +390,56 @@ test('gerente y operador conservan su alcance y los enlaces prohibidos se resuel
   }
 })
 
-test('repartidor inicia recorrido y no ve otros módulos',async({page})=>{
+test('agenda privada: retiro, entrega y confirmación recuperable',async({page},info)=>{
+  test.setTimeout(150000)
   await login(page,accounts.courier,'/app/users')
-  await expect(page.getByText('Cliente E2E principal',{exact:true}).first()).toBeVisible()
+  const desk=page.locator('.courier-agenda')
+  await expect(desk.getByText('Cliente E2E principal',{exact:true}).first()).toBeVisible()
   await expect(navigation(page,'Usuarios')).toHaveCount(0)
-  await page.getByRole('button',{name:'Iniciar recorrido',exact:true}).click()
-  await page.getByRole('button',{name:'Iniciar recorrido',exact:true}).last().click()
-  await page.getByRole('button',{name:'Aceptar',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Confirmar con código'})).toBeVisible()
+  await expect(desk.getByText('Centro sintético')).toHaveCount(0)
+  for(const width of [320,390,768,1440])for(const theme of ['light','dark']){
+    await page.setViewportSize({width,height:844})
+    await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'})
+    await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme)
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
+    if(width===390)await info.attach('agenda-'+theme,{body:await page.screenshot({fullPage:true}),contentType:'image/png'})
+  }
+  await page.addScriptTag({content:axe.source})
+  const violations=await page.evaluate(async()=> (await window.axe.run('.courier-agenda',{
+    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}
+  })).violations.map(rule=>rule.id))
+  expect(violations).toEqual([])
+  const accept=()=>page.getByRole('alertdialog').getByRole('button',{name:'Aceptar'}).click()
+  for(const [name,code] of [['Cliente E2E principal',fixture.handoff],['Entrega de prueba interna',fixture.finalCode]]){
+    const stop=desk.locator('article').filter({hasText:name})
+    await stop.getByRole('button',{name:'Iniciar recorrido',exact:true}).click()
+    await page.getByRole('alertdialog').getByRole('button',{name:'Iniciar recorrido',exact:true}).click()
+    await accept()
+    const confirm=stop.getByRole('button',{name:'Confirmar con código'})
+    await confirm.click()
+    const input=stop.locator('input[name="code"]')
+    if(name==='Cliente E2E principal'){
+      await input.fill(code==='00000000'?'00000001':'00000000')
+      await stop.getByText('Registrar confirmación').click()
+      await expect(desk.getByText(/Código incorrecto/)).toBeVisible()
+      await page.route('**/rpc/courier_confirm',async route=>{
+        await route.fetch()
+        await route.abort()
+      },{times:1})
+    }
+    await input.fill(code)
+    await stop.getByText('Registrar confirmación').click()
+    if(name==='Cliente E2E principal'){
+      await expect(desk.getByText('Recuperar resultado')).toBeVisible()
+      await page.reload()
+    }
+    await expect(desk.getByText(/Confirmación exitosa/)).toBeVisible()
+    await expect(stop).toHaveCount(0)
+  }
+  await desk.getByRole('button',{name:'Historial',exact:true}).click()
+  await expect(desk.locator('article')).toHaveCount(2)
+  await expect(desk.locator('a[href^="tel:"]')).toHaveCount(0)
+  await expect(desk.getByText('Cliente E2E principal')).toHaveCount(0)
 })
 
 test('el administrador revocado no recupera el área de trabajo con MFA',async({page})=>{
