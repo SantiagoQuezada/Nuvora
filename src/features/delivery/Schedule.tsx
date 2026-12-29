@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {field} from '../../components/Actions'
-import {day,type Driver,type Scope} from './agenda'
+import {type Mode,day,type Driver,type Scope} from './agenda'
 import {Search,type Ticket} from './Search'
 
 export function interval(data:FormData,prefix=''){
@@ -35,4 +35,9 @@ export function RouteFields({ticket,scope,prefix,title}:{ticket:Ticket;scope:Sco
  <input type="hidden" name={prefix+'courier'} value={driver?.id??''}/>
  <Search label="Repartidor opcional" scope={scope} current={driver} change={set}/>
  </fieldset>
+}
+
+export function serviceLegs(data:FormData,mode:Mode){
+ const prefixes=mode==='both'?['pickup','dropoff']:[mode]
+ return prefixes.map(prefix=>route(data,prefix))
 }

@@ -1,3 +1,4 @@
+import {serviceLegs} from './Schedule'
 import {useEffect,useState} from 'react'
 import {useCommerce,commerce,dateLabel,money,type Offer,type ZoneRef} from './commerce'
 import {modes,type Mode,type Scope} from './agenda'
@@ -28,11 +29,18 @@ export function OfferBox({scope,ticket,mode,offer,set}:{scope:Scope;ticket:Ticke
  </>}
  <input type="hidden" name="zone" value={zone?.id??''}/>
  {zone&&<button type="button" className="secondary" disabled={busy} onClick={async e=>{
-  const data=new FormData(e.currentTarget.form!)
-  const legs=(mode==='both'?['pickup','dropoff']:[mode]).map(prefix=>({day:data.get(prefix+'day')}))
-  if(legs.some(x=>!x.day)){warn('Completa la fecha de cada trayecto.');return}
+  const form=e.currentTarget.form!
   flag(true);warn('');set(undefined)
-  try{set(await commerce<Offer>(scope,'quote',{zone:zone.id,order:ticket.id,customer:ticket.customer,mode,legs}))}
+  try{
+   const legs=serviceLegs(new FormData(form),mode)
+   if(legs.some(leg=>!leg.day||!leg.start||!leg.end))throw Error('Completa fecha y horario de cada trayecto.')
+   const result=await commerce<Offer>(scope,'quote',{zone:zone.id,order:ticket.id,customer:ticket.customer,mode,legs})
+   const current=new FormData(form)
+   if(current.get('zone')!==zone.id||JSON.stringify(serviceLegs(current,mode))!==JSON.stringify(legs)){
+    throw Error('Cambiaste el trayecto. Consulta nuevamente la tarifa.')
+   }
+   if(form.isConnected)set(result)
+  }
   catch(e){warn(e instanceof Error?e.message:'Reintenta la consulta.')}finally{flag(false)}
  }}>{busy?'Calculando…':'Consultar tarifa'}</button>}
  {error&&<p role="alert">{error}</p>}
