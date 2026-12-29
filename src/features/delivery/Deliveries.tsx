@@ -6,7 +6,9 @@ import {day,modes,stages,useReceipts,useView,type Board,type Card,type Driver} f
 import {Search} from './Search'
 import {ServiceCard} from './ServiceCard'
 import {ServiceEditor,type Selection} from './ServiceEditor'
+import {RatePanel} from './RatePanel'
 import './agenda.css'
+import './commerce.css'
 
 const metrics=[
  ['total','Servicios',Boxes],['active','Activos',Route],['route','En ruta',Truck],['open','Pendientes',Clock3],['done','Completados',CheckCircle2],['unassigned','Sin asignar',UserRoundMinus],['late','Atrasados',AlarmClock]
@@ -22,6 +24,7 @@ function BranchAgenda({laundry,branchId,branches,refresh}:{laundry:Laundry;branc
  const [page,go]=useState(0)
  const [list,toggle]=useState(false)
  const [selection,show]=useState<Selection>()
+ const [pricing,prices]=useState(false)
  const scope={shop:laundry.id,branch:branchId}
  const receipt=useReceipts(scope)
  const invalid=Boolean(filters.from&&filters.to&&filters.from>filters.to)
@@ -43,6 +46,10 @@ function BranchAgenda({laundry,branchId,branches,refresh}:{laundry:Laundry;branc
  }
  function open(card:Card,action:string){show({card,action,leg:card.legs.find(item=>item.id===card.main)})}
  return <div className="dv">
+ <div className="dv-wrap" role="group" aria-label="Sección de Delivery">
+ <button aria-pressed={!pricing} onClick={()=>prices(false)}>Operación</button>
+ <button aria-pressed={pricing} onClick={()=>prices(true)}>Zonas y tarifas</button></div>
+ {pricing?<RatePanel shop={laundry.id} branch={branchId} branches={branches}/>:<>
  <div className="dv-top"><div><strong>Agenda de servicios</strong><small>Horario de República Dominicana · {branchId?'Sucursal seleccionada':'Sucursales autorizadas'}</small></div>
  <button className="primary" onClick={()=>show({action:'create'})}><Plus size={18}/>Nuevo Delivery</button></div>
  {receipt&&<p className="dv-note" role="status">{receipt}</p>}
@@ -67,5 +74,6 @@ function BranchAgenda({laundry,branchId,branches,refresh}:{laundry:Laundry;branc
  <div className={list?'dv-list':'dv-grid'}>{data.rows.map(card=><ServiceCard key={card.id} card={card} open={action=>open(card,action)} compact={list}/>)}</div>}
  {data&&data.count>16&&<footer className="order-list-pages"><button disabled={!page} onClick={()=>go(page-1)}>Anterior</button>Página {page+1} de {Math.ceil(data.count/16)}<button disabled={(page+1)*16>=data.count} onClick={()=>go(page+1)}>Siguiente</button></footer>}
  {selection&&<ServiceEditor scope={scope} branches={branches} selection={selection} close={()=>show(undefined)} updated={()=>{show(undefined);reload();void refresh().catch(()=>{})}}/>}
+ </>}
  </div>
 }

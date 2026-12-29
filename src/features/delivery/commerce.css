@@ -1,0 +1,35 @@
+.dv-commerce{min-width:0}
+.dv-commerce h2{font-size:18px;letter-spacing:-.025em;font-weight:700}
+.dv-commerce .dv-grid{align-items:start}
+.dv-commerce .dv-filters{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px}
+.dv-commerce select,.dv-commerce input{box-sizing:border-box}
+.dv-commerce fieldset{border:none;padding:0;min-inline-size:0}
+.dv-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dv-fields label,.dv-commerce .dv-controls,.dv-pricebox label{display:grid;gap:7px;font-size:13px;color:var(--dim);font-weight:600}
+.dv-fields .dv-check{display:flex;gap:10px;align-items:center;line-height:1.45}
+.dv-fields .dv-check input[type=checkbox]{width:18px;min-height:18px;height:18px;flex:none;accent-color:var(--accent)}
+.dv-fields .dv-end{display:flex;justify-content:flex-end;gap:9px}
+.dv-stack .dv-rate{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;border-top:1px solid var(--stroke);padding-block:10px;align-items:center}
+.dv-rate b,.dv-pricebox strong{font-variant-numeric:tabular-nums;color:var(--accent)}
+.dv-rate small{grid-column:1/-1}
+.dv-pricebox{display:grid;min-width:0;gap:11px;border-radius:15px;padding:16px;border:1px solid var(--stroke);background:var(--pale);overflow-wrap:anywhere}
+.dv-pricebox .dv-balance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr));gap:10px}
+.dv-balance dl,.dv-balance dd{margin:0}
+.dv-balance dt{color:var(--dim);font-size:12px}
+.dv-balance dd{font-size:14px;font-weight:650}
+.dv-pricebox details{border-top:1px solid var(--stroke);padding-block:10px}
+.dv-pricebox summary{cursor:pointer;font-weight:600}
+.dv-pricebox [role=alert],.dv-commerce [role=alert]{color:var(--bad)}
+.dv-choice{display:grid;gap:6px;max-height:188px;overflow:auto;padding:4px}
+.dv-choice button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;overflow-wrap:anywhere}
+.dv-note{line-height:1.6}
+.dv-commerce .dv-card strong svg{display:inline;vertical-align:middle;color:var(--accent)}
+.dv .dv-card footer button:last-child{color:var(--accent)}
+.dv .dv-card .dv-rate small{font-size:12px}
+.dv-top .dv-commerce label{min-width:0}
+@media(max-width:620px){
+ .dv-fields,.dv-stack .dv-rate,.dv-commerce .dv-filters{grid-template-columns:minmax(0,1fr)}
+ .dv-commerce .dv-top>label,.dv-commerce .dv-top>button{width:100%}
+ .dv-commerce dialog{max-width:96vw}
+ .dv-fields .dv-check{align-items:flex-start}
+}

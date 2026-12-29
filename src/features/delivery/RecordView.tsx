@@ -1,3 +1,4 @@
+import {ChargeDetails} from './ChargeDetails'
 import {useState} from 'react'
 import {stages,modes,slot,moment,useView,type Scope,type Card} from './agenda'
 import {labels} from './ServiceCard'
@@ -19,6 +20,7 @@ export function RecordView({scope,card,order,change}:{scope:Scope;card:Card;orde
  {ticket.steps.map((x,i)=><small key={i}>{moment(x.at)} · {describe(x.action)} · {x.responsible}</small>)}
  <button onClick={()=>change('detail')}>Ver trayectos</button></>:<>
  <p>DL-{card.id} · {stages[card.stage]}</p>
+ <ChargeDetails scope={scope} run={card.id}/>
  <button onClick={()=>change('order')}>Consultar orden vinculada</button>
  <div className="dv-wrap">{card.legs.map(x=><button key={x.id} aria-pressed={leg===x.id} onClick={()=>{set(x.id);go(0)}}>{modes[x.direction]}</button>)}</div>
  <section className="dv-note"><b>{slot(item)}</b><p>{item.contact} · {item.phone} · {item.address}</p><p>{item.landmark} {item.instructions}</p>
