@@ -385,7 +385,8 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const handoff=await checked(currentEmployee.rpc('issue_delivery_code',{p_laundry:shop,p_delivery:assigned.id}),'Confirmación sintética')
   const addressBook=await createContact('Entrega de prueba interna')
   const outbound=await createOrder(branch,addressBook)
-  for(const [previous,target,expected] of [['received','washing',1],['washing','ready',2]]){
+  for(const [previous,target] of [['received','washing'],['washing','ready']]){
+    const {revision:expected}=await checked(currentEmployee.from('orders').select('revision').eq('id',outbound).single(),'Revisión de la orden preparada')
     await checked(currentEmployee.rpc('advance_order',{shop,branch,ticket:outbound,expected,previous,target}),'Preparar entrega')
   }
   const deliveryId=await checked(currentEmployee.rpc('delivery_action',{shop,branch,request_id:crypto.randomUUID(),command:'create',params:{
