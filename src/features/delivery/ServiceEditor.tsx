@@ -7,7 +7,7 @@ import {useConfirmation} from '../../components/useConfirmation'
 import {useActionSuccess} from '../../components/ActionFeedback'
 import {useCommand,modes,slot,type Card,type Driver,type Mode,type Leg,type Scope} from './agenda'
 import {Search,type Ticket} from './Search'
-import {RouteFields,WindowFields,route,interval} from './Schedule'
+import {RouteFields,WindowFields,serviceLegs,interval} from './Schedule'
 import {labels} from './ServiceCard'
 import {RecordView} from './RecordView'
 import {IssueDeliveryCode} from './IssueDeliveryCode'
@@ -40,14 +40,15 @@ export function ServiceEditor({scope,branches,selection,close,updated}:Props){
    const why=field(data,'reason')
    if(reason&&why.length<4)throw Error('Escribe un motivo de al menos cuatro caracteres.')
    const create=action==='create'
-   const legs=create?(mode==='both'?['pickup','dropoff']:[mode]).map(p=>route(data,p)):[]
+   const legs=create?serviceLegs(data,mode):[]
    if(legs.length===2&&legs[0].day+legs[0].end>legs[1].day+legs[1].start)throw Error('La entrega debe comenzar después de finalizar el retiro.')
    const window:Partial<ReturnType<typeof interval>>=['schedule','recover'].includes(action)?interval(data):{}
    if(create&&!offer)throw Error('Consulta y confirma la tarifa vigente.')
    const price=create&&offer?.configured?{zone:offer.zone,confirmation:offer.confirmation}:{}
-   const body=create?{order:ticket?.id,customer:ticket?.customer,mode,legs,...price}:{id:leg?.id,status:leg?.status,revision:leg?.revision,reason:why,courier:driver?.id??'',...window}
+   const decision=action==='cancel'?field(data,'decision'):''
+   const body=create?{order:ticket?.id,customer:ticket?.customer,mode,legs,...price}:{id:leg?.id,status:leg?.status,revision:leg?.revision,reason:why,...(decision?{decision}:{}),courier:driver?.id??'',...window}
    const summary=legs.map(l=>[l.contact,l.address,l.day,l.start+' – '+l.end,l.courier?'Asignado':'Sin asignar'].join(' · ')).join(' / ')
-   if(!await ask({title,action:'Confirmar',message:[ticket?.order_number??card?.order_number,create&&offer?.configured?offer.name+' · '+money(offer.final)+' · '+offer.concept:'',summary||[driver?.name,window.day,window.start,window.end,why].filter(Boolean).join(' · ')||'¿Confirmas la operación?',action==='cancel'?'Se cancelarán todos los trayectos pendientes.':''].join(' · '),danger:action==='cancel'}))return
+   if(!await ask({title,action:'Confirmar',message:[ticket?.order_number??card?.order_number,create&&offer?.configured?offer.name+' · '+money(offer.final)+' · '+offer.concept:'',summary||[driver?.name,window.day,window.start,window.end,why].filter(Boolean).join(' · ')||'¿Confirmas la operación?',action==='cancel'?'Se cancelarán los trayectos pendientes. '+(decision==='retain'?'Conservar cargo.':decision==='withdraw'?'Retirar cargo.':'Sin excepción comercial.'):'' ].join(' · '),danger:action==='cancel'}))return
    const outcome=await request(local,action,body)
    notify(outcome==='recovered'?'Ya se había confirmado la operación anterior. Revisa la agenda antes de hacer otros cambios.':create?'Delivery programado correctamente.':'Servicio actualizado correctamente.')
    updated()
@@ -63,7 +64,14 @@ export function ServiceEditor({scope,branches,selection,close,updated}:Props){
  {action==='assign'&&<><Search label="Nuevo repartidor" scope={local} change={assign} current={driver}/>{!driver&&leg.courier&&<p>Si confirmas sin seleccionar, se retirará la asignación actual.</p>}</>}
  {['schedule','recover'].includes(action)&&<WindowFields/>}
  {reason&&<label>Motivo<input name="reason" minLength={4} maxLength={300} required/></label>}
- {action==='cancel'&&<p>Se conservarán la orden y el historial de los trayectos.</p>}
+ {action==='cancel'&&<>
+ <label>Tratamiento del cargo<select name="decision" defaultValue="">
+ <option value="">Cancelación previa al retiro y a la factura</option>
+ <option value="retain">Administrador · Conservar cargo acordado</option>
+ <option value="withdraw">Administrador · Retirar cargo tras corrección</option>
+ </select></label>
+ <small>Si hubo retiro o factura, el administrador debe revisar el caso con MFA. Corrige el documento y los pagos en Facturación antes de retirar un cargo emitido. La cancelación solo afecta trayectos pendientes.</small>
+ </>}
  </>:<>
  {!scope.branch&&<label>Sucursal<select value={branch} required onChange={e=>{pick(e.target.value);select(undefined);quote(undefined)}}><option value="">Seleccionar sucursal</option>{branches?.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
  <label>Modalidad<select value={mode} onChange={e=>{type(e.target.value as Mode);select(undefined)}}>{Object.entries(modes).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>

@@ -161,3 +161,17 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4183/ > /dev/null
           npx playwright test
+          # Check persisted runs in the same disposable database used by the browser.
+          db_url=$(node -p "require(process.argv[1]).DB_URL" "$RUNNER_TEMP/nuvora-supabase.json")
+          psql "$db_url" -X -v ON_ERROR_STOP=1 <<'SQL'
+          do $delivery$
+          begin
+            if (select count(distinct h.order_id)=3 and count(*)=3 and count(distinct h.mode)=3
+                  and bool_and(h.amount=case when h.mode='both' then 150 else 95 end and h.revoked_at is null
+                    and (select count(*) from public.deliveries d where d.run_id=h.run_id)=case when h.mode='both' then 2 else 1 end)
+                from nuvora_private.delivery_charges h join nuvora_private.delivery_zones z on z.id=h.zone_id
+                where z.code='E2E' and z.name='Centro sintético') is not true then
+              raise exception 'Cada orden de navegador requiere un cargo único y sus trayectos correspondientes';
+            end if;
+          end $delivery$;
+          SQL

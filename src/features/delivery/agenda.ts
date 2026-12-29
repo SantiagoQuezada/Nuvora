@@ -97,8 +97,8 @@ export function useCommand(){
   if(error){
    if(error.code==='P4091')throw Error('La solicitud anterior cambió. Vuelve a consultar antes de continuar.')
    if(/^(22|23|42|P40|P00)/.test(error.code))sessionStorage.removeItem(key)
-   if(error.code==='P4094')throw Error('Revisa primero la factura. Un documento emitido requiere la corrección formal de Facturación.')
-   if(error.code==='P4095')throw Error('Cambió la tarifa o su vigencia. Consulta el importe y confirma de nuevo.',{cause:'requote'})
+   if(error.code==='P4094')throw Error('Revisa la factura y el saldo. Si existe un retiro o documento, administración debe confirmar el tratamiento del cargo con MFA.')
+   if(error.code==='P4095')throw Error('Cambió la cotización o la fecha está fuera del contrato. Revisa la vigencia antes de confirmar.',{cause:'requote'})
    if(error.code==='P4096')throw Error('Ya se completó el retiro. Contacta con administración para revisar el cargo.')
    if(error.code==='P0001')throw Error(error.message)
    if(error.code==='P4092'||error.code==='23505')throw Error('El servicio cambió o ya existe. Cierra y actualiza la agenda.')

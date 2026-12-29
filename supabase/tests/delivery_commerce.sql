@@ -67,6 +67,9 @@ begin
        jsonb_build_object('contact','María','address','Calle Principal 1','phone','8095550123','day',current_date+1,'start','10:00','end','11:00')));
     offer:=nuvora_private.delivery_offer(shop,main_seat,args);
     original:=offer;
+    if (nuvora_private.delivery_offer(shop,main_seat,jsonb_set(args,'{legs,1,day}',to_jsonb(current_date+2)))->>'confirmation') is not distinct from (offer->>'confirmation') then
+      raise exception 'Fecha de entrega sin proteger';
+    end if;
     perform public.delivery_commerce(shop,main_seat,'rate',rate_req||jsonb_build_object('id',r,'revision',0,'amount',160));
     begin
       perform public.delivery_action(shop,main_seat,rid,'create',args||jsonb_build_object('confirmation',offer->>'confirmation'));
@@ -94,6 +97,10 @@ begin
     drawer:=public.cash_command(shop,'save',null,jsonb_build_object('branch',main_seat,'name','Caja de prueba operativa'));
     perform public.cash_command(shop,'open',drawer,jsonb_build_object('request',gen_random_uuid(),'fund','0'));
     perform nuvora_private.collect_order(shop,ticket,null,'[{"method":"cash","amount":10}]',25,gen_random_uuid());
+    -- El cambio de precio posterior no modifica lo contratado.
+    perform public.delivery_action(shop,main_seat,gen_random_uuid(),'schedule',jsonb_build_object(
+      'id',charged,'revision',0,'status','scheduled','day',current_date+1,'start','07:00','end','08:00'));
+    if (select amount from nuvora_private.delivery_charges where order_id=ticket)<>150 then raise exception 'Recotización indebida';end if;
     draft:=nuvora_private.prepare_invoice(shop,ticket,0,'cash',null);
     perform nuvora_private.reprice_draft(draft);
     if jsonb_typeof(nuvora_private.delivery_financial(shop,main_seat,array[(select run_id from public.deliveries where id=charged)]))<>'object' then raise exception 'Cargo ausente';end if;
@@ -101,7 +108,7 @@ begin
     perform nuvora_private.issue_invoice(shop,ticket,draft);
     if nuvora_private.billing_applied(draft)<>10 then raise exception 'Anticipo perdido';end if;
     begin
-     perform public.delivery_action(shop,main_seat,gen_random_uuid(),'cancel',jsonb_build_object('id',charged,'revision',0,'status','scheduled','reason','Prueba de cancelación emitida'));
+     perform public.delivery_action(shop,main_seat,gen_random_uuid(),'cancel',jsonb_build_object('id',charged,'revision',1,'status','scheduled','reason','Prueba de cancelación emitida'));
      raise exception 'Cancelación retroactiva aceptada';
     exception when sqlstate 'P4094' then null;end;
     payment:=nuvora_private.collect_order(shop,ticket,draft,'[{"method":"cash","amount":45}]',165,gen_random_uuid());
