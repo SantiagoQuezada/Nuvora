@@ -1,4 +1,5 @@
 begin;
+set local time zone 'America/Santo_Domingo';
 do $$
 declare owner_id uuid:=gen_random_uuid(); manager_id uuid:=gen_random_uuid(); courier_id uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
   shop uuid; main_seat uuid; second_seat uuid; customer uuid; service uuid; ticket uuid;

@@ -279,7 +279,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await board.getByRole('button',{name:'Zonas y tarifas'}).click()
   await expect(board.getByText(/Centro sintético/).first()).toBeVisible()
   await expect(board.getByRole('button',{name:'Editar tarifa'})).toHaveCount(3)
-  await board.getByRole('button',{name:'Agenda',exact:true}).click()
+  await board.getByRole('button',{name:'Operación',exact:true}).click()
   await board.getByPlaceholder('Buscar por nombre',{exact:true}).fill('courier')
   await board.locator('.dv-options button').first().click()
   await filter.fill('Cliente E2E principal')
