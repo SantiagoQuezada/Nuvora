@@ -36,12 +36,36 @@ begin
   exception when insufficient_privilege then null; when raise_exception then
     if sqlerrm <> 'Se requiere el código de entrega' then raise; end if;
   end;
-  if public.complete_delivery(shop,d,wrong) then raise exception 'invalid code accepted'; end if;
-  if not public.complete_delivery(shop,d,code) then raise exception 'valid code rejected'; end if;
-  if not exists(select 1 from public.deliveries where id=d and completed_at is not null and completed_by_name='Repartidor') then
+  declare token uuid:=gen_random_uuid(); retry uuid:=gen_random_uuid();r jsonb;
+  begin
+    r:=public.courier_agenda(shop,expense_branch,'{}',0);
+    if (r->'counts'->>'in_transit')::int<>1 or r->'rows'->0->>'id' is distinct from d::text then raise exception 'Agenda incompleta';end if;
+    begin
+      perform public.courier_confirm(shop,expense_branch,gen_random_uuid(),1,token,wrong);
+      raise exception 'Consulta de viaje ajeno';
+    exception when insufficient_privilege then null;end;
+    if public.courier_confirm(shop,expense_branch,d,1,token,wrong)<>'incorrect' then raise exception 'Rechazo incorrecto';end if;
+    if public.courier_confirm(shop,expense_branch,d,1,token,null)<>'incorrect' then raise exception 'Reintento duplicado';end if;
+    if public.courier_confirm(shop,expense_branch,d,1,retry,null)<>'unconfirmed' then raise exception 'Falso positivo';end if;
+    if public.courier_confirm(shop,expense_branch,d,1,retry,code)<>'unconfirmed' then raise exception 'Se aceptó un envío tardío';end if;
+    token:=gen_random_uuid();
+    if public.courier_confirm(shop,expense_branch,d,1,token,code)<>'confirmed' then raise exception 'Rechazó confirmación';end if;
+    if public.courier_confirm(shop,expense_branch,d,1,token,null)<>'confirmed' then raise exception 'Se perdió confirmación';end if;
+    if public.courier_confirm(shop,expense_branch,d,1,token,code)<>'confirmed' then raise exception 'No idempotente';end if;
+  end;
+
+  if exists(select from public.deliveries where id=d) or not exists(
+     select from jsonb_array_elements(public.courier_agenda(shop,expense_branch,'{"tab":"history"}',0)->'rows') r
+      where r->>'id'=d::text and r->>'status'='delivered' and not r ?| array['phone','contact_name','address','instructions','landmark']) then
     raise exception 'delivery history missing';
   end if;
   if public.complete_delivery(shop,d,code) then raise exception 'replayed code accepted'; end if;
+  reset role;
+  if not exists(select from public.deliveries where id=d and completed_at is not null and completed_by_name='Repartidor')
+    or (select count(*) from nuvora_private.delivery_events where leg=d and operation='confirm')<>1
+    or (select count(*) from nuvora_private.delivery_audit where delivery_id=d and action='confirmation_rejected')<>1
+    then raise exception 'Historial perdido o intento duplicado';end if;
+  set local role authenticated;
   perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000001',true);
   if public.delivery_view(shop,expense_branch,'board',jsonb_build_object('q',d::text),0)->'rows'->0->>'mode' is distinct from 'dropoff'
     then raise exception 'Entrega finalizada mal clasificada';end if;
@@ -69,6 +93,13 @@ begin
   wrong := case when code='00000000' then '00000001' else '00000000' end;
   perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000002',true);
   perform public.delivery_action(shop,expense_branch,gen_random_uuid(),'start',jsonb_build_object('id',pickup,'revision',0,'status','scheduled','reason','Cambio solicitado'));
+  reset role;
+  update nuvora_private.delivery_codes set expires_at=clock_timestamp()-interval '1 second' where delivery_id=pickup;
+  set local role authenticated;
+  if public.courier_confirm(shop,expense_branch,pickup,1,gen_random_uuid(),code)<>'expired' then raise exception 'Código vencido aceptado';end if;
+  reset role;
+  update nuvora_private.delivery_codes set expires_at=clock_timestamp()+interval '5 minutes' where delivery_id=pickup;
+  set local role authenticated;
   for attempt in 1..5 loop
     if public.complete_delivery(shop,pickup,wrong) then raise exception 'invalid code accepted'; end if;
   end loop;

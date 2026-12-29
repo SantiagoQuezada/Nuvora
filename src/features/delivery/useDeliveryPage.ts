@@ -1,26 +1,51 @@
-import {useEffect,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import {client} from '../../lib/supabase'
-import type {Delivery,DeliveryStatus} from '../../lib/models'
+import type {Delivery} from '../../lib/models'
+import type {Scope} from './agenda'
 
-export function useDeliveryPage(shop:string,branch:string|undefined,statuses:DeliveryStatus[],branches?:{id:string;name:string}[]){
-  const statusKey=statuses.join(',')
-  const [page,setPage]=useState(0)
-  const [revision,setRevision]=useState(0)
-  const [state,setState]=useState<{key:string;rows:Delivery[];total:number;error:string}>()
-  const key=shop+':'+(branch??'all')+':'+statusKey+':'+page+':'+revision
-  useEffect(()=>{setPage(0)},[shop,branch,statusKey])
-  useEffect(()=>{
-    const controller=new AbortController()
-    client().rpc('workspace_delivery_page',{shop,branch:branch??null,states:statusKey?statusKey.split(','):[],page_start:page*20}).abortSignal(controller.signal).then(response=>{
-      if(controller.signal.aborted)return
-      const labels=new Map(branches?.map(item=>[item.id,item.name]))
-      const data=response.data as {total:number;rows:Delivery[]}|null
-      setState({key,rows:(data?.rows??[]).map(item=>({...item,branchName:labels.get(item.branch_id??'')})),total:data?.total??0,error:response.error?'No se pudo consultar la agenda.':''})
-    },()=>{if(!controller.signal.aborted)setState({key,rows:[],total:0,error:'No se pudo consultar la agenda.'})})
-    return ()=>controller.abort()
-  },[key,shop,branch,statusKey,page,branches])
-  const ready=state?.key===key
-  const total=ready?state.total:0
-  useEffect(()=>{if(ready&&!state.error&&page>Math.max(0,Math.ceil(total/20)-1))setPage(Math.max(0,Math.ceil(total/20)-1))},[ready,state?.error,page,total])
-  return {rows:ready?state.rows:[],total,page,setPage,loading:!ready,error:ready?state.error:'',reload:()=>setRevision(n=>n+1)}
+export const tabs={active:'Activos',today:'Hoy',next:'Próximos',history:'Historial',issues:'Incidencias'}
+export type Filters={tab:keyof typeof tabs;direction:string;day:string;status:string}
+export const initial:Filters={tab:'active',direction:'',day:'',status:''}
+export type Stop=Pick<Delivery,'id'|'status'|'revision'|'direction'|'scheduled_at'|'window_end'|'can_start'|'landmark'|'instructions'> &
+ Partial<Pick<Delivery,'contact_name'|'phone'|'address'>> & {number:number;branch_id:string;branchName:string;late:boolean}
+type Shift={name:string;counts:Record<string,number>;total:number;rows:Stop[]}
+
+export function useDeliveryPage({shop,branch}:Scope){
+ const [filters,setFilters]=useState(initial)
+ const [page,setPage]=useState(0)
+ const query=JSON.stringify([shop,branch,filters,page])
+ const [state,set]=useState<{key:string;data:Shift|null}>()
+ const [online,onlineNow]=useState(navigator.onLine)
+ const [revision,review]=useState(0)
+ const reload=useCallback(()=>review(n=>n+1),[])
+ const current=useRef<AbortController|null>(null)
+ const change=(patch:Partial<Filters>)=>{setPage(0);setFilters(old=>({...old,...patch}))}
+ useEffect(()=>{
+   const update=()=>{onlineNow(navigator.onLine);reload()}
+   const hidden=()=>{if(document.hidden)current.current?.abort();else update()}
+   window.addEventListener('offline',update)
+   window.addEventListener('online',update)
+   document.addEventListener('visibilitychange',hidden)
+   const timer=window.setInterval(()=>{if(!document.hidden&&navigator.onLine)reload()},45000)
+   return ()=>{
+     clearInterval(timer)
+     window.removeEventListener('offline',update)
+     window.removeEventListener('online',update)
+     document.removeEventListener('visibilitychange',hidden)
+   }
+ },[reload])
+ useEffect(()=>{
+  if(!online){set(undefined);return}
+  const controller=new AbortController()
+  current.current=controller
+  const finish=(data:Shift|null)=>{
+   if(controller.signal.aborted)return
+   if(data&&!data.rows.length&&page>0){setPage(Math.max(0,Math.ceil(data.total/12)-1));return}
+   set({key:query,data})
+  }
+  client().rpc('courier_agenda',{shop,branch:branch??null,filters,page_start:12*page})
+    .abortSignal(controller.signal).then(r=>finish(r.error?null:r.data as Shift),()=>finish(null))
+  return ()=>controller.abort()
+ },[branch,shop,filters,query,revision,page,online])
+ return {filters,change,page,setPage,online,reload,data:online&&state?.key===query?state.data:undefined}
 }

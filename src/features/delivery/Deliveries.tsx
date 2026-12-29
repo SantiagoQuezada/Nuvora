@@ -30,6 +30,12 @@ function BranchAgenda({laundry,branchId,branches,refresh}:{laundry:Laundry;branc
  const invalid=Boolean(filters.from&&filters.to&&filters.from>filters.to)
  const {data,reload}=useView<Board>(scope,'board',invalid?{}:filters,page*16)
  const count=data?.count
+ useEffect(()=>{
+  const check=()=>{if(!document.hidden&&navigator.onLine&&!selection)reload()}
+  const timer=window.setInterval(check,45000)
+  window.addEventListener('focus',check)
+  return ()=>{clearInterval(timer);window.removeEventListener('focus',check)}
+ },[reload,selection])
  useEffect(()=>{if(count!==undefined&&page&&page*16>=count)go(Math.max(0,Math.ceil(count/16)-1))},[page,count])
  function patch(change:Partial<typeof filters>){go(0);set({...filters,...change})}
  function pressed(key:string){

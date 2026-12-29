@@ -129,6 +129,16 @@ begin
     set local role authenticated;
     perform set_config('request.jwt.claim.sub',courier_id::text,true);
     begin
+      perform public.courier_agenda(shop,main_seat,'{}',0);
+      raise exception 'Agenda disponible tras suspensión';
+    exception when insufficient_privilege then null;end;
+    begin
+      perform public.courier_confirm(shop,main_seat,service_id,2,gen_random_uuid(),null);
+      raise exception 'Recuperación tras suspensión';
+    exception when insufficient_privilege then null;end;
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub',courier_id::text,true);
+    begin
       perform public.delivery_action(shop,main_seat,gen_random_uuid(),'fail',request||'{"revision":2,"status":"in_transit","reason":"Fallo sin acceso"}');
       raise exception 'Repartidor suspendido';
     exception when insufficient_privilege then null;end;
