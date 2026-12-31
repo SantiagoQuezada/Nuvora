@@ -34,7 +34,7 @@ export function OfferBox({scope,ticket,mode,offer,set}:{scope:Scope;ticket:Ticke
   try{
    const legs=serviceLegs(new FormData(form),mode)
    if(legs.some(leg=>!leg.day||!leg.start||!leg.end))throw Error('Completa fecha y horario de cada trayecto.')
-   const result=await commerce<Offer>(scope,'quote',{zone:zone.id,order:ticket.id,customer:ticket.customer,mode,legs})
+   const result=await commerce<Offer>(scope,'quote',{zone:zone.id,order:ticket.id||null,customer:ticket.customer,mode,legs})
    const current=new FormData(form)
    if(current.get('zone')!==zone.id||JSON.stringify(serviceLegs(current,mode))!==JSON.stringify(legs)){
     throw Error('Cambiaste el trayecto. Consulta nuevamente la tarifa.')

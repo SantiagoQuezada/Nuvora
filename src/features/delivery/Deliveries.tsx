@@ -8,6 +8,7 @@ import {ServiceCard} from './ServiceCard'
 import {ServiceEditor,type Selection} from './ServiceEditor'
 import {RatePanel} from './RatePanel'
 import './agenda.css'
+import {Custody} from './custody/Custody'
 import './commerce.css'
 
 const metrics=[
@@ -25,17 +26,12 @@ function BranchAgenda({laundry,branchId,branches,refresh}:{laundry:Laundry;branc
  const [list,toggle]=useState(false)
  const [selection,show]=useState<Selection>()
  const [pricing,prices]=useState(false)
+ const [intake,visit]=useState(false)
  const scope={shop:laundry.id,branch:branchId}
  const receipt=useReceipts(scope)
  const invalid=Boolean(filters.from&&filters.to&&filters.from>filters.to)
  const {data,reload}=useView<Board>(scope,'board',invalid?{}:filters,page*16)
  const count=data?.count
- useEffect(()=>{
-  const check=()=>{if(!document.hidden&&navigator.onLine&&!selection)reload()}
-  const timer=window.setInterval(check,45000)
-  window.addEventListener('focus',check)
-  return ()=>{clearInterval(timer);window.removeEventListener('focus',check)}
- },[reload,selection])
  useEffect(()=>{if(count!==undefined&&page&&page*16>=count)go(Math.max(0,Math.ceil(count/16)-1))},[page,count])
  function patch(change:Partial<typeof filters>){go(0);set({...filters,...change})}
  function pressed(key:string){
@@ -53,9 +49,10 @@ function BranchAgenda({laundry,branchId,branches,refresh}:{laundry:Laundry;branc
  function open(card:Card,action:string){show({card,action,leg:card.legs.find(item=>item.id===card.main)})}
  return <div className="dv">
  <div className="dv-wrap" role="group" aria-label="Sección de Delivery">
- <button aria-pressed={!pricing} onClick={()=>prices(false)}>Operación</button>
- <button aria-pressed={pricing} onClick={()=>prices(true)}>Zonas y tarifas</button></div>
- {pricing?<RatePanel shop={laundry.id} branch={branchId} branches={branches}/>:<>
+ <button aria-pressed={!pricing&&!intake} onClick={()=>{prices(false);visit(false)}}>Operación</button>
+ <button aria-pressed={intake} onClick={()=>{visit(true);prices(false)}}>Recepción de Delivery</button>
+ <button aria-pressed={pricing} onClick={()=>{prices(true);visit(false)}}>Zonas y tarifas</button></div>
+ {intake?<Custody shop={laundry.id} branch={branchId} branches={branches} refresh={refresh} changed={reload}/>:pricing?<RatePanel shop={laundry.id} branch={branchId} branches={branches}/>:<>
  <div className="dv-top"><div><strong>Agenda de servicios</strong><small>Horario de República Dominicana · {branchId?'Sucursal seleccionada':'Sucursales autorizadas'}</small></div>
  <button className="primary" onClick={()=>show({action:'create'})}><Plus size={18}/>Nuevo Delivery</button></div>
  {receipt&&<p className="dv-note" role="status">{receipt}</p>}

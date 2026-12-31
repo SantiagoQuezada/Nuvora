@@ -31,8 +31,19 @@ begin
       'category_id',public.expense_read(shop,actor_id,'categories','{}')->0->>'id','amount','10',
       'spent_on',(now() at time zone 'America/Santo_Domingo')::date));
   end loop;
-  perform public.delivery_action(shop,branch_a,gen_random_uuid(),'create',jsonb_build_object('order',order_a,'customer',customer,'mode','both','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier',null),jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','15:00','end','17:00','courier',courier))));
+  perform public.delivery_action(shop,branch_a,gen_random_uuid(),'create',jsonb_build_object('order',order_a,'customer',customer,'mode','both','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier',courier),jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','15:00','end','17:00','courier',courier))));
   select id into strict delivery_a from public.deliveries where order_id=order_a and direction='dropoff';
+  -- Delivery 2.4 requires physical handover before branch processing.
+  declare pickup_leg uuid; handoff text;
+  begin
+   select id into strict pickup_leg from public.deliveries where order_id=order_a and direction='pickup';
+   handoff:=public.issue_delivery_code(shop,pickup_leg);
+   perform set_config('request.jwt.claim.sub',courier::text,true);
+   perform public.delivery_action(shop,branch_a,gen_random_uuid(),'start',jsonb_build_object('id',pickup_leg,'revision',0,'status','scheduled'));
+   if public.confirm_packages(shop,branch_a,pickup_leg,1,gen_random_uuid(),handoff,1)<>'confirmed' then raise exception 'Retiro de prueba';end if;
+   perform set_config('request.jwt.claim.sub',owner_id::text,true);
+   perform public.custody_write(shop,branch_a,gen_random_uuid(),'receive',jsonb_build_object('leg',pickup_leg,'revision',(select (item->>'revision')::int from jsonb_array_elements(public.custody_read(shop,branch_a,'queue')->'rows') item where item->>'id'=pickup_leg::text),'visit_revision',2,'count',1));
+  end;
   update public.orders set status='washing' where id=order_a;
   update public.orders set status='ready' where id=order_a;
   perform public.delivery_action(shop,branch_b,gen_random_uuid(),'create',jsonb_build_object('order',order_b,'customer',customer,'mode','dropoff','legs',jsonb_build_array(jsonb_build_object('contact','Cliente sintético','address','Calle sintética 1','phone','8095550111','day',current_date+2,'start','09:00','end','10:00','courier',null))));

@@ -91,11 +91,16 @@ begin
         exception when invalid_datetime_format or invalid_parameter_value then null;end;
       end if;
       if n=1 then
-        update public.orders set status='washing' where id=ticket;
+        begin
+          update public.orders set status='washing' where id=ticket;
+          raise exception 'Lavado sin verificar custodia';
+        exception when sqlstate 'P4092' then null;end;
+        update public.orders set status='cancelled' where id=ticket;
         begin
           perform public.delivery_action(shop,main_seat,gen_random_uuid(),'assign',jsonb_build_object('id',service_id,'revision',0,'status','scheduled','courier',courier_id));
           raise exception 'Retiro desfasado';
-        exception when sqlstate 'P4092' then null;end;
+        exception when sqlstate 'P4092' then null;
+          when raise_exception then if sqlerrm<>'Orden cerrada' then raise;end if;end;
       elsif n=2 then
         update public.orders set status='cancelled' where id=ticket;
       end if;

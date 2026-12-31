@@ -78,7 +78,7 @@ begin
    select id into strict pending_leg from public.deliveries where order_id=o and direction='dropoff';
    perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000002',true);
    perform public.delivery_action(shop,expense_branch,gen_random_uuid(),'start',jsonb_build_object('id',pickup,'revision',0,'status','scheduled'));
-   if not public.complete_delivery(shop,pickup,confirmation) then raise exception 'Retiro no confirmado';end if;
+   if public.confirm_packages(shop,expense_branch,pickup,1,gen_random_uuid(),confirmation,2)<>'confirmed' then raise exception 'Retiro no confirmado';end if;
    perform set_config('request.jwt.claim.sub','00a60001-0000-4000-8000-000000000001',true);
    perform public.delivery_action(shop,expense_branch,gen_random_uuid(),'cancel',jsonb_build_object('id',pending_leg,'revision',0,'status','scheduled','reason','Cambio del cliente'));
    if not exists(select from public.deliveries where id=pickup and status='delivered' and cancelled_at is null and completed_at is not null) or

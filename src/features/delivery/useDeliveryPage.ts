@@ -3,11 +3,11 @@ import {client} from '../../lib/supabase'
 import type {Delivery} from '../../lib/models'
 import type {Scope} from './agenda'
 
-export const tabs={active:'Activos',today:'Hoy',next:'Próximos',history:'Historial',issues:'Incidencias'}
+export const tabs={active:'Activos',today:'Hoy',next:'Próximos',history:'Historial',issues:'Incidencias',holding:'En custodia'}
 export type Filters={tab:keyof typeof tabs;direction:string;day:string;status:string}
 export const initial:Filters={tab:'active',direction:'',day:'',status:''}
 export type Stop=Pick<Delivery,'id'|'status'|'revision'|'direction'|'scheduled_at'|'window_end'|'can_start'|'landmark'|'instructions'> &
- Partial<Pick<Delivery,'contact_name'|'phone'|'address'>> & {number:number;branch_id:string;branchName:string;late:boolean}
+ Partial<Pick<Delivery,'contact_name'|'phone'|'address'>> & {number:number;branch_id:string;branchName:string;late:boolean;transport?:string;bags?:number;arrival?:string;review?:boolean}
 type Shift={name:string;counts:Record<string,number>;total:number;rows:Stop[]}
 
 export function useDeliveryPage({shop,branch}:Scope){
