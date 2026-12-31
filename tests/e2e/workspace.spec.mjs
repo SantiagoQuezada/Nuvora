@@ -325,7 +325,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await booking.getByText('Consultar tarifa',{exact:true}).click()
   await booking.locator('button[type=submit]').last().click()
   await expect(booking).toHaveCount(0)
-  const pending=board.locator('.wh-cards article').filter({hasText:'Trayecto sintético pickup'})
+  const pending=board.locator('.wh-cards article').filter({hasText:'Solicitud sin orden'}).filter({hasText:'Trayecto sintético pickup'})
   await expect(pending).toHaveCount(1)
   await expect(pending.locator('code')).toHaveText(/^NV-[A-F0-9]{32}$/)
   await pending.getByText('Ver trazabilidad').click()
@@ -451,7 +451,7 @@ test('agenda privada: retiro, entrega y confirmación recuperable',async({page},
       await input.fill(code==='00000000'?'00000001':'00000000')
       await stop.getByText('Registrar confirmación').click()
       await expect(desk.getByText(/Código incorrecto/)).toBeVisible()
-      await page.route('**/rpc/courier_confirm',async route=>{
+      await page.route('**/rpc/confirm_packages',async route=>{
         await route.fetch()
         await route.abort()
       },{times:1})
