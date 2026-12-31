@@ -467,7 +467,11 @@ test('agenda privada: retiro, entrega y confirmación recuperable',async({page},
     await expect(stop).toHaveCount(0)
   }
   await desk.getByRole('button',{name:'Historial',exact:true}).click()
-  await expect(desk.locator('article')).toHaveCount(2)
+  await expect(desk.locator('article')).toHaveCount(1)
+  await expect(desk.getByText('Histórico sin recepción verificada')).toHaveCount(0)
+  await desk.getByRole('button',{name:/^En custodia/}).click()
+  await expect(desk.locator('article')).toHaveCount(1)
+  await expect(desk.getByText(/2 bultos · Pendiente de entregar en la sucursal/)).toBeVisible()
   await expect(desk.locator('a[href^="tel:"]')).toHaveCount(0)
   await expect(desk.getByText('Cliente E2E principal')).toHaveCount(0)
 })
