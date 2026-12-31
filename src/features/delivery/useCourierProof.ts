@@ -13,8 +13,8 @@ const messages={
  unconfirmed:'El servidor no confirmó la solicitud. Revisa la agenda y vuelve a introducir el código.'
 }
 type Pending={shop:string;branch:string;leg:string;expected:number;token:string}
-async function submit(p:Pending,passcode?:string){
- const {data,error}=await client().rpc('courier_confirm',{...p,passcode:passcode??null})
+async function submit(p:Pending,passcode?:string,packages?:number){
+ const {data,error}=await client().rpc('confirm_packages',{...p,passcode:passcode??null,packages:packages??null})
  if(error?.code==='42501')throw Error('La asignación o tus permisos ya no están vigentes.',{cause:'denied'})
  if(error||!Object.hasOwn(messages,data))throw Error('Respuesta pendiente. Recupera el resultado antes de volver a enviar.')
  return data as keyof typeof messages
@@ -23,7 +23,7 @@ export function useProof({shop,branch}:Scope,reload:()=>void){
  const [notice,say]=useState('')
  const [waiting,wait]=useState(false)
  const lock=useRef(false)
- const resolve=useCallback(async(item?:Stop,code?:string)=>{
+ const resolve=useCallback(async(item?:Stop,code?:string,packages?:number)=>{
   if(lock.current)return
   lock.current=true
   try{
@@ -31,7 +31,15 @@ export function useProof({shop,branch}:Scope,reload:()=>void){
    if(!actor)throw Error('Inicia sesión para comprobar el recorrido.')
    const prefix=['courier-proof',actor,shop,branch??''].join(':')+(branch?':':'')
    const keys=Object.keys(sessionStorage).filter(key=>key.startsWith(prefix))
-   if(item&&!keys.length)keys.push(['courier-proof',actor,shop,item.branch_id,item.id,item.revision].join(':'))
+   if(item){
+    const own=['courier-proof',actor,shop,item.branch_id,item.id,item.revision].join(':')
+    if(keys.includes(own)){
+      wait(true);say('Consulta la confirmación pendiente del mismo trayecto antes de enviar otro código.')
+      return
+    }
+    keys.length=0
+    keys.push(own)
+   }
    const notices=[]
    for(const key of keys){
     const [,,,seat,leg,revision]=key.split(':')
@@ -39,7 +47,7 @@ export function useProof({shop,branch}:Scope,reload:()=>void){
     const token=pending??crypto.randomUUID()
     if(!pending)sessionStorage.setItem(key,token)
     try{
-     const result=await submit({shop,branch:seat,leg,expected:Number(revision),token},pending?undefined:code)
+     const result=await submit({shop,branch:seat,leg,expected:Number(revision),token},pending?undefined:code,packages)
      if(sessionStorage.getItem(key)===token)sessionStorage.removeItem(key)
      notices.push(messages[result])
     }catch(e){
@@ -47,7 +55,7 @@ export function useProof({shop,branch}:Scope,reload:()=>void){
      throw e
     }
    }
-   wait(false)
+   wait(Object.keys(sessionStorage).some(key=>key.startsWith(prefix)))
    if(notices.length){say(notices.join(' '));reload()}
   }catch(e){
    wait(!(e instanceof Error&&e.cause==='denied'))

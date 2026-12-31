@@ -22,9 +22,13 @@ export function CourierStop({shop,item,online,updated,proof}:{shop:string;item:S
  }
  return <article className="courier-stop" data-state={status} data-late={item.late}>
   <header><span className="courier-icon">{pickup?<Truck size={20}/>:<PackageCheck size={20}/>}</span>
-   <div><h2>{pickup?'Retiro':'Entrega'} · #{item.number}</h2><small>{item.branchName}</small></div>
-   <span className="courier-badge">{state[status]}</span>
+   <div><h2>{pickup?'Retiro':'Entrega'} · {item.number?.toString().startsWith('NV-')?'Solicitud':'#'+item.number}</h2><small>{item.branchName}</small></div>
+   <span className="courier-badge">{item.bags&&!item.arrival?'En custodia':state[status]}</span>
   </header>
+  {item.transport&&<div className="courier-place"><small>Código de transporte</small>
+   <strong>{item.transport}</strong>
+   {item.bags?<p>{item.bags} bultos · {item.arrival?'Recibido en la sucursal':item.review?'Incidencia de recepción. Contacta con la sucursal.':'Pendiente de entregar en la sucursal'}</p>:status==='delivered'?<small>Histórico sin recepción verificada</small>:null}
+  </div>}
   {item.late&&<p className="courier-late"><Clock3 size={16}/> Atrasado</p>}
   <p className="courier-window"><Clock3 size={17}/> {slot(item)}</p>
   {item.contact_name&&<div className="courier-place">
@@ -46,11 +50,14 @@ export function CourierStop({shop,item,online,updated,proof}:{shop:string;item:S
     e.preventDefault()
     if(sending||proof.waiting)return
     const form=e.currentTarget
-    const value=field(new FormData(form),'code')
+    const inputs=new FormData(form)
+    const value=field(inputs,'code')
+    const packages=inputs.has('packages')?Number(inputs.get('packages')):undefined
     form.reset()
     send(true)
-    try{await proof.resolve(item,value)}finally{send(false)}
+    try{await proof.resolve(item,value,packages)}finally{send(false)}
    }}>
+    {pickup&&item.transport&&<label>Bultos retirados<input required type="number" inputMode="numeric" name="packages" min={1} max={1000} step={1} aria-describedby={'bolsas-'+item.id}/><small id={'bolsas-'+item.id}>Cuenta bolsas o paquetes, no prendas sueltas.</small></label>}
     <label>Código de ocho dígitos<input name="code" inputMode="numeric" pattern="[0-9]{8}" minLength={8} maxLength={8}
       autoComplete="off" enterKeyHint="done" required/></label>
     <small>{pickup?'Confirma que recibiste las prendas del cliente. La sucursal confirma la recepción por separado.':'Solicita el código al cliente después de entregarle las prendas.'}</small>

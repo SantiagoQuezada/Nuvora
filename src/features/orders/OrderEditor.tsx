@@ -21,14 +21,14 @@ type DraftLine={intake?:Intake;position?:number;key:string; service:PricedServic
 
 const precision=(service:Service)=>service.quantity_precision??(service.unit==='kg'?2:0)
 
-export function OrderEditor({customers,services,currency,close,save,order,quote,searchCustomers,readPreference,discardDraftOnSave=false}:{
-  readPreference?:(id:string,signal:AbortSignal)=>Promise<string>;discardDraftOnSave?:boolean;order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>;quote?:LoadOrderQuote;searchCustomers?:SearchCustomers
+export function OrderEditor({source,customers,services,currency,close,save,order,quote,searchCustomers,readPreference,discardDraftOnSave=false}:{
+  source?:{id:string;name:string;note:string};readPreference?:(id:string,signal:AbortSignal)=>Promise<string>;discardDraftOnSave?:boolean;order?:Order;customers:Customer[];services:Service[];currency:string;close:()=>void;save:(draft:OrderDraft)=>Promise<void>;quote?:LoadOrderQuote;searchCustomers?:SearchCustomers
 }){
   const {ask,confirmation}=useConfirmation()
   const dialog=useRef<HTMLDialogElement>(null)
   const requestQuote=useRef(quote)
   requestQuote.current=quote
-  const [customerId,setCustomerId]=useState(order?.customer_id??'')
+  const [customerId,setCustomerId]=useState(source?.id??order?.customer_id??'')
   const [searchedCustomer,setSearchedCustomer]=useState<string>()
   const [requestId,renewRequest]=useState(()=>crypto.randomUUID())
   const submitting=useRef(false)
@@ -121,7 +121,7 @@ export function OrderEditor({customers,services,currency,close,save,order,quote,
     </header>
     <form onSubmit={submit}>
       <fieldset className="space-y-4 p-5" disabled={busy}>
-        <CustomerPicker customers={customers} selected={customers.find(customer=>customer.id===customerId)} onSelect={(id,customer)=>{setCustomerId(id);setSearchedCustomer(customer&&!customer.archived?customer.id:undefined)}} searchCustomers={searchCustomers}/>
+        {source?<p>Cliente de la solicitud · <strong>{source.name}</strong></p>:<CustomerPicker customers={customers} selected={customers.find(customer=>customer.id===customerId)} onSelect={(id,customer)=>{setCustomerId(id);setSearchedCustomer(customer&&!customer.archived?customer.id:undefined)}} searchCustomers={searchCustomers}/>}
         {readPreference&&customerId&&<PreferenceNote key={customerId} customer={customerId} load={readPreference}/>}
         <section aria-label="Catálogo de servicios">
           <label className="intake-find">Buscar servicio<input type="search" maxLength={100} placeholder="Nombre en cualquier categoría" value={catalogQuery} onChange={e=>setCatalogQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}}/></label>
@@ -154,7 +154,7 @@ export function OrderEditor({customers,services,currency,close,save,order,quote,
           <label>Prioridad<select name="priority" defaultValue={order?.priority}><option value="normal">Normal</option><option value="urgent">Urgente</option></select></label>
         </div>
         <p className="intake-hint">Hora de Santo Domingo. Sin hora, se usa el final del día. La prioridad urgente no añade recargos.</p>
-        <label>Notas especiales<textarea name="notes" defaultValue={order?.notes??''} className="rounded-xl border border-slate-300 p-3" placeholder="Manchas, cuidados, accesorios o instrucciones" maxLength={600}/></label>
+        <label>Notas especiales<textarea name="notes" defaultValue={source?.note??order?.notes??''} className="rounded-xl border border-slate-300 p-3" placeholder="Manchas, cuidados, accesorios o instrucciones" maxLength={600}/></label>
         {message && <p role="alert" className="error">{message}</p>}
       </fieldset>
       <footer className="space-y-3 border-t border-slate-200 p-5">
