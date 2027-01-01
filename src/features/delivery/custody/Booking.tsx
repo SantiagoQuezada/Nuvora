@@ -1,3 +1,4 @@
+import {parsePeople} from './contract'
 import {useId,useState,type FormEvent} from 'react'
 import {type Ticket} from '../Search'
 import {serviceLegs,RouteFields} from '../Schedule'
@@ -8,7 +9,7 @@ import {useCustody,type Seat} from './api'
 function People({scope,choose}:{scope:Seat;choose:(t:Ticket)=>void}){
  const [query,search]=useState('')
  const [step,page]=useState(0)
- const {result}=useCustody<Ticket[]>(scope,'people',query.trim(),step)
+ const {result}=useCustody<Ticket[]>(scope,'people',query.trim(),step,parsePeople)
  return <div className="dv-stack">
   <label>Buscar cliente registrado<input type="search" placeholder="Nombre o teléfono" value={query} maxLength={100} onChange={e=>{search(e.target.value);page(0)}}/></label>
   <div className="dv-options">

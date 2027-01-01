@@ -323,7 +323,29 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await booking.locator('.dv-options button').first().click()
   await booking.getByRole('button',{name:/Centro sintético/}).first().click()
   await booking.getByText('Consultar tarifa',{exact:true}).click()
+  // The server commits the authenticated transaction, but the browser loses its response.
+  let writes=0
+  const intercept=async route=>{
+    writes++
+    const committed=await route.fetch()
+    expect(committed.ok()).toBeTruthy()
+    await route.abort()
+  }
+  await page.route('**/rpc/custody_write',intercept,{times:1})
   await booking.locator('button[type=submit]').last().click()
+  await expect(booking.getByRole('alert').last()).toBeVisible()
+  const marker=await page.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.startsWith('custody:')).map(k=>sessionStorage.getItem(k)))
+  expect(marker).toHaveLength(1)
+  expect(marker[0]).toMatch(/^[a-f0-9-]{36}$/i)
+  await page.reload()
+  if(!await board.isVisible())await open(page,'Delivery','delivery')
+  await board.getByLabel('Sucursal',{exact:true}).selectOption(fixture.branch)
+  await board.getByText('Recepción de Delivery',{exact:true}).click()
+  const seats=board.getByLabel('Sucursal de recepción',{exact:true})
+  if(await seats.count())await seats.selectOption(fixture.branch)
+  await expect(board.getByText(/servidor confirmó la operación anterior/i)).toBeVisible()
+  expect(writes).toBe(1)
+  await board.getByLabel('Etapa del retiro').selectOption('planned')
   await expect(booking).toHaveCount(0)
   const pending=board.locator('.wh-cards article').filter({hasText:'Solicitud sin orden'}).filter({hasText:'Trayecto sintético pickup'})
   await expect(pending).toHaveCount(1)

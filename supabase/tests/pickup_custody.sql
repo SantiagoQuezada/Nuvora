@@ -45,6 +45,11 @@ begin
    end;
    select count(*) into n from public.orders where laundry_id=shop;
    id_leg:=public.custody_write(shop,branch_a,nonce,'book',body);
+   if public.custody_result(shop,branch_a,nonce) is distinct from id_leg
+     or public.custody_result(shop,branch_b,nonce) is not null
+     or public.custody_result(shop,branch_a,gen_random_uuid()) is not null then
+      raise exception 'Recuperación fuera de alcance o inexistente';
+   end if;
    if id_leg is null or id_leg is distinct from public.custody_write(shop,branch_a,nonce,'book',body)
      or (select count(*) from public.orders where laundry_id=shop)<>n then raise exception 'Orden ficticia o duplicado';end if;
    if exists(select from public.deliveries d where d.id=id_leg and d.order_id is not null) then raise exception 'Orden desconocida';end if;
@@ -91,6 +96,9 @@ begin
       'lines',jsonb_build_array(jsonb_build_object('service_id',service,'quantity',1,'article','Camisa de prueba',
       'quote_key',(select x.quote_key from public.quote_catalog_order(shop,branch_a,customer) x where x.id=service))));
    new_ticket:=public.custody_write(shop,branch_a,nonce,'convert',body);
+   if public.custody_result(shop,branch_a,nonce) is distinct from id_leg then
+     raise exception 'Falta la visita vinculada tras convertir';
+   end if;
    if new_ticket is null or new_ticket is distinct from public.custody_write(shop,branch_a,nonce,'convert',body) then raise exception 'Respuesta repetida';end if;
    if not exists(select from public.orders where id=new_ticket and customer_id=customer and branch_id=branch_a and laundry_id=shop)
      or (select count(*) from public.orders where laundry_id=shop)<>n+1 or not exists(select from public.order_items where order_id=new_ticket and quantity=1)
