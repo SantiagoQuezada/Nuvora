@@ -166,11 +166,30 @@ jobs:
           psql "$db_url" -X -v ON_ERROR_STOP=1 <<'SQL'
           do $delivery$
           begin
+            -- Retain the three original order-first fixtures. Validate the new intake independently.
+            if (select count(*) from nuvora_private.pickup_custody where origin='request')<>1
+               or not exists(
+                 select from nuvora_private.pickup_custody k
+                 join public.deliveries d on d.id=k.leg and d.order_id=k.ticket
+                 join public.orders o on o.id=k.ticket and o.customer_id=k.customer and o.branch_id=k.seat
+                 join public.customers c on c.id=o.customer_id
+                 join nuvora_private.delivery_charges h on h.run_id=d.run_id and h.order_id=o.id
+                 join nuvora_private.delivery_zones z on z.id=h.zone_id
+                 where k.origin='request' and k.bags=3 and k.counted=2 and k.issue='Parcial'
+                   and k.arrived is not null and k.cleared is not null and k.driver<>k.receiver
+                   and c.name like '% sintético pickup' and z.code='E2E'
+                   and h.mode='pickup' and h.amount=95 and h.revoked_at is null
+                   and (select count(*) from public.orders t where t.customer_id=k.customer and strpos(t.notes,k.tag)>0)=1
+                   and (select count(*) from nuvora_private.delivery_charges x where x.order_id=o.id)=1
+                   and (select count(*) from public.deliveries t where t.order_id=o.id)=1
+                   and (select count(*) from nuvora_private.custody_log e where e.leg=k.leg and e.operation like 'Orden registrada%')=1
+               ) then raise exception 'Revisa el cliente, la orden única, el traspaso y la tarifa pactada de custodia';end if;
             if (select count(distinct h.order_id)=3 and count(*)=3 and count(distinct h.mode)=3
                   and bool_and(h.amount=case when h.mode='both' then 150 else 95 end and h.revoked_at is null
                     and (select count(*) from public.deliveries d where d.run_id=h.run_id)=case when h.mode='both' then 2 else 1 end)
                 from nuvora_private.delivery_charges h join nuvora_private.delivery_zones z on z.id=h.zone_id
-                where z.code='E2E' and z.name='Centro sintético') is not true then
+                where z.code='E2E' and z.name='Centro sintético'
+                  and not exists(select from nuvora_private.pickup_custody k where k.origin='request' and k.ticket=h.order_id)) is not true then
               raise exception 'Cada orden de navegador requiere un cargo único y sus trayectos correspondientes';
             end if;
           end $delivery$;
