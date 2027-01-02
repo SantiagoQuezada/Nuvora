@@ -1,3 +1,4 @@
+import {intake} from './custody.mjs'
 import {test,expect} from '@playwright/test'
 import axe from 'axe-core'
 import {readFileSync} from 'node:fs'
@@ -354,6 +355,7 @@ test('administrador MFA, clientes, órdenes, facturación, cobros, caja, gastos 
   await pending.getByText('Ver trazabilidad').click()
   await expect(page.getByRole('dialog').getByText('Programado',{exact:true})).toBeVisible()
   await page.keyboard.press('Escape')
+  await intake(page,board,pending,login,accounts.courier)
   await board.getByRole('button',{name:'Operación',exact:true}).click()
   await board.getByPlaceholder('Buscar por nombre',{exact:true}).fill('courier')
   await board.locator('.dv-options button').first().click()
@@ -490,7 +492,7 @@ test('agenda privada: retiro, entrega y confirmación recuperable',async({page},
     await expect(stop).toHaveCount(0)
   }
   await desk.getByRole('button',{name:'Historial',exact:true}).click()
-  await expect(desk.locator('article')).toHaveCount(1)
+  await expect(desk.locator('article')).toHaveCount(2)
   await expect(desk.getByText('Histórico sin recepción verificada')).toHaveCount(0)
   await desk.getByRole('button',{name:/^En custodia/}).click()
   await expect(desk.locator('article')).toHaveCount(1)
