@@ -1,0 +1,48 @@
+/* Native top layer escapes transformed navigation and scrolling workspaces. */
+dialog:modal {
+  position: fixed !important;
+  inset: 0 !important;
+  margin: auto !important;
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+dialog:modal::backdrop { background: rgb(9 20 43 / 52%); backdrop-filter: blur(3px) }
+dialog.nuvora-confirm:modal {
+  --accent:#2153cf;
+  --wash:#eaf1ff;
+  width:min(400px,calc(100vw - 28px));
+  height:fit-content;
+  padding:clamp(18px,4vw,26px);
+  border:1px solid #dae4f1;
+  background:#fff;
+  color:#182941;
+  border-radius:20px;
+  text-align:center;
+  box-shadow:0 18px 65px #08163042;
+  overflow-wrap:anywhere;
+}
+dialog.nuvora-confirm:modal:is([data-theme=dark],[data-theme=dark] *) {
+  background:#192639;color:#f1f5ff;border-color:#41536c;
+}
+dialog.nuvora-confirm:modal[data-kind=warning]{--accent:#955000;--wash:#fff2ce}
+dialog.nuvora-confirm:modal:is([data-kind=danger],[data-kind=error]){--accent:#b9203b;--wash:#ffebee}
+dialog.nuvora-confirm.action-success:modal{--accent:#08704f;--wash:#def8ed}
+dialog.nuvora-confirm:modal h2{display:grid;justify-items:center;gap:14px;font-size:1.12rem;line-height:1.4;margin:0;font-weight:650;color:inherit}
+dialog.nuvora-confirm:modal :is(h2 svg,.action-success-icon){
+  display:block;width:24px;height:24px;padding:12px;box-sizing:content-box;
+  color:var(--accent);background:var(--wash);border-radius:50%;
+}
+dialog.nuvora-confirm:modal p{margin:10px 0 0;color:inherit;line-height:1.55;font-size:.91rem}
+dialog.nuvora-confirm:modal>div{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+dialog.nuvora-confirm:modal button{min-height:44px;flex:1 1 128px;height:auto;white-space:normal;border-radius:12px;padding:10px 14px}
+dialog.nuvora-confirm:modal button.primary{color:white;background:var(--accent);border:0}
+dialog.nuvora-confirm:modal button.secondary{background:#edf2fa;color:#344560;border:1px solid #d5dfed}
+dialog.nuvora-confirm:modal button:hover{filter:brightness(.92)}
+dialog.nuvora-confirm:modal button:focus-visible{outline:3px solid #669cf6;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  dialog.nuvora-confirm:modal{animation:nuvora-appear .16s ease-out}
+  @keyframes nuvora-appear{from{opacity:0;scale:.98}to{opacity:1;scale:1}}
+}

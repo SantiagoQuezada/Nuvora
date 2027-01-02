@@ -1,3 +1,6 @@
+import {modes} from '../agenda'
+import {parseCustody,parseTrail} from './contract'
+import {useRecovery} from './recovery'
 import {useEffect,useRef,useState} from 'react'
 import {AlertCircle,ArrowRight,Box,CheckCircle2,ClipboardList,History,PackageCheck,Plus,Truck} from 'lucide-react'
 import {moment} from '../agenda'
@@ -18,7 +21,7 @@ type Task={action:Screen;row?:Row}
 
 function Trail({row,scope}:{row:Row;scope:Seat}){
  const [page,move]=useState(0)
- const {result}=useCustody<Audit[]>(scope,'trail',row.id,page)
+ const {result}=useCustody<Audit[]>(scope,'trail',row.id,page,parseTrail)
  return <section className="wh-trace">
  <h3>Historial de custodia</h3><p>{row.tag}</p>
  {result?.slice(0,20).map(x=><div key={x.id}>
@@ -64,13 +67,15 @@ export function Custody({shop,branch,branches,refresh,changed}:Options){
   {selected?<Queue key={shop+selected} scope={{shop,branch:selected}} sync={()=>{changed();void refresh().catch(()=>{})}}/>:<p>Elige dónde se entregarán los bultos.</p>}
  </section>
 }
+const decodeRows=(data:unknown)=>parseCustody(data,phases,modes)
 function Queue({scope,sync}:{scope:Seat;sync:()=>void}){
  const [phase,tab]=useState<Phase>('queue')
  const [term,search]=useState('')
  const [page,step]=useState(0)
  const [task,set]=useState<Task>()
+ const recovered=useRecovery(scope)
  const [notice,say]=useState('')
- const {result,reload}=useCustody<List>(scope,phase,term.trim(),page)
+ const {result,reload}=useCustody<List>(scope,phase,term.trim(),page,decodeRows)
  const jump=(kind:Phase)=>{tab(kind);step(0);say('')}
  const total=result?.total
  useEffect(()=>{
@@ -95,7 +100,7 @@ function Queue({scope,sync}:{scope:Seat;sync:()=>void}){
    </select>
    <button onClick={reload}>Actualizar</button>
   </div>
-  {notice&&<p className="wh-saved" role="status"><CheckCircle2 size={18}/>{notice}</p>}
+  {(notice||recovered)&&<p className="wh-saved" role="status"><CheckCircle2 size={18}/>{notice||recovered}</p>}
   {result===undefined?<p role="status">Consultando recepción…</p>:!result?<p role="alert">No se pudo consultar la sucursal. Revisa el acceso y reintenta.</p>:
     !result.total?<p className="wh-empty">Sin retiros en esta vista. Selecciona Todos o revisa la búsqueda.</p>:<>
     <small>{result.total} registros · {phases[phase]}</small>

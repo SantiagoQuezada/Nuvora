@@ -9,6 +9,7 @@ import type {Row,Seat} from './api'
 export function Convert({row,scope,cancel,submit}:{row:Row;scope:Seat;cancel:()=>void;submit:(body:object)=>Promise<void>}){
  const [delivery,plan]=useState<object>()
  const [notice,explain]=useState('')
+ if(!row.customer)return <p role='alert'>Falta la referencia del cliente. Actualiza la lista.</p>
  if(row.mode==='both'&&!delivery)return <form className="dv-stack" onSubmit={e=>{
   e.preventDefault()
   try{
