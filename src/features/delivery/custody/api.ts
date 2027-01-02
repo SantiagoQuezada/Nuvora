@@ -42,7 +42,7 @@ export function useCustodyCommand({shop,branch}:Seat,done:(id:string)=>void){
   if(busy)return
   warn('');send(true)
   try{
-    const {nonce,release}=await reserve(shop,branch)
+    const {nonce,release}=await reserve(shop,branch,op,p)
     const {data,error}=await client().rpc('custody_write',{s:shop,b:branch,nonce,op,p})
     if(error){
       if(/^(22|23|42501|P4092|P4095|P0001)/.test(error.code))release()

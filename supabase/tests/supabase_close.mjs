@@ -305,6 +305,21 @@ if(process.env.NUVORA_E2E_FIXTURE){
   const managerProbe=client(anon)
   await checked(managerProbe.auth.signInWithPassword({email:accounts.manager.email,password:accounts.manager.password}),'Gerente de la segunda sede')
   assert.equal((await managerProbe.rpc('receive_order',inaccessible)).error?.code,'42501')
+  async function deniedCustody(session){
+    const nonce=crypto.randomUUID()
+    const scope={s:shop,b:branch}
+    assert.equal((await session.rpc('custody_read',{...scope,kind:'all',pattern:'',skip_count:0})).error?.code,'42501')
+    assert.equal((await session.rpc('custody_write',{...scope,nonce,op:'receive',p:{leg:crypto.randomUUID()}})).error?.code,'42501')
+    assert.equal((await session.rpc('custody_result',{...scope,nonce})).error?.code,'42501')
+  }
+  await deniedCustody(managerProbe)
+  await deniedCustody(worker)
+  for(const role of ['cashier','courier']){
+    const probe=client(anon)
+    await checked(probe.auth.signInWithPassword({email:accounts[role].email,password:accounts[role].password}),'Perfil sintético '+role)
+    await deniedCustody(probe)
+    await probe.auth.signOut({scope:'local'})
+  }
   await managerProbe.auth.signOut({scope:'local'})
   await worker.auth.signOut({scope:'local'})
   const linked=await history(customer,{financial:'settled',document:'issued'})

@@ -1,0 +1,95 @@
+import {expect} from '@playwright/test'
+
+async function centered(dialog){
+  await expect(dialog).toBeVisible()
+  await expect.poll(()=>dialog.evaluate(d=>{
+    const r=d.getBoundingClientRect()
+    return Math.max(Math.abs(r.x+r.width/2-innerWidth/2),Math.abs(r.y+r.height/2-innerHeight/2))
+  })).toBeLessThan(2)
+  await expect(dialog.locator(':focus')).toHaveCount(1)
+}
+
+async function collect(driver,code){
+  const agenda=driver.locator('.courier-agenda')
+  const item=agenda.locator('article').filter({hasText:'Calle del transporte sintético 8'})
+  await expect(item).toHaveCount(1)
+  const prompt=driver.getByRole('alertdialog')
+  await item.getByRole('button',{name:'Iniciar recorrido',exact:true}).click()
+  await centered(prompt)
+  await prompt.getByRole('button',{name:'Iniciar recorrido',exact:true}).click()
+  await centered(prompt)
+  await prompt.getByRole('button',{name:'Aceptar'}).click()
+  await item.getByRole('button',{name:'Confirmar con código'}).click()
+  await item.locator('[name=packages]').fill('3')
+  await item.locator('[name=code]').fill(code)
+  await item.getByText('Registrar confirmación').click()
+  await expect(agenda.getByText(/Confirmación exitosa/)).toBeVisible()
+  await agenda.getByRole('button',{name:/^En custodia/}).click()
+  await expect(agenda.getByText(/3 bultos/)).toBeVisible()
+  await expect(agenda.getByRole('button',{name:/Verificar recepción|Crear orden|Resolver incidencia/})).toHaveCount(0)
+}
+
+export async function intake(page,board,pending,login,courier){
+  const tag=await pending.locator('code').innerText()
+  const actor=await page.context().browser().newPage({baseURL:new URL(page.url()).origin})
+  try{
+    await pending.getByRole('button',{name:'Generar código'}).click()
+    const code=await pending.locator('p strong').innerText()
+    expect(code).toMatch(/^\d{8}$/)
+    await login(actor,courier,'/app/users')
+    await collect(actor,code)
+  }finally{await actor.close()}
+
+  const phase=board.locator('.wh-filter select')
+  const card=board.locator('.wh-cards article').filter({hasText:tag})
+  await board.locator('.wh-filter input').fill(tag)
+  await phase.selectOption('queue')
+  await expect(card).toContainText(/95\.00.*Tarifa pactada/)
+  const customer=await card.locator('h3').innerText()
+  const receipt=page.locator('dialog[aria-labelledby="wh-dialog"]')
+  await card.getByRole('button',{name:/Verificar recepción/}).click()
+  await centered(receipt)
+  await receipt.locator('input[name=count]').fill('2')
+  await receipt.locator('select[name=issue]').selectOption({label:'Parcial'})
+  await receipt.locator('textarea[name=note]').fill('Falta un bulto del retiro sintético')
+  await receipt.locator('[name=verified]').check()
+  await receipt.getByRole('button',{name:'Confirmar recepción'}).click()
+  await expect(card).toContainText(/Parcial.*En revisión/)
+  await expect(card.getByRole('button',{name:'Crear orden'})).toHaveCount(0)
+  await card.getByRole('button',{name:/Resolver incidencia/}).click()
+  await centered(receipt)
+  await expect(receipt.locator('input[name=count]')).toHaveCount(0)
+  await receipt.locator('textarea[name=note]').fill('Se ratifica la recepción de dos bultos con el cliente')
+  await receipt.locator('[name=verified]').check()
+  await receipt.getByRole('button',{name:/Confirmar resoluci/}).click()
+  await expect(card).toContainText(/Parcial.*Resuelto/)
+  await card.getByRole('button',{name:'Crear orden'}).click()
+  const editor=page.locator('dialog.order-editor')
+  await centered(editor)
+  await expect(editor).toContainText(customer)
+  await editor.getByRole('button',{name:/Lavado E2E/}).first().click()
+  await editor.getByLabel('Fecha estimada').fill(new Date(Date.now()+9*86400000).toISOString().slice(0,10))
+  await editor.locator('input[name=hour]').fill('17:30')
+  const url='**/rpc/custody_write'
+  let checked=false
+  await page.route(url,async route=>{
+    const first=await route.fetch()
+    expect(first.ok()).toBeTruthy()
+    const retry=await route.fetch()
+    expect(retry.ok()).toBeTruthy()
+    expect(await retry.json()).toBe(await first.json())
+    checked=true
+    await route.fulfill({response:first})
+  },{times:1})
+  await editor.getByRole('button',{name:'Crear orden',exact:true}).click()
+  await expect(editor).toHaveCount(0)
+  expect(checked).toBe(true)
+  await expect(card).toHaveCount(1)
+  await expect(card.locator('h3')).toHaveText(customer)
+  await expect(card).toContainText(/Orden #\S+/)
+  await expect(card).toContainText(/95\.00.*Vinculado a la orden/)
+  await expect(card.getByRole('button',{name:'Crear orden'})).toHaveCount(0)
+  await card.getByText('Ver trazabilidad').click()
+  await expect(receipt.getByText(/Orden registrada/)).toHaveCount(1)
+  await page.keyboard.press('Escape')
+}
