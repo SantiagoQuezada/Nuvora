@@ -89,7 +89,9 @@ export function OrderEditor({source,customers,services,currency,close,save,order
     const form=new FormData(event.currentTarget)
     const date=String(form.get('due')??'')
     const due=new Date(!timed&&date===originalDay&&order?.due_at?order.due_at:date+'T'+(String(form.get('hour')||'23:59')+':'+(form.get('hour')?'00':'59'))+'-04:00')
-    if(!customerId||(!customers.some(customer=>customer.id===customerId&&!customer.archived)&&searchedCustomer!==customerId)){setMessage('Selecciona un cliente activo.');return}
+    const validCustomer=source?customerId===source.id:
+      customers.some(customer=>customer.id===customerId&&!customer.archived)||searchedCustomer===customerId
+    if(!customerId||!validCustomer){setMessage('Selecciona un cliente activo.');return}
     if(!lines.length || reviewedLines.some(line=>{const value=Number(line.quantity),parts=line.quantity.split('.');return !/^\d+(\.\d+)?$/.test(line.quantity)||
       value<.01||value>9999||(parts[1]?.length??0)>precision(line.service)})){
       setMessage('Añade servicios y revisa la precisión permitida por cada unidad.');return
